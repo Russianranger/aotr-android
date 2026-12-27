@@ -5,8 +5,16 @@
 set -euo pipefail
 
 sudo apt-get update -q > /dev/null
-sudo apt-get install -y -q adb "linux-modules-extra-$(uname -r)" > /dev/null
-sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
+sudo apt-get install -y -q adb > /dev/null
+# Android's "binder" driver. Ubuntu kernels before 7.0 keep it in a separate package.
+sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" > /dev/null 2>&1 || true
+if ! sudo modprobe binder_linux devices=binder,hwbinder,vndbinder; then
+    echo "This kernel ($(uname -r)) has no binder driver"
+    grep -E "ANDROID_BINDER|CONFIG_KVM=" "/boot/config-$(uname -r)" || true
+    ls -l /dev/kvm /dev/binder* 2>&1 || true
+    apt-cache search "linux-modules.*$(uname -r)" || true
+    exit 1
+fi
 sudo modprobe uinput || echo "No uinput: a made-up gamepad won't be possible"
 
 sudo docker run -d --name android --privileged -p 5555:5555 redroid/redroid:13.0.0_64only-latest \
