@@ -73,7 +73,7 @@ To take in a new Winlator version: import its source in one commit without other
 
 ## Building
 
-Every push to `main` builds the app on GitHub (`.github/workflows/build.yml`). To get it, open the [latest successful run](https://github.com/Russianranger/aotr-android/actions/workflows/build.yml), and download `aotr-android-dev-<number>` under Artifacts. You have to be signed in to GitHub.
+Every push to `main` builds the app on GitHub (`.github/workflows/build.yml`). Builds worth testing go on the [Releases page](https://github.com/Russianranger/aotr-android/releases). To get any other one, open [its run](https://github.com/Russianranger/aotr-android/actions/workflows/build.yml) and download `aotr-android-dev-<number>` under Artifacts. That takes a GitHub sign-in, and builds are kept for 90 days.
 
 On your own computer, with the Android SDK, NDK 24.0.8215888, CMake 3.22.1 and Java 17:
 
@@ -83,7 +83,21 @@ python3 tools/prepare_engine.py
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-Development builds are signed with `app/dev.keystore`, which is public on purpose, so that each build installs over the last. Releases need a private key that never enters this repository.
+Development builds are signed with `app/dev.keystore`, which is public on purpose, so that each build installs over the last. Full releases need a private key that never enters this repository.
+
+### Publishing a test build
+
+Nothing is published by itself. `.github/workflows/publish.yml` puts one build on the Releases page as a pre-release. It takes the very file that the try-out ran, and refuses a build that didn't pass.
+
+1. Update "What's new" in [TEST_BUILD_NOTES.md](TEST_BUILD_NOTES.md), the text that goes with the download, and push it.
+2. Open [Publish a test build](https://github.com/Russianranger/aotr-android/actions/workflows/publish.yml) on GitHub, choose **Run workflow**, and enter the build number. Leave it empty for the newest build.
+
+Pushing the build's tag does the same as step 2. The tag has to be on the commit that the build was made from:
+
+```
+git tag v0.1.0-dev.33 <commit>
+git push origin v0.1.0-dev.33
+```
 
 ## Testing
 
