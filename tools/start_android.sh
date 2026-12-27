@@ -21,6 +21,9 @@ sudo docker run -d --name android --privileged -p 5555:5555 redroid/redroid:13.0
     androidboot.redroid_width=1920 androidboot.redroid_height=1080 androidboot.redroid_dpi=420 \
     androidboot.redroid_gpu_mode=guest androidboot.use_memfd=1 > /dev/null 2>&1
 
+# adb also finds the container by itself, under a second name, so later commands have to say which one
+export ANDROID_SERIAL=localhost:5555
+[ -z "${GITHUB_ENV:-}" ] || echo "ANDROID_SERIAL=$ANDROID_SERIAL" >> "$GITHUB_ENV"
 for _ in $(seq 1 60); do
     adb connect localhost:5555 > /dev/null 2>&1 || true
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && READY=1 && break
