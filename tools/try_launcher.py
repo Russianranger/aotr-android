@@ -365,12 +365,24 @@ def docker(command):
     return subprocess.run(["sudo", "docker", "exec", "android", "sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode(errors="replace")
 
 
+seen_dump = []
+
+
 def look_closer(title):
     print(f"DEBUG {title}")
-    print(docker("ps -A -o PID,PPID,S,TIME,WCHAN:22,ARGS | grep -E '[.]exe|wine' | grep -v grep | cut -c1-110"))
-    print(docker("p=$(ps -A -o PID,ARGS | grep 'lotrbfme2ep1.exe' | grep -v grep | grep -v winhandler | head -1 | awk '{print $1}'); for t in /proc/$p/task/*; do echo $(basename $t) $(cat $t/comm) $(awk '{print $3}' $t/stat) $(cat $t/wchan) $(cat $t/syscall | cut -c1-60); done"))
-    print(shell("logcat -d -b events | grep -E 'wm_' | grep -i aotr | tail -14 | cut -c1-170", check=False))
-    print(shell("logcat -d | grep -iE 'aotr|winlator|phantom|freez|ANR in|sigstop' | grep -v 'uiautomator' | tail -14 | cut -c1-190", check=False), flush=True)
+    if seen_dump:
+        return
+    seen_dump.append(title)
+    print(docker("p=$(ps -A -o PID,ARGS | grep 'lotrbfme2ep1.exe' | grep -v grep | grep -v winhandler | head -1 | awk '{print $1}'); cat /proc/$p/task/*/syscall; ls -l /proc/$p/fd | grep -E 'socket|pipe' | awk '{print $9, $11}' | tr '\\n' ' '"))
+    print(shell("logcat -d | grep -E 'System.err|AndroidRuntime|FATAL' | head -24 | cut -c32-190", check=False))
+    docker("rm -rf /data/anr/*; kill -3 $(pidof com.aotr.app)")
+    time.sleep(3)
+    text = docker("cat /data/anr/*")
+    blocks = [b for b in text.split("\n\n") if "com.winlator" in b or "com.aotr" in b or b.startswith('"main"')]
+    for block in blocks:
+        lines = [l.strip() for l in block.splitlines()]
+        keep = [lines[0][:110]] + [l[:130] for l in lines if l.startswith(("at ", "- ")) or "native: #0" in l][:14]
+        print("\n".join(keep), flush=True)
 
 
 def repeat_sessions(times):
