@@ -19,7 +19,7 @@ sudo modprobe uinput || echo "No uinput: a made-up gamepad won't be possible"
 
 sudo docker run -d --name android --privileged -p 5555:5555 redroid/redroid:13.0.0_64only-latest \
     androidboot.redroid_width=1920 androidboot.redroid_height=1080 androidboot.redroid_dpi=420 \
-    androidboot.redroid_gpu_mode=guest > /dev/null
+    androidboot.redroid_gpu_mode=guest androidboot.use_memfd=1 > /dev/null 2>&1
 
 for _ in $(seq 1 60); do
     adb connect localhost:5555 > /dev/null 2>&1 || true
@@ -27,10 +27,10 @@ for _ in $(seq 1 60); do
     sleep 3
 done
 if [ -z "${READY:-}" ]; then
-    echo "Android didn't start"
-    sudo docker ps -a
-    sudo docker logs android 2>&1 | tail -20
-    sudo dmesg | tail -30
+    echo "Android didn't start: $(sudo docker ps -a --format '{{.Status}}')"
+    adb devices
+    sudo docker exec android getprop | grep -E "init.svc.(zygote|surfaceflinger|servicemanager|netd|vold|bpfloader|adbd)|boot_completed" || true
+    sudo docker exec android logcat -d -b crash 2>&1 | grep -v -i bluetooth | grep -E "Fatal|Abort|Cmdline|Exception|Error|#0[0-4]" | tail -40 || true
     exit 1
 fi
 
