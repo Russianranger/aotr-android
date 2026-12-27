@@ -49,6 +49,11 @@ android {
         }
     }
 
+    androidResources {
+        // Already compressed: packing them again only costs time and memory
+        noCompress 'tzst', 'sf2'
+    }
+
     lintOptions {
         checkReleaseBuilds false
     }
