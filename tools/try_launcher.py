@@ -207,7 +207,7 @@ def open_launcher():
 def try_launcher():
     global gamepad
     gamepad = Gamepad()
-    if not check("Android sees the made-up gamepad", gamepad.works, shell("ls -l /dev/uinput /dev/input", check=False)):
+    if not check("Android sees the made-up gamepad", gamepad.works, shell("ls -l /dev/uinput /dev/input; cat /proc/bus/input/devices", check=False)):
         return
 
     starter = Path(options.starter).read_bytes() if options.starter else b"MZ made up"

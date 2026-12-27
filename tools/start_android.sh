@@ -37,6 +37,9 @@ if [ -z "${READY:-}" ]; then
     exit 1
 fi
 
+# On an ordinary device Android's test tools may use this. It is for the made-up gamepad.
+sudo docker exec android chmod 666 /dev/uinput || true
+
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
     adb shell settings put global $setting 0
 done
