@@ -284,6 +284,17 @@ public class InputControlsView extends View {
         }
     }
 
+    // AotR: acts only when an analog trigger passes the halfway point. Winlator looked at key events
+    // here, so a purely analog trigger did nothing, and moving a stick let go of any other.
+    private void processTriggerInput(ExternalController controller, int keyCode, int buttonIdx) {
+        GamepadState state = controller.getGamepadState();
+        boolean pulled = state.isTriggerPulled(buttonIdx);
+        if (pulled == state.isPressed(buttonIdx)) return;
+        state.setPressed(buttonIdx, pulled);
+        ExternalControllerBinding controllerBinding = controller.getControllerBinding(keyCode);
+        if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), pulled);
+    }
+
     private void processJoystickInput(ExternalController controller) {
         ExternalControllerBinding controllerBinding;
         final int[] axes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y};
@@ -292,6 +303,9 @@ public class InputControlsView extends View {
 
         for (byte i = 0; i < axes.length; i++) {
             if (Math.abs(values[i]) > ControlElement.STICK_DEAD_ZONE) {
+                // AotR: a fast flick can skip the middle, so let go of the opposite direction first
+                controllerBinding = controller.getControllerBinding(ExternalControllerBinding.getKeyCodeForAxis(axes[i], (byte)-Mathf.sign(values[i])));
+                if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), false, values[i]);
                 controllerBinding = controller.getControllerBinding(ExternalControllerBinding.getKeyCodeForAxis(axes[i], Mathf.sign(values[i])));
                 if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), true, values[i]);
             }
@@ -309,14 +323,8 @@ public class InputControlsView extends View {
         if (!editMode && profile != null) {
             ExternalController controller = profile.getController(event.getDeviceId());
             if (controller != null && controller.updateStateFromMotionEvent(event)) {
-                GamepadState state = controller.getGamepadState();
-                ExternalControllerBinding controllerBinding;
-                controllerBinding = controller.getControllerBinding(KeyEvent.KEYCODE_BUTTON_L2);
-                if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), state.isPressed(ExternalController.IDX_BUTTON_L2));
-
-                controllerBinding = controller.getControllerBinding(KeyEvent.KEYCODE_BUTTON_R2);
-                if (controllerBinding != null) handleInputEvent(controllerBinding.getBinding(), state.isPressed(ExternalController.IDX_BUTTON_R2));
-
+                processTriggerInput(controller, KeyEvent.KEYCODE_BUTTON_L2, ExternalController.IDX_BUTTON_L2);
+                processTriggerInput(controller, KeyEvent.KEYCODE_BUTTON_R2, ExternalController.IDX_BUTTON_R2);
                 processJoystickInput(controller);
                 return true;
             }

@@ -41,6 +41,11 @@ public class GamepadState {
         return (buttons & (1<<buttonIdx)) != 0;
     }
 
+    // AotR: whether an analog trigger is pulled at least halfway. isPressed only knows about key events.
+    public boolean isTriggerPulled(int buttonIdx) {
+        return (buttonIdx == ExternalController.IDX_BUTTON_L2 ? triggerL : triggerR) >= 0.5f;
+    }
+
     public byte getDPadX() {
         return (byte)(dpad[1] ? 1 : (dpad[3] ? -1 : 0));
     }
