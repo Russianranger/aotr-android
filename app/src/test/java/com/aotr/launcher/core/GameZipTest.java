@@ -14,6 +14,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.zip.ZipEntry;
@@ -24,8 +26,12 @@ public class GameZipTest {
     @Rule public final TemporaryFolder temp = new TemporaryFolder();
 
     private File zip(String... names) throws IOException {
+        return zip(StandardCharsets.UTF_8, names);
+    }
+
+    private File zip(Charset charset, String... names) throws IOException {
         File file = temp.newFile();
-        try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(file))) {
+        try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(file), charset)) {
             for (String name : names) {
                 out.putNextEntry(new ZipEntry(name));
                 if (!name.endsWith("/")) out.write(name.getBytes("UTF-8"));
@@ -69,6 +75,26 @@ public class GameZipTest {
             }
             assertTrue(GameFolder.inspect(target).isReady());
         }
+    }
+
+    @Test
+    public void readsAccentedNamesInEitherEncoding() throws IOException {
+        for (Charset charset : new Charset[]{StandardCharsets.UTF_8, Charset.forName("IBM437")}) {
+            String[] names = Arrays.copyOf(game(""), 6);
+            names[5] = "aotr/D\u00fanadan.wav";
+            File target = temp.newFolder();
+            try (ZipFile file = GameZip.open(zip(charset, names))) {
+                GameZip.inspect(file).extract(file, target, null);
+            }
+            assertTrue(charset.name(), new File(target, "aotr/D\u00fanadan.wav").isFile());
+        }
+    }
+
+    @Test(expected = IOException.class)
+    public void refusesAFileThatIsNotAZip() throws IOException {
+        File file = temp.newFile();
+        Files.write(file.toPath(), new byte[]{'M', 'Z', 1, 2, 3, 4});
+        GameZip.open(file).close();
     }
 
     @Test

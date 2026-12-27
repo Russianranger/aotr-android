@@ -32,10 +32,12 @@ public final class GameFolder {
     public final Status status;
     /** The folder that holds aotr, bfme2 and rotwk, or null if none of them was found. */
     public final File root;
+    private final int parts;
 
-    private GameFolder(Status status, File root) {
+    private GameFolder(Status status, File root, int parts) {
         this.status = status;
         this.root = root;
+        this.parts = parts;
     }
 
     public boolean isReady() {
@@ -47,37 +49,43 @@ public final class GameFolder {
      * because all three are easy to pick by mistake.
      */
     public static GameFolder inspect(File picked) {
-        if (picked == null || !picked.isDirectory()) return new GameFolder(Status.NOT_A_FOLDER, null);
+        File[] files = picked == null ? null : picked.listFiles();
+        if (files == null) return new GameFolder(Status.NOT_A_FOLDER, null, 0);
 
         List<File> candidates = new ArrayList<>();
         candidates.add(picked);
         if (isGamePart(picked.getName()) && picked.getParentFile() != null) candidates.add(picked.getParentFile());
-        File[] children = picked.listFiles();
-        if (children != null) {
-            for (File child : children) if (child.isDirectory()) candidates.add(child);
-        }
+        for (File file : files) if (file.isDirectory()) candidates.add(file);
 
         GameFolder best = null;
-        int bestParts = 0;
         for (File candidate : candidates) {
-            boolean engine = findFile(findFolder(candidate, ENGINE), PROGRAM) != null
-                          && findFile(findFolder(candidate, ENGINE), STARTER) != null;
-            boolean mod = findFolder(candidate, MOD) != null;
-            boolean baseGame = findFolder(candidate, BASE_GAME) != null;
-
-            int parts = (engine ? 1 : 0) + (mod ? 1 : 0) + (baseGame ? 1 : 0);
-            if (parts <= bestParts) continue;
-
-            Status status = !engine ? Status.MISSING_ENGINE
-                          : !mod ? Status.MISSING_MOD
-                          : !baseGame ? Status.MISSING_BASE_GAME
-                          : Status.READY;
-            best = new GameFolder(status, candidate);
-            bestParts = parts;
-            if (status == Status.READY) break;
+            GameFolder found = check(candidate, candidate.listFiles());
+            if (found.isReady()) return found;
+            if (found.parts > (best == null ? 0 : best.parts)) best = found;
         }
         if (best != null) return best;
-        return new GameFolder(holdsInstaller(children) ? Status.ONLY_INSTALLER : Status.NOT_FOUND, null);
+
+        for (File file : files) {
+            if (file.isFile() && isInstallerName(file.getName())) return new GameFolder(Status.ONLY_INSTALLER, null, 0);
+        }
+        return new GameFolder(Status.NOT_FOUND, null, 0);
+    }
+
+    /** Checks one folder, given the files in it, without looking further. */
+    static GameFolder check(File folder, File[] files) {
+        File engineFolder = find(files, ENGINE, true);
+        File[] engineFiles = engineFolder == null ? null : engineFolder.listFiles();
+        boolean engine = find(engineFiles, PROGRAM, false) != null && find(engineFiles, STARTER, false) != null;
+        boolean mod = find(files, MOD, true) != null;
+        boolean baseGame = find(files, BASE_GAME, true) != null;
+
+        int parts = (engine ? 1 : 0) + (mod ? 1 : 0) + (baseGame ? 1 : 0);
+        Status status = parts == 0 ? Status.NOT_FOUND
+                      : !engine ? Status.MISSING_ENGINE
+                      : !mod ? Status.MISSING_MOD
+                      : !baseGame ? Status.MISSING_BASE_GAME
+                      : Status.READY;
+        return new GameFolder(status, parts == 0 ? null : folder, parts);
     }
 
     /** True for the names of the mod team's installer, on its own or still in its ZIP. */
@@ -86,34 +94,15 @@ public final class GameFolder {
         return lower.startsWith("aotr") && lower.contains("installer") && (lower.endsWith(".exe") || lower.endsWith(".zip"));
     }
 
-    private static boolean holdsInstaller(File[] files) {
-        if (files == null) return false;
-        for (File file : files) if (file.isFile() && isInstallerName(file.getName())) return true;
-        return false;
-    }
-
     private static boolean isGamePart(String name) {
         return name.equalsIgnoreCase(ENGINE) || name.equalsIgnoreCase(MOD) || name.equalsIgnoreCase(BASE_GAME);
     }
 
-    private static File findFolder(File parent, String name) {
-        File found = find(parent, name);
-        return found != null && found.isDirectory() ? found : null;
-    }
-
-    private static File findFile(File parent, String name) {
-        File found = find(parent, name);
-        return found != null && found.isFile() ? found : null;
-    }
-
     /** Windows ignores upper and lower case in names, and Android storage may not. */
-    private static File find(File parent, String name) {
-        if (parent == null) return null;
-        File exact = new File(parent, name);
-        if (exact.exists()) return exact;
-        File[] files = parent.listFiles();
-        if (files != null) {
-            for (File file : files) if (file.getName().equalsIgnoreCase(name)) return file;
+    private static File find(File[] files, String name, boolean folder) {
+        if (files == null) return null;
+        for (File file : files) {
+            if (file.getName().equalsIgnoreCase(name) && file.isDirectory() == folder) return file;
         }
         return null;
     }

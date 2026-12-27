@@ -7,10 +7,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
 /** Looks inside a ZIP without unpacking it, and unpacks the game from it. */
@@ -40,6 +43,23 @@ public final class GameZip {
         this.kind = kind;
         this.prefix = prefix;
         this.unpackedSize = unpackedSize;
+    }
+
+    /**
+     * Opens a ZIP. Some Windows tools store accented names in the old DOS encoding without saying
+     * so, and Java refuses to read those as UTF-8.
+     */
+    public static ZipFile open(File file) throws IOException {
+        ZipFile zip = null;
+        try {
+            zip = new ZipFile(file);
+            Collections.list(zip.entries());
+            return zip;
+        }
+        catch (ZipException | IllegalArgumentException e) {
+            if (zip != null) zip.close();
+            return new ZipFile(file, Charset.isSupported("IBM437") ? Charset.forName("IBM437") : StandardCharsets.ISO_8859_1);
+        }
     }
 
     public static GameZip inspect(ZipFile zip) {
