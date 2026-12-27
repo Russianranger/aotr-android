@@ -117,6 +117,19 @@ def focused():
     return next((first_line(n) for n in nodes() if n.get("focused") == "true"), None)
 
 
+def choose(text, most=40):
+    """Moves down a list with the D-pad to the row that starts with the text, and presses A."""
+    for _ in range(most):
+        rows = [n for n in nodes() if first_line(n).lower().startswith(text.lower())]
+        if any(n.get("selected") == "true" or n.get("focused") == "true" for n in rows):
+            press("BUTTON_A")
+            time.sleep(1)
+            return
+        press("DPAD_DOWN")
+    shot("not_found")
+    raise RuntimeError(f'"{text}" can\'t be reached with the D-pad: {[first_line(n) for n in nodes() if n.get("text")]}')
+
+
 def wait_for(what, seconds):
     end = time.time() + seconds
     while time.time() < end:
@@ -195,10 +208,9 @@ def try_launcher():
                 z.writestr("AotR/" + name, data)
         adb("push", str(path), "/sdcard/Download/my-game.zip")
     tap("Import a ZIP")
-    tap("Download/")
+    choose("Download/")
     shot("4_browser")
-    row = find("my-game.zip")
-    tap(first_line(row) if row else "my-game.zip")
+    choose("my-game.zip")
     check("It asks before unpacking", find("Import the game?") is not None)
     shot("5_import")
     tap("Import")
