@@ -4,7 +4,7 @@ Read this first when picking the project up. Last updated 27 December 2026.
 
 ## Current state
 
-There is a first version of the app. **It has not run on a real device, or with the real game, yet.**
+There is a first version of the app, and test builds are on the [Releases page](https://github.com/Russianranger/aotr-android/releases). **It has not run on a real device, or with the real game, yet.**
 
 | Goal | State | Proven so far |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ There is a first version of the app. **It has not run on a real device, or with 
 ## Next: the first run on a Thor
 
 1. Put the installed game folder, the one that holds `aotr`, `bfme2` and `rotwk`, in the device's shared storage. If the game now lives on the `C:` drive of another Winlator, copy it out with that Winlator's file manager. `D:` is the Download folder.
-2. Install the [latest build](DEVELOPMENT.md#building), open it, and choose **Find my copy of the game**, then **Play**.
+2. Install the newest test build from the [Releases page](https://github.com/Russianranger/aotr-android/releases), in the Thor's browser. Open it and choose **Find my copy of the game**, then **Play**.
 3. Write the result in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if it fails.
 
 If the game doesn't start: open **Winlator settings**, then Settings, and turn on **Enable Wine debug** and **Save logs to file**. Start the game again. The log is `Documents/AotR Android/logs.txt`. Check it for personal details before sharing it.
@@ -44,7 +44,10 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 4. **Dense battles.** Measure first, then try the two speed-up plugins in [RESEARCH.md](RESEARCH.md#performance).
 5. **Better controls.** A command wheel, and selecting without a pointer.
 6. **Stricter offline switch.** A program that already knows a server's number can still connect.
-7. **A first release.** Needs a private signing key, a look at the name and artwork, and a word with the mod team.
+7. **A full release.** It needs:
+   - a private signing key. Testers then have to uninstall the test build, which deletes their saves, so do step 3 first
+   - an answer on [Microsoft's files](../THIRD_PARTY.md#microsofts-files), which come with Winlator: check the terms, fetch them from Microsoft on the device, or do without
+   - a look at the name and artwork, and a word with the mod team
 
 ## Decisions
 
@@ -60,6 +63,7 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 | Wine's esync is off | It made about half of the starts hang on the test machine. [Details](DEVELOPMENT.md#starts-that-hang) |
 | Targets Android API 28 | Newer targets can't run programs from the app's own folder. It rules out Google Play |
 | Public key for development builds | Lets each build install over the last. The release key must stay out of the repository |
+| Test builds are public pre-releases | The owner approved this on 27 December 2026. They install from the Thor's browser without a GitHub sign-in. A full release still needs the owner's approval |
 
 ## Working on this from a cloud session
 
