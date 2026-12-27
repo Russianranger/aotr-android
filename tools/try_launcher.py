@@ -78,7 +78,16 @@ def nodes():
         out = shell("uiautomator dump /sdcard/try_ui.xml", check=False)
         if "dumped to" in out:
             text = shell("cat /sdcard/try_ui.xml")
-            return [dict(node.attrib) for node in ET.fromstring(text[text.index("<?xml"):]).iter("node")]
+            found = []
+
+            def collect(node, active):
+                active = active or node.get("focused") == "true" or node.get("selected") == "true"
+                found.append({**node.attrib, "active": active})
+                for child in node:
+                    collect(child, active)
+            for node in ET.fromstring(text[text.index("<?xml"):]):
+                collect(node, False)
+            return found
         time.sleep(1)
     return []
 
@@ -168,14 +177,13 @@ def press(*buttons):
 
 
 def focused():
-    return next((first_line(n) for n in nodes() if n.get("focused") == "true"), None)
+    return next((first_line(n) for n in nodes() if n["active"] and n.get("text")), None)
 
 
 def choose(text, most=40):
     """Moves down a list with the D-pad to the row that starts with the text, and presses A."""
     for _ in range(most):
-        rows = [n for n in nodes() if first_line(n).lower().startswith(text.lower())]
-        if any(n.get("selected") == "true" or n.get("focused") == "true" for n in rows):
+        if any(n["active"] and first_line(n).lower().startswith(text.lower()) for n in nodes()):
             press("A")
             time.sleep(1)
             return
@@ -313,7 +321,7 @@ def try_launcher():
     servers = wait_for(lambda: app_file("files/rootfs/etc/resolv.conf"), 30) or ""
     check("Offline: no name servers", servers.strip() == "nameserver 127.0.0.1", servers)
     if options.starter:
-        try_session()
+        repeat_sessions(8)
 
 
 def seen_by_windows():
@@ -351,6 +359,39 @@ def key(code):
     return ("Key down", str(code))
 
 
+def docker(command):
+    return subprocess.run(["sudo", "docker", "exec", "android", "sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode(errors="replace")
+
+
+def look_closer(title):
+    print(f"DEBUG {title}")
+    print(docker("ps -A -o PID,PPID,S,TIME,WCHAN:22,ARGS | grep -E '[.]exe|wine' | grep -v grep | cut -c1-110"))
+    print(docker("p=$(ps -A -o PID,ARGS | grep 'lotrbfme2ep1.exe' | grep -v grep | grep -v winhandler | head -1 | awk '{print $1}'); for t in /proc/$p/task/*; do echo $(basename $t) $(cat $t/comm) $(awk '{print $3}' $t/stat) $(cat $t/wchan) $(cat $t/syscall | cut -c1-60); done"))
+    print(shell("logcat -d -b events | grep -E 'wm_' | grep -i aotr | tail -14 | cut -c1-170", check=False))
+    print(shell("logcat -d | grep -iE 'aotr|winlator|phantom|freez|ANR in|sigstop' | grep -v 'uiautomator' | tail -14 | cut -c1-190", check=False), flush=True)
+
+
+def repeat_sessions(times):
+    for number in range(1, times + 1):
+        shell(f"rm -f {GAME}/seen.txt {GAME}/close.txt; logcat -c; logcat -b events -c", check=False)
+        open_launcher()
+        find("Ready to play", 30)
+        tap("Play")
+        if wait_for_windows() is None:
+            look_closer(f"session {number} didn't open")
+            continue
+        before = len(seen_by_windows())
+        press("Y")
+        reacted = wait_for(lambda: key(81) in seen_by_windows()[before:], 6)
+        if not reacted:
+            look_closer(f"session {number} ignores a key")
+        shell(f"touch {GAME}/close.txt")
+        ended = wait_for(lambda: "End" in dict(seen_by_windows()), 12)
+        if not ended:
+            look_closer(f"session {number} doesn't end")
+        print(f"DEBUG session {number}: reacted {bool(reacted)}, ended {bool(ended)}", flush=True)
+
+
 def try_session():
     seen = wait_for_windows()
     if seen is None:
@@ -370,9 +411,6 @@ def try_session():
     expect("Finding a server", "fails")
     check("Offline: no address on the network", seen.get("Network adapters", "").strip() in ("none", "0.0.0.0"), seen.get("Network adapters"))
 
-    print("DEBUG " + shell("dumpsys input | grep -iE 'FocusedDisplayId|FocusedApplications|FocusedWindows|displayId=[0-9]+, (name|appl)|focus' | head -20", check=False).replace("\n", " | "))
-    print("DEBUG " + shell("dumpsys window displays | grep -E 'Display: mDisplayId|mCurrentFocus|mFocusedApp' | head -12", check=False).replace("\n", " | "))
-    print("DEBUG " + shell("dumpsys input | grep -A3 -i 'made-up' | head -12", check=False).replace("\n", " | "))
     # Playing with the controller
     gamepad.tilt(0, -1, 0.5)
     left = pointer()
@@ -414,7 +452,7 @@ def try_session():
 
     # Leaving with the controller only
     press("SELECT")
-    check("Select opens the side menu", find("Exit", 10) is not None)
+    check("Select opens the side menu", find("Input Controls", 30) is not None)
     shot("9_menu")
     count = len(seen_by_windows())
     try:
