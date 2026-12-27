@@ -33,7 +33,7 @@ GAME = "/sdcard/Games/AotR"
 failures = []
 options = argparse.ArgumentParser(description="Tries the launcher on a connected Android device.")
 options.add_argument("apk")
-options.add_argument("--starter", help="the compiled stand-in for the game's starter")
+options.add_argument("--starter", help="the compiled stand-in for the game")
 options.add_argument("--screens", help="a folder for screenshots")
 options = options.parse_args()
 
@@ -259,7 +259,7 @@ def try_launcher():
         return
 
     starter = Path(options.starter).read_bytes() if options.starter else b"MZ made up"
-    game_files = {"aotr/mod.big": b"mod", "bfme2/art.big": b"art", "rotwk/game.dat": b"MZ made up", "rotwk/lotrbfme2ep1.exe": starter}
+    game_files = {"aotr/mod.big": b"mod", "bfme2/art.big": b"art", "rotwk/game.dat": starter, "rotwk/lotrbfme2ep1.exe": starter}
 
     adb("uninstall", APP, check=False)
     shell(f"rm -rf {GAME} '/sdcard/Age of the Ring' /sdcard/Download/my-game.zip")
@@ -441,7 +441,7 @@ def try_session():
     def expect(name, value):
         check(f"Windows sees: {name}", seen.get(name) == value, seen.get(name))
 
-    expect("Command", '"G:\\rotwk\\lotrbfme2ep1.exe" -mod G:\\aotr')
+    expect("Command", '"G:\\rotwk\\game.dat" -mod G:\\aotr')
     expect("Folder", "G:\\rotwk")
     expect("Mod folder", "found")
     expect("InstallPath", "G:\\aotr")

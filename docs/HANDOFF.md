@@ -10,9 +10,9 @@ There is a first version of the app. **It has not run on a real device, or with 
 | --- | --- | --- |
 | Use an existing folder | Built | Finds a copy by itself, or lets you pick one |
 | Import a ZIP | Built | Unpacks a tiny made-up copy. Not tried with a real one |
-| Install from a link | Built | Not tried. The link has to lead to a ZIP of an installed copy |
+| Install from a link | Built | Downloads and unpacks the same tiny copy. The link has to lead to a ZIP of an installed game |
 | Official Windows installer | Not started | The launcher recognizes it and asks for an installed copy instead |
-| Controller play | Built | Menus, pointer, clicks, view, army groups and leaving the game all work with a made-up gamepad |
+| Controller play | Built | Menus, pointer, clicks, view, zoom, army groups and leaving the game all work with a made-up gamepad |
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
 | Second screen | Built | Touchpad and buttons work on a simulated one |
 | 30 FPS | Open | Reached by hand in stock Winlator on a Thor. Not measured in this app |

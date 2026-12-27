@@ -49,7 +49,7 @@ Wine has a fast way for programs to signal each other, called esync. Winlator tu
 | Performance, Winlator's default | On | 10 of 26 |
 | Performance with one or three switches changed | On | 29 of 60 |
 | None, or with one Performance switch added | On | 59 of 59 |
-| Performance | **Off** | **16 of 16** |
+| Performance | **Off** | **52 of 52** |
 
 The same Wine started 40 of 40 times on a PC, without Box64. The second screen and the FPS counter made no difference.
 
@@ -93,7 +93,7 @@ Development builds are signed with `app/dev.keystore`, which is public on purpos
 | Try-out on Android 13 | The whole app up to and including a Windows program, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
 | Real device | The game itself, graphics, frame rate, the real controller and second screen | By hand; write results in [DEVICE_TESTS.md](DEVICE_TESTS.md) |
 
-The try-out uses a made-up copy of the game. Its starter (`tools/made_up_game`) is a small Windows program that writes down what it was given: the command, registry values, settings, network and key presses. Its results are on the run's page, with screenshots under Artifacts.
+The try-out uses a made-up copy of the game. Its program (`tools/made_up_game`) writes down what it was given: the command, registry values, settings, network and key presses. Like the real game, it is a starter that launches `game.dat`. The results are on the run's page, with screenshots under Artifacts.
 
 It can't tell us anything about the real game, the Thor's graphics chip or the frame rate.
 

@@ -1,7 +1,10 @@
 /*
- * A stand-in for the game's starter, for tools/try_launcher.py. It writes down what a Windows
- * program sees when the launcher starts it, then shows a window and writes down the input it gets.
- * It closes when a file named close.txt appears in the game folder, or after four minutes.
+ * A stand-in for the game, for tools/try_launcher.py. Like the real one it has two parts, which are
+ * copies of this program: lotrbfme2ep1.exe only starts game.dat and closes.
+ *
+ * game.dat writes down what a Windows program sees when the launcher starts it, then shows a window
+ * and writes down the input it gets. It closes when a file named close.txt appears in the game
+ * folder, or after four minutes.
  *
  * i686-w64-mingw32-gcc -O2 -mwindows -static -o lotrbfme2ep1.exe made_up_game.c -liphlpapi -lws2_32
  */
@@ -125,12 +128,23 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
     return DefWindowProcA(window, message, w, l);
 }
 
+static int start_game(const char *arguments) {
+    STARTUPINFOA start = {sizeof(start)};
+    PROCESS_INFORMATION process;
+    char command[1024];
+    snprintf(command, sizeof(command), "\"G:\\rotwk\\game.dat\" %s", arguments);
+    return CreateProcessA("G:\\rotwk\\game.dat", command, NULL, NULL, FALSE, 0, NULL, NULL, &start, &process) ? 0 : 1;
+}
+
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int show) {
     const char *engine = "SOFTWARE\\AotR\\Standalone\\The Lord of the Rings, The Rise of the Witch-king";
     char folder[MAX_PATH];
     WNDCLASSA type = {0};
     HWND window;
     MSG message;
+
+    GetModuleFileNameA(NULL, folder, sizeof(folder));
+    if (!strstr(folder, "game.dat")) return start_game(arguments);
 
     out = fopen("G:\\seen.txt", "w");
     if (!out) return 1;
