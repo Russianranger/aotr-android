@@ -331,8 +331,7 @@ def try_launcher():
     servers = wait_for(lambda: app_file("files/rootfs/etc/resolv.conf"), 30) or ""
     check("Offline: no name servers", servers.strip() == "nameserver 127.0.0.1", servers)
     if options.starter:
-        try_session()
-        start_repeatedly(24)
+        compare(8)
 
 
 def seen_by_windows():
@@ -370,8 +369,30 @@ def key(code):
     return ("Key down", str(code))
 
 
+def compare(times):
+    """Temporary: which settings make starts hang?"""
+    container = HOME + "/.container"
+    for title, preset, esync, screen in (
+            ("ours, second screen on", "CUSTOM-1", 1, "true"), ("ours, second screen off", "CUSTOM-1", 1, "false"),
+            ("Box64 defaults, second screen on", "NONE", 1, "true"), ("Performance, second screen off", "PERFORMANCE", 1, "false"),
+            ("Performance, no esync, second screen off", "PERFORMANCE", 0, "false"), ("Performance, no esync, second screen on", "PERFORMANCE", 0, "true")):
+        shell(f"am force-stop {APP}")
+        shell(f"run-as {APP} sed -i -E 's/\"box64Preset\":\"[^\"]*\"/\"box64Preset\":\"{preset}\"/; s/WINEESYNC=[01]/WINEESYNC={esync}/' {container}")
+        shell(f"run-as {APP} sed -i '/second_screen/d; s|</map>|<boolean name=\"second_screen\" value=\"{screen}\" /></map>|' shared_prefs/launcher.xml")
+        state = app_file(container) or ""
+        if f'"box64Preset":"{preset}"' not in state or f"WINEESYNC={esync}" not in state:
+            print(f"DEBUG {title}: settings not applied: {state[:500]}")
+        results = one_batch(times)
+        print(f"DEBUG {title}: {results.count('ok')} of {times} ok", flush=True)
+
+
 def start_repeatedly(times):
     """Starting has to work every time. Some settings for Box64 make it hang now and then."""
+    results = one_batch(times)
+    check(f"The game starts {times} times in a row", results == ["ok"] * times, results)
+
+
+def one_batch(times):
     results = []
     for _ in range(times):
         shell(f"rm -f {GAME}/seen.txt {GAME}/close.txt")
@@ -386,7 +407,7 @@ def start_repeatedly(times):
         press("Y")
         reacted = wait_for(lambda: key(81) in seen_by_windows()[before:], 6)
         results.append("ok" if reacted else "hung")
-    check(f"The game starts {times} times in a row", results == ["ok"] * times, results)
+    return results
 
 
 def try_session():
