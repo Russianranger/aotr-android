@@ -369,20 +369,25 @@ seen_dump = []
 
 
 def look_closer(title):
-    print(f"DEBUG {title}")
-    if seen_dump:
+    print(f"DEBUG {title}; center {center_color()}")
+    print(shell("logcat -d -s AOTRDBG | tail -n +2 | tail -8 | cut -c7-150", check=False))
+    if len(seen_dump) > 1:
         return
     seen_dump.append(title)
-    print(docker("p=$(ps -A -o PID,ARGS | grep 'lotrbfme2ep1.exe' | grep -v grep | grep -v winhandler | head -1 | awk '{print $1}'); cat /proc/$p/task/*/syscall; ls -l /proc/$p/fd | grep -E 'socket|pipe' | awk '{print $9, $11}' | tr '\\n' ' '"))
-    print(shell("logcat -d | grep -E 'System.err|AndroidRuntime|FATAL' | head -24 | cut -c32-190", check=False))
-    docker("rm -rf /data/anr/*; kill -3 $(pidof com.aotr.app)")
-    time.sleep(3)
-    text = docker("cat /data/anr/*")
-    blocks = [b for b in text.split("\n\n") if "com.winlator" in b or "com.aotr" in b or b.startswith('"main"')]
-    for block in blocks:
+    text = docker("debuggerd -b $(pidof com.aotr.app)")
+    for block in text.split("\n\n"):
         lines = [l.strip() for l in block.splitlines()]
-        keep = [lines[0][:110]] + [l[:130] for l in lines if l.startswith(("at ", "- ")) or "native: #0" in l][:14]
-        print("\n".join(keep), flush=True)
+        frames = [re.sub(r"\\(BuildId.*|pc [0-9a-f]+ +", "", l)[:120] for l in lines if l.startswith("#")]
+        if any("libwinlator" in l or "winlator" in l for l in frames) and lines:
+            print(lines[0][:60] + "\n  " + "\n  ".join(frames[:7]), flush=True)
+
+
+def center_color():
+    """The color in the middle of the screen, to tell whether the Windows program has drawn anything."""
+    raw = adb("exec-out", "screencap", binary=True)
+    width, height = int.from_bytes(raw[0:4], "little"), int.from_bytes(raw[4:8], "little")
+    start = len(raw) - width * height * 4 + (height // 4 * 3 * width + width // 2) * 4
+    return tuple(raw[start:start + 3])
 
 
 def repeat_sessions(times):
@@ -404,6 +409,8 @@ def repeat_sessions(times):
         if not ended:
             look_closer(f"session {number} doesn't end")
         print(f"DEBUG session {number}: reacted {bool(reacted)}, ended {bool(ended)}", flush=True)
+        if reacted and ended:
+            print(shell("logcat -d -s AOTRDBG | tail -n +2 | tail -5 | cut -c7-150", check=False), flush=True)
 
 
 def try_session():

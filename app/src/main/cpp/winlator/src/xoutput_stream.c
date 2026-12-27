@@ -3,10 +3,16 @@
 #include <jni.h>
 #include <unistd.h>
 
+#include <errno.h>
+#include <stdint.h>
+#include <sys/prctl.h>
+#include <android/log.h>
+
 #include "winlator.h"
 #include "socket_utils.h"
 
 typedef struct XOutputStream {
+    int sends; uint16_t lastSequence; // TEMPORARY
     int fd;
     int ancillaryFd;
     struct {
@@ -47,6 +53,20 @@ static jboolean XOutputStream_send(XOutputStream* outputStream) {
     outputStream->buffer.limit = outputStream->buffer.position;
     outputStream->buffer.position = 0;
 
+    // TEMPORARY
+    if (outputStream->sends++ > 0 && outputStream->buffer.limit >= 32 && outputStream->buffer.limit % 4 == 0) {
+        unsigned char type = *(unsigned char*)outputStream->buffer.data & 0x7f;
+        uint16_t sequence = *(uint16_t*)(outputStream->buffer.data + 2);
+        if (type != 11 && type < 36) {
+            if ((int16_t)(sequence - outputStream->lastSequence) < 0) {
+                char name[17] = {0};
+                prctl(PR_GET_NAME, name);
+                __android_log_print(ANDROID_LOG_ERROR, "AOTRDBG", "fd %d: type %d has number %d after %d, thread %s", outputStream->fd, type, sequence, outputStream->lastSequence, name);
+            }
+            outputStream->lastSequence = sequence;
+        }
+    }
+
     int bytesSent;
     if (outputStream->ancillaryFd > 0) {
         bytesSent = send_fds(outputStream->fd, &outputStream->ancillaryFd, 1, outputStream->buffer.data, outputStream->buffer.limit);
@@ -54,6 +74,7 @@ static jboolean XOutputStream_send(XOutputStream* outputStream) {
     }
     else bytesSent = write(outputStream->fd, outputStream->buffer.data, outputStream->buffer.limit);
 
+    if (bytesSent < 0) __android_log_print(ANDROID_LOG_ERROR, "AOTRDBG", "fd %d: can't send, error %d", outputStream->fd, errno); // TEMPORARY
     outputStream->buffer.limit = outputStream->buffer.capacity;
     return bytesSent >= 0 ? JNI_TRUE : JNI_FALSE;
 }
