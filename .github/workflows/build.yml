@@ -3,7 +3,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '**.md']
+    paths-ignore: ['docs/**', '**.md', '.github/workflows/publish.yml', 'tools/publish_test_build.py']
   pull_request:
   workflow_dispatch:
 

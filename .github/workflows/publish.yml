@@ -1,15 +1,13 @@
 name: Publish a test build
 
 # Puts a build that passed its checks on the Releases page, as a pre-release.
-# Nothing is published by itself: press "Run workflow", or push the build's tag.
+# Nothing is published by itself: someone has to press "Run workflow".
 on:
   workflow_dispatch:
     inputs:
       build:
         description: Build number (leave empty for the newest build)
         type: string
-  push:
-    tags: ['v*-dev.*']
 
 permissions:
   contents: write
@@ -23,16 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # The newest text and script, also for an older build
       - uses: actions/checkout@v5
-        with:
-          ref: main
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ inputs.build }}
-          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
-        run: >
-          python3 tools/publish_test_build.py --repo "$GITHUB_REPOSITORY"
-          ${BUILD:+--build "$BUILD"} ${TAG:+--tag "$TAG"}
+        run: python3 tools/publish_test_build.py --repo "$GITHUB_REPOSITORY" ${BUILD:+--build "$BUILD"}

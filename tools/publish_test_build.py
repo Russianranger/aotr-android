@@ -3,8 +3,8 @@
 
 It publishes the very file that the automated try-out ran, so that a device's
 browser can download it without signing in to GitHub. It refuses a build that
-didn't pass everything, that wasn't made from main in this repository, or that
-is published already. The text comes from docs/TEST_BUILD_NOTES.md.
+didn't pass everything or wasn't made from main in this repository. The text
+comes from docs/TEST_BUILD_NOTES.md.
 
 .github/workflows/publish.yml runs this. It needs GitHub's gh tool and the
 Android build tools.
@@ -12,7 +12,6 @@ Android build tools.
 Usage:
     python3 tools/publish_test_build.py --repo OWNER/NAME              # the newest build
     python3 tools/publish_test_build.py --repo OWNER/NAME --build 33
-    python3 tools/publish_test_build.py --repo OWNER/NAME --tag v0.1.0-dev.33
 """
 import argparse
 import hashlib
@@ -83,15 +82,6 @@ def read_version(apk: Path) -> str:
     return match[2]
 
 
-def is_published(repo: str, tag: str) -> bool:
-    reply = subprocess.run(["gh", "api", f"repos/{repo}/releases/tags/{tag}"], capture_output=True, text=True)
-    if reply.returncode == 0:
-        return True
-    if "HTTP 404" in reply.stderr:
-        return False
-    sys.exit(reply.stderr)
-
-
 def write_notes(**names) -> str:
     text = re.sub(r"\A<!--.*?-->\s*", "", NOTES.read_text(encoding="utf-8"), flags=re.S)
     return string.Template(text).substitute(names)
@@ -121,32 +111,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo", required=True, help="OWNER/NAME")
     parser.add_argument("--build", type=int, help="build number")
-    parser.add_argument("--tag", help="a tag that was pushed for a build")
     args = parser.parse_args()
-    repo, number = args.repo, args.build
+    repo = args.repo
 
-    if args.tag:
-        match = re.fullmatch(r"v.+-dev\.(\d+)", args.tag)
-        if not match:
-            refuse(f"The tag {args.tag} doesn't end in -dev. and a build number.")
-        number = int(match[1])
-
-    run = find_build(repo, number)
+    run = find_build(repo, args.build)
     number, commit = run["run_number"], run["head_sha"]
+    for tag in gh("api", "--paginate", f"repos/{repo}/releases", "--jq", ".[].tag_name").split():
+        if tag.endswith(f"-dev.{number}"):
+            print(f"::notice title=Build {number} is published already::https://github.com/{repo}/releases/tag/{tag}")
+            return
     check_build(repo, run)
-    if args.tag and json.loads(gh("api", f"repos/{repo}/commits/{args.tag}"))["sha"] != commit:
-        refuse(f"The tag {args.tag} is not on the commit that build {number} was made from.")
 
     with tempfile.TemporaryDirectory() as folder:
         gh("run", "download", str(run["id"]), "--repo", repo, "--name", f"aotr-android-dev-{number}", "--dir", folder)
         [apk] = Path(folder).glob("*.apk")
         version = read_version(apk)
         tag = f"v{version}"
-        if args.tag and args.tag != tag:
-            refuse(f"The app inside build {number} says it is {version}, but the tag is {args.tag}.")
-        if is_published(repo, tag):
-            refuse(f"Build {number} is on the Releases page already.")
-
         apk = apk.rename(apk.with_name(f"aotr-android-{version}.apk"))
         with open(apk, "rb") as file:
             expected = checksum(file)
