@@ -81,7 +81,9 @@ def nodes():
             found = []
 
             def collect(node, active):
-                active = active or node.get("focused") == "true" or node.get("selected") == "true"
+                # A list has the focus as a whole, and marks its current row as selected
+                a_list = node.get("class", "").endswith("ListView")
+                active = active or node.get("selected") == "true" or node.get("focused") == "true" and not a_list
                 found.append({**node.attrib, "active": active})
                 for child in node:
                     collect(child, active)
