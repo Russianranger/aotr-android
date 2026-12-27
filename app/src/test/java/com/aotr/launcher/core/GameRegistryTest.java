@@ -1,0 +1,90 @@
+package com.aotr.launcher.core;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+public class GameRegistryTest {
+    private static final String APP_DATA = "C:\\users\\xuser\\AppData\\Roaming\\Age of the Ring";
+    private static final String KEY = "Software\\Wow6432Node\\AotR";
+
+    // Made up for this test: not copied from a real install, and with no CD key
+    private static final String EXPORT =
+        "Windows Registry Editor Version 5.00\r\n\r\n"
+        + "[HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\AotR]\r\n"
+        + "\"InstallPath\"=\"D:\\\\Games\\\\AotR\\\\aotr\"\r\n"
+        + "\"StandalonePath\"=\"D:\\\\Games\\\\AotR\"\r\n"
+        + "\"AppDataPath\"=\"C:\\\\Users\\\\Sam\\\\AppData\\\\Roaming\\\\Age of the Ring\"\r\n"
+        + "\"Version\"=\"10.0\"\r\n"
+        + "\"Elsewhere\"=\"D:\\\\Games\\\\AotR2\\\\x\"\r\n\r\n"
+        + "[HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\AotR\\Standalone\\The Lord of the Rings, The Rise of the Witch-king]\r\n"
+        + "@=\"say \\\"hi\\\"\"\r\n"
+        + "\"InstallPath\"=\"d:\\\\games\\\\aotr\\\\rotwk\\\\\"\r\n"
+        + "\"Version\"=dword:00020001\r\n"
+        + "\"Blob\"=hex:01,02,\\\r\n  0a,ff\r\n"
+        + "\"Odd\"=hex(7):00,00\r\n\r\n"
+        + "[HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\AotRExtra]\r\n"
+        + "\"InstallPath\"=\"C:\\\\bad\"\r\n\r\n"
+        + "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run]\r\n"
+        + "\"Bad\"=\"C:\\\\bad.exe\"\r\n\r\n"
+        + "[HKEY_CURRENT_USER\\Software\\WOW6432Node\\AotR]\r\n"
+        + "\"Bad\"=\"1\"\r\n";
+
+    private static RegistryValue find(List<RegistryValue> values, String key, String name) {
+        for (RegistryValue value : values) {
+            if (value.key.equals(key) && (name == null ? value.name == null : name.equals(value.name))) return value;
+        }
+        return null;
+    }
+
+    private static void checkExport(byte[] file) {
+        List<RegistryValue> values = GameRegistry.fromExport(file, APP_DATA);
+        String engine = KEY + "\\Standalone\\The Lord of the Rings, The Rise of the Witch-king";
+
+        assertEquals("G:\\aotr", find(values, KEY, "InstallPath").data);
+        assertEquals("G:\\", find(values, KEY, "StandalonePath").data);
+        assertEquals(APP_DATA, find(values, KEY, "AppDataPath").data);
+        assertEquals("10.0", find(values, KEY, "Version").data);
+        assertEquals("D:\\Games\\AotR2\\x", find(values, KEY, "Elsewhere").data);
+        assertEquals("G:\\rotwk\\", find(values, engine, "InstallPath").data);
+        assertEquals("say \"hi\"", find(values, engine, null).data);
+        assertEquals(0x00020001, find(values, engine, "Version").asNumber());
+        assertEquals("01020aff", find(values, engine, "Blob").data);
+        assertEquals("Only the mod's own keys, without the value type we can't write", 9, values.size());
+    }
+
+    @Test
+    public void readsAnExportFromWindows() {
+        byte[] body = EXPORT.getBytes(StandardCharsets.UTF_16LE);
+        byte[] file = new byte[body.length + 2];
+        file[0] = (byte)0xff;
+        file[1] = (byte)0xfe;
+        System.arraycopy(body, 0, file, 2, body.length);
+        checkExport(file);
+    }
+
+    @Test
+    public void readsAnExportFromWine() {
+        checkExport(EXPORT.replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void ignoresAFileThatIsNotAnExport() {
+        assertTrue(GameRegistry.fromExport("hello".getBytes(StandardCharsets.UTF_8), APP_DATA).isEmpty());
+        assertTrue(GameRegistry.fromExport(new byte[0], APP_DATA).isEmpty());
+    }
+
+    @Test
+    public void defaultsPointAtOurDrive() {
+        List<RegistryValue> values = GameRegistry.defaults(APP_DATA);
+        assertEquals("G:\\aotr", find(values, GameRegistry.AOTR, "InstallPath").data);
+        assertEquals("Age of the Ring", find(values, GameRegistry.WITCH_KING, "UserDataLeafName").data);
+        assertNotNull(find(values, GameRegistry.BATTLE_2, "InstallPath"));
+        for (RegistryValue value : values) assertTrue(value.key, value.key.startsWith(KEY));
+    }
+}

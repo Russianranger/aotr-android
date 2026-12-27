@@ -1,0 +1,94 @@
+package com.aotr.launcher.core;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.io.IOException;
+
+public class GameFolderTest {
+    @Rule public final TemporaryFolder temp = new TemporaryFolder();
+    private File game;
+
+    @Before
+    public void createGame() throws IOException {
+        game = temp.newFolder("Games", "Age of the Ring");
+        assertTrue(new File(game, "aotr").mkdir());
+        assertTrue(new File(game, "bfme2").mkdir());
+        assertTrue(new File(game, "rotwk").mkdir());
+        assertTrue(new File(game, "rotwk/game.dat").createNewFile());
+        assertTrue(new File(game, "rotwk/lotrbfme2ep1.exe").createNewFile());
+    }
+
+    @Test
+    public void findsTheGameInItsOwnFolder() {
+        GameFolder found = GameFolder.inspect(game);
+        assertTrue(found.isReady());
+        assertEquals(game, found.root);
+    }
+
+    @Test
+    public void findsTheGameFromTheFolderAroundIt() {
+        assertEquals(game, GameFolder.inspect(game.getParentFile()).root);
+    }
+
+    @Test
+    public void findsTheGameFromAFolderInsideIt() {
+        for (String part : new String[]{"aotr", "bfme2", "rotwk"}) {
+            GameFolder found = GameFolder.inspect(new File(game, part));
+            assertTrue(part, found.isReady());
+            assertEquals(part, game, found.root);
+        }
+    }
+
+    @Test
+    public void ignoresUpperAndLowerCase() {
+        assertTrue(new File(game, "rotwk/game.dat").renameTo(new File(game, "rotwk/Game.DAT")));
+        assertTrue(new File(game, "rotwk").renameTo(new File(game, "RotWK")));
+        assertTrue(new File(game, "aotr").renameTo(new File(game, "AOTR")));
+        assertTrue(GameFolder.inspect(game).isReady());
+    }
+
+    @Test
+    public void saysWhichPartIsMissing() {
+        assertTrue(new File(game, "bfme2").delete());
+        assertEquals(GameFolder.Status.MISSING_BASE_GAME, GameFolder.inspect(game).status);
+        assertTrue(new File(game, "aotr").delete());
+        assertEquals(GameFolder.Status.MISSING_MOD, GameFolder.inspect(game).status);
+        assertTrue(new File(game, "aotr").mkdir());
+        assertTrue(new File(game, "rotwk/game.dat").delete());
+        assertEquals(GameFolder.Status.MISSING_ENGINE, GameFolder.inspect(game).status);
+    }
+
+    @Test
+    public void aFileNamedLikeAFolderDoesNotCount() throws IOException {
+        assertTrue(new File(game, "bfme2").delete());
+        assertTrue(new File(game, "bfme2").createNewFile());
+        assertEquals(GameFolder.Status.MISSING_BASE_GAME, GameFolder.inspect(game).status);
+    }
+
+    @Test
+    public void recognizesTheInstallerAndUnrelatedFolders() throws IOException {
+        File downloads = temp.newFolder("Downloads");
+        assertEquals(GameFolder.Status.NOT_FOUND, GameFolder.inspect(downloads).status);
+        assertTrue(new File(downloads, "AotR_Installer_v10.exe").createNewFile());
+        GameFolder found = GameFolder.inspect(downloads);
+        assertEquals(GameFolder.Status.ONLY_INSTALLER, found.status);
+        assertNull(found.root);
+        assertFalse(found.isReady());
+    }
+
+    @Test
+    public void handlesNothingAndAFile() throws IOException {
+        assertEquals(GameFolder.Status.NOT_A_FOLDER, GameFolder.inspect(null).status);
+        assertEquals(GameFolder.Status.NOT_A_FOLDER, GameFolder.inspect(temp.newFile("game.zip")).status);
+        assertEquals(GameFolder.Status.NOT_A_FOLDER, GameFolder.inspect(new File(game, "gone")).status);
+    }
+}
