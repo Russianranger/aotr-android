@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_title">Age of the Ring</string>
+    <string name="launcher_play">Play</string>
+    <string name="launcher_find">Find my copy of the game</string>
+    <string name="launcher_preparing">Getting the game ready…</string>
+    <string name="launcher_stop">Stop</string>
+    <string name="launcher_delete">Delete</string>
+
+    <string name="launcher_status_none">Bring your own copy of Age of the Ring to get started.</string>
+    <string name="launcher_status_ready">Ready to play</string>
+    <string name="launcher_status_searching">Looking through your storage…</string>
+    <string name="launcher_status_unreadable">The launcher can\'t open the game folder. If it is on an SD card, check that the card is in.</string>
+    <string name="launcher_status_not_found">There is no copy of the game in that folder. Look for the folder that holds aotr, bfme2 and rotwk.</string>
+    <string name="launcher_status_missing_engine">This copy has no rotwk folder with game.dat and lotrbfme2ep1.exe in it. Copy the whole installed folder again.</string>
+    <string name="launcher_status_missing_mod">This copy has no aotr folder. Copy the whole installed folder again.</string>
+    <string name="launcher_status_missing_base_game">This copy has no bfme2 folder. Copy the whole installed folder again.</string>
+    <string name="launcher_status_bad_path">The folder can\'t have a colon (:) in its name or in the names of the folders around it. Rename it and try again.</string>
+
+    <string name="launcher_offline">Play offline</string>
+    <string name="launcher_offline_hint">The game sees no network</string>
+    <string name="launcher_fps">Show FPS</string>
+    <string name="launcher_fps_hint">A small counter while you play</string>
+    <string name="launcher_second_screen">Touchpad on the second screen</string>
+    <string name="launcher_second_screen_hint">Moves the pointer, with buttons for common keys</string>
+
+    <string name="launcher_choose">Choose the game folder</string>
+    <string name="launcher_choose_hint">For a copy that is already on this device</string>
+    <string name="launcher_import">Import a ZIP</string>
+    <string name="launcher_import_hint">For a ZIP of the installed game folder</string>
+    <string name="launcher_download">Download from a link</string>
+    <string name="launcher_download_hint">For a direct link to that kind of ZIP</string>
+    <string name="launcher_controls">Controller layout</string>
+    <string name="launcher_controls_hint">What each button does</string>
+    <string name="launcher_advanced">Winlator settings</string>
+    <string name="launcher_advanced_hint">Graphics, controls and other details</string>
+
+    <string name="launcher_controls_list">Left stick: move the pointer
+\nRight stick: move the view
+\nA: left click
+\nX: right click
+\nB or Start: Esc
+\nY: select your army
+\nL3 (press the left stick): select a builder
+\nL2 / R2: zoom out / in
+\nD-pad: select army group 1 to 4
+\nL1 + D-pad: save the selection as that group
+\nR1: hold for Shift
+\nSelect: side menu, with Exit
+\n
+\nTo change it, open Winlator settings, then Input Controls.</string>
+
+    <string name="launcher_find_none_title">No copy found</string>
+    <string name="launcher_find_none">The launcher looked through this device and found no folder that holds aotr, bfme2 and rotwk.
+\n
+\nInstall the mod on a PC and copy the whole installed folder here. If you already play it in Winlator, its C: drive is closed to other apps: use Winlator\'s file manager to copy the folder to D:, which is your Download folder.</string>
+    <string name="launcher_folder_problem_title">Can\'t use this folder</string>
+    <string name="launcher_storage_title">Storage access needed</string>
+    <string name="launcher_storage">The game\'s files are in your shared storage, and Windows programs can only reach them if this app is allowed to. Try again and choose Allow, or turn it on in Android\'s settings for this app.</string>
+    <string name="launcher_setup_failed_title">Setup failed</string>
+    <string name="launcher_setup_failed">The Windows environment for the game couldn\'t be created. Check that the device has a few gigabytes free, then try again.</string>
+
+    <string name="launcher_browser_places">Choose a place</string>
+    <string name="launcher_browser_internal">This device</string>
+    <string name="launcher_browser_card">SD card</string>
+    <string name="launcher_browser_free">%1$s free</string>
+    <string name="launcher_browser_use_folder">Use this folder</string>
+
+    <string name="launcher_zip_not_game_title">Not a copy of the game</string>
+    <string name="launcher_zip_not_game">%1$s isn\'t a ZIP of the installed game. Make one from the folder that holds aotr, bfme2 and rotwk.</string>
+    <string name="launcher_installer_title">This is the Windows installer</string>
+    <string name="launcher_installer">This is the mod\'s Windows installer, which this version of the launcher can\'t run yet. Install the mod on a PC or in Winlator first, then bring the installed folder here.</string>
+    <string name="launcher_import_title">Import the game?</string>
+    <string name="launcher_import_confirm">This unpacks %1$s to %2$s. You have %3$s free. Files that are already there and complete are kept.</string>
+    <string name="launcher_import_low_space">That may not fit. Free up some space first.</string>
+    <string name="launcher_import_start">Import</string>
+    <string name="launcher_importing">Unpacking the game…</string>
+    <string name="launcher_import_incomplete_title">Import not finished</string>
+    <string name="launcher_import_stopped">Import the same ZIP again to carry on where it stopped.</string>
+    <string name="launcher_import_failed">The import stopped: %1$s
+\n
+\nImport the same ZIP again to carry on where it stopped.</string>
+
+    <string name="launcher_link_hint">https://…</string>
+    <string name="launcher_link_help">Use a link that starts the download by itself, to a ZIP of the installed game folder. Only use a source you trust: the ZIP holds programs.</string>
+    <string name="launcher_download_title">Age of the Ring</string>
+    <string name="launcher_download_start">Download</string>
+    <string name="launcher_download_bad_link">That isn\'t a web link. It should start with https:// or http://.</string>
+    <string name="launcher_download_running">%1$d%% done: %2$s of %3$s</string>
+    <string name="launcher_download_running_unknown">%1$s so far</string>
+    <string name="launcher_download_waiting">Waiting for the network. %1$s so far</string>
+    <string name="launcher_download_done">%1$s downloaded. Select to unpack it</string>
+    <string name="launcher_download_failed">The download failed (code %1$d). Select to try a link again</string>
+    <string name="launcher_download_stop_title">Stop the download?</string>
+    <string name="launcher_download_stop">This also deletes the part that has arrived.</string>
+    <string name="launcher_download_delete_title">Delete the downloaded ZIP?</string>
+    <string name="launcher_download_delete">The game is unpacked, so the ZIP is only taking up space now.</string>
+
+    <string name="launcher_touchpad_help">Drag to move the pointer. Tap to select.
+\nTap with two fingers to right-click. Slide two fingers to zoom.</string>
+    <string name="launcher_key_menu">Esc</string>
+    <string name="launcher_key_army">Army</string>
+    <string name="launcher_key_builder">Builder</string>
+    <string name="launcher_key_zoom_out">Zoom −</string>
+    <string name="launcher_key_zoom_in">Zoom +</string>
+</resources>
