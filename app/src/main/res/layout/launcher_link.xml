@@ -21,6 +21,7 @@
         android:layout_marginTop="8dp"
         android:hint="@string/launcher_link_hint"
         android:importantForAutofill="no"
+        android:imeOptions="actionDone|flagNoExtractUi"
         android:inputType="textUri"
         android:minHeight="48dp"
         android:textColor="@color/launcher_text"

@@ -13,11 +13,14 @@ its frame rate.
 It uninstalls the app first, so don't run it on a device that holds your saved games.
 """
 import argparse
+import functools
+import http.server
 import json
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import xml.etree.ElementTree as ET
 import zipfile
@@ -214,6 +217,41 @@ def open_launcher():
     shell(f"am start -W --display 0 -n {APP}/com.aotr.launcher.LauncherActivity")
 
 
+def try_download(folder):
+    """Downloads the ZIP from this computer and unpacks it, which brings back a missing file."""
+    lost = "/sdcard/Age of the Ring/bfme2/art.big"
+    shell(f"rm -f '{lost}' /sdcard/Download/aotr-download*.zip")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+    handler.log_message = lambda *args: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    adb("reverse", "tcp:8123", f"tcp:{server.server_port}")
+
+    tap("Download from a link")
+    if find("Use a link that starts the download", 10) is None:
+        check("It asks for a link", False, [first_line(n) for n in nodes() if n.get("text")])
+        return
+    field = next(n for n in nodes() if n.get("class", "").endswith("EditText"))
+    left, top, right, bottom = map(int, re.findall(r"\d+", field["bounds"]))
+    shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+    time.sleep(1)
+    shell("input text http://localhost:8123/my-game.zip")
+    if "mInputShown=true" in shell("dumpsys input_method", check=False):
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(1)
+    tap("Download")
+    if not check("A link downloads", find("Select to unpack it", 90) is not None, [n["text"] for n in nodes() if "link" in n.get("text", "")]):
+        shot("5_download")
+        return
+    tap("Download from a link")
+    tap("Import")
+    check("It offers to delete the downloaded ZIP", find("Delete the downloaded ZIP?", 30) is not None)
+    tap("Delete")
+    check("The download is unpacked", "art.big" in shell(f"ls '{lost}'", check=False))
+    check("The downloaded ZIP is gone", wait_for(lambda: "aotr-download" not in shell("ls /sdcard/Download", check=False), 15) is not None)
+    server.shutdown()
+
+
 def try_launcher():
     global gamepad
     gamepad = Gamepad()
@@ -270,12 +308,11 @@ def try_launcher():
     check("The second screen is offered", find("Touchpad on the second screen", 10) is not None)
 
     # Import a ZIP through the built-in file browser
-    with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "my-game.zip"
-        with zipfile.ZipFile(path, "w") as z:
-            for name, data in game_files.items():
-                z.writestr("AotR/" + name, data)
-        adb("push", str(path), "/sdcard/Download/my-game.zip")
+    folder = Path(tempfile.mkdtemp())
+    with zipfile.ZipFile(folder / "my-game.zip", "w") as z:
+        for name, data in game_files.items():
+            z.writestr("AotR/" + name, data)
+    adb("push", str(folder / "my-game.zip"), "/sdcard/Download/my-game.zip")
     tap("Import a ZIP")
     choose("Download/")
     shot("4_browser")
@@ -285,6 +322,8 @@ def try_launcher():
     tap("Import")
     check("The imported game is ready", find("Ready to play", 30) is not None)
     check("Its files are unpacked", "game.dat" in shell("ls '/sdcard/Age of the Ring/rotwk'", check=False))
+
+    try_download(folder)
 
     # Find a copy that is already there
     shell(f"mkdir -p /sdcard/Games && mv '/sdcard/Age of the Ring' {GAME}")
