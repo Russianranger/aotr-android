@@ -332,6 +332,7 @@ def try_launcher():
     check("Offline: no name servers", servers.strip() == "nameserver 127.0.0.1", servers)
     if options.starter:
         compare(8)
+        print("DEBUG prefs " + (app_file("shared_prefs/launcher.xml") or "").replace("\n", " "))
 
 
 def seen_by_windows():
@@ -378,7 +379,7 @@ def compare(times):
             ("Performance, no esync, second screen off", "PERFORMANCE", 0, "false"), ("Performance, no esync, second screen on", "PERFORMANCE", 0, "true")):
         shell(f"am force-stop {APP}")
         shell(f"run-as {APP} sed -i -E 's/\"box64Preset\":\"[^\"]*\"/\"box64Preset\":\"{preset}\"/; s/WINEESYNC=[01]/WINEESYNC={esync}/' {container}")
-        shell(f"run-as {APP} sed -i '/second_screen/d; s|</map>|<boolean name=\"second_screen\" value=\"{screen}\" /></map>|' shared_prefs/launcher.xml")
+        shell(f"run-as {APP} sed -i -E 's|<boolean name=\"second_screen\"[^>]*/>||; s|</map>|<boolean name=\"second_screen\" value=\"{screen}\" /></map>|' shared_prefs/launcher.xml")
         state = app_file(container) or ""
         if f'"box64Preset":"{preset}"' not in state or f"WINEESYNC={esync}" not in state:
             print(f"DEBUG {title}: settings not applied: {state[:500]}")
