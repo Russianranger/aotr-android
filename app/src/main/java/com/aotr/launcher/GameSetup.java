@@ -72,6 +72,7 @@ final class GameSetup {
                 .put("name", TITLE)
                 .put("wincomponents", Container.DEFAULT_WINCOMPONENTS)
                 .put("graphicsDriver", GraphicsDrivers.getDefaultDriver(activity))
+                .put("box64Preset", TranslationPreset.getId(activity))
                 .put("extraData", new JSONObject().put(OWN_CONTAINER, "1"));
         }
         catch (JSONException e) {

@@ -292,7 +292,13 @@ def try_launcher():
     check("It notices that the folder is gone", find("can't open the game folder") is not None)
     tap("Find my copy of the game")
     check("It finds a moved copy by itself", find("Ready to play", 60) is not None and "Games/AotR" in (setting("game_folder") or ""), setting("game_folder"))
+    shell("settings delete global overlay_display_devices")
+    time.sleep(3)
     shot("6_ready")
+    shell("settings put global overlay_display_devices 1240x1080/420")
+    time.sleep(3)
+    open_launcher()
+    find("Ready to play", 30)
 
     # Start: installs the Windows layer, creates the container and prepares the game
     shell("logcat -c", check=False)
@@ -308,6 +314,8 @@ def try_launcher():
     check("The start command is in place", "lotrbfme2ep1.exe" in shortcut and "execArgs=-mod G:\\aotr" in shortcut, shortcut)
     check("The controller layout is chosen", "controlsProfile=" in shortcut, shortcut)
     container = app_file(HOME + "/.container") or ""
+    presets = app_file(f"shared_prefs/{APP}_preferences.xml") or ""
+    check("Box64 uses our own preset", '"box64Preset":"CUSTOM-1"' in container and "CALLRET=2" in presets, container[:700])
     check("The game folder is drive G", "G:" in container and "AotR" in container, container)
     settings = app_file(USER + "/AppData/Roaming/Age of the Ring/Options.ini") or ""
     check("The settings file is written", "Resolution = 1280 720" in settings, settings[:200])
@@ -323,7 +331,8 @@ def try_launcher():
     servers = wait_for(lambda: app_file("files/rootfs/etc/resolv.conf"), 30) or ""
     check("Offline: no name servers", servers.strip() == "nameserver 127.0.0.1", servers)
     if options.starter:
-        repeat_sessions(9)
+        try_session()
+        start_repeatedly(24)
 
 
 def seen_by_windows():
@@ -361,73 +370,23 @@ def key(code):
     return ("Key down", str(code))
 
 
-def docker(command):
-    return subprocess.run(["sudo", "docker", "exec", "android", "sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode(errors="replace")
-
-
-seen_dump = []
-
-
-def look_closer(title):
-    print(f"DEBUG {title}; center {center_color()}")
-    print(shell("logcat -d -s AOTRDBG | tail -n +2 | tail -8 | cut -c7-150", check=False))
-    if len(seen_dump) > 1:
-        return
-    seen_dump.append(title)
-    text = docker("debuggerd -b $(pidof com.aotr.app)")
-    for block in text.split("\n\n"):
-        lines = [l.strip() for l in block.splitlines()]
-        frames = [re.sub(r"\(BuildId.*|pc [0-9a-f]+ +", "", l)[:120] for l in lines if l.startswith("#")]
-        if any("libwinlator" in l or "winlator" in l for l in frames) and lines:
-            print(lines[0][:60] + "\n  " + "\n  ".join(frames[:7]), flush=True)
-
-
-def center_color():
-    """The color in the middle of the screen, to tell whether the Windows program has drawn anything."""
-    raw = adb("exec-out", "screencap", binary=True)
-    width, height = int.from_bytes(raw[0:4], "little"), int.from_bytes(raw[4:8], "little")
-    start = len(raw) - width * height * 4 + (height // 4 * 3 * width + width // 2) * 4
-    return tuple(raw[start:start + 3])
-
-
-def one_session():
-    """Starts the stand-in, and says how far it gets."""
-    shell(f"rm -f {GAME}/seen.txt {GAME}/close.txt; logcat -c", check=False)
-    shell(f"am start -W --display 0 -n {APP}/com.aotr.launcher.LauncherActivity")
-    find("Ready to play", 30)
-    tap("Play")
-    if not wait_for(lambda: "Window" in dict(seen_by_windows()), 60):
-        return "never opened"
-    time.sleep(3)
-    before = len(seen_by_windows())
-    press("Y")
-    reacted = wait_for(lambda: key(81) in seen_by_windows()[before:], 5)
-    drawn = center_color()[2] > 50
-    return "ok" if reacted else "drew, then hung" if drawn else "hung before drawing"
-
-
-def edit(path, old, new):
-    text = app_file(path) or ""
-    if old not in text:
-        print(f"DEBUG {old} is not in {path}: {text[:600]}")
-    shell(f"run-as {APP} sed -i 's|{old}|{new}|' '{path}'", check=False)
-
-
-def repeat_sessions(times):
-    """Box64's own defaults, with one switch of Winlator's Performance preset added at a time."""
-    container = HOME + "/.container"
-    shell(f"am force-stop {APP}")
-    edit("shared_prefs/launcher.xml", "</map>", '<boolean name="second_screen" value="false" /></map>')
-    edit(container, "PERFORMANCE", "NONE")
-    last = "WINEESYNC=1"
-    for switch in ("BOX64_NOTHING=1", "BOX64_DYNAREC_WEAKBARRIER=2", "BOX64_DYNAREC_CALLRET=1", "BOX64_DYNAREC_BIGBLOCK=3", "BOX64_DYNAREC_FORWARD=512"):
-        edit(container, last, "WINEESYNC=1 " + switch)
-        last = "WINEESYNC=1 " + switch
-        results = []
-        for _ in range(times):
-            results.append(one_session())
-            shell(f"am force-stop {APP}")
-        print(f"DEBUG Defaults with {switch}: {results.count('ok')} of {times} ok", flush=True)
+def start_repeatedly(times):
+    """Starting has to work every time. Some settings for Box64 make it hang now and then."""
+    results = []
+    for _ in range(times):
+        shell(f"rm -f {GAME}/seen.txt {GAME}/close.txt")
+        open_launcher()
+        find("Ready to play", 30)
+        tap("Play")
+        if not wait_for(lambda: "Window" in dict(seen_by_windows()), 120):
+            results.append("didn't open")
+            continue
+        time.sleep(3)
+        before = len(seen_by_windows())
+        press("Y")
+        reacted = wait_for(lambda: key(81) in seen_by_windows()[before:], 6)
+        results.append("ok" if reacted else "hung")
+    check(f"The game starts {times} times in a row", results == ["ok"] * times, results)
 
 
 def try_session():
