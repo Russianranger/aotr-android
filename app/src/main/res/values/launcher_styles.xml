@@ -18,6 +18,7 @@
 
     <style name="LauncherDialog" parent="Theme.AppCompat.Dialog.Alert">
         <item name="colorAccent">@color/launcher_gold</item>
+        <item name="colorBackgroundFloating">@color/launcher_surface</item>
         <item name="android:windowMinWidthMajor">70%</item>
     </style>
 

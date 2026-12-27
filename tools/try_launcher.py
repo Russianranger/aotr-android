@@ -414,20 +414,20 @@ def edit(path, old, new):
 
 
 def repeat_sessions(times):
-    """Winlator's Performance preset with one switch at a time put back to Box64's own default."""
+    """Box64's own defaults, with one switch of Winlator's Performance preset added at a time."""
     container = HOME + "/.container"
-    settings = "shared_prefs/launcher.xml"
     shell(f"am force-stop {APP}")
-    edit(settings, "</map>", '<boolean name="second_screen" value="false" /></map>')
+    edit("shared_prefs/launcher.xml", "</map>", '<boolean name="second_screen" value="false" /></map>')
+    edit(container, "PERFORMANCE", "NONE")
     last = "WINEESYNC=1"
-    for switch in ("BOX64_DYNAREC_WEAKBARRIER=1", "BOX64_DYNAREC_CALLRET=0", "BOX64_DYNAREC_BIGBLOCK=2", "BOX64_DYNAREC_FORWARD=128"):
+    for switch in ("BOX64_NOTHING=1", "BOX64_DYNAREC_WEAKBARRIER=2", "BOX64_DYNAREC_CALLRET=1", "BOX64_DYNAREC_BIGBLOCK=3", "BOX64_DYNAREC_FORWARD=512"):
         edit(container, last, "WINEESYNC=1 " + switch)
         last = "WINEESYNC=1 " + switch
         results = []
         for _ in range(times):
             results.append(one_session())
             shell(f"am force-stop {APP}")
-        print(f"DEBUG Performance with {switch}: {results.count('ok')} of {times} ok", flush=True)
+        print(f"DEBUG Defaults with {switch}: {results.count('ok')} of {times} ok", flush=True)
 
 
 def try_session():
