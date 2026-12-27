@@ -34,6 +34,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.PreferenceManager;
 
 import com.google.android.material.tabs.TabLayout;
+import com.winlator.MainActivity;
 import com.winlator.R;
 import com.winlator.SettingsFragment;
 
@@ -69,7 +70,9 @@ public abstract class AppUtils {
     }
 
     public static void restartApplication(Context context, RestartApplicationOptions options) {
-        Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        // AotR: the app starts in our launcher, so a return to one of Winlator's screens has to name it
+        Intent intent = options != null ? new Intent(context, MainActivity.class) :
+                        context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         Intent mainIntent = Intent.makeRestartActivityTask(intent.getComponent());
 
         if (options != null) {

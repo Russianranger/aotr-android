@@ -6,11 +6,13 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 
+import com.aotr.launcher.OfflineMode;
 import com.winlator.core.FileUtils;
 import com.winlator.core.NetworkHelper;
 import com.winlator.xenvironment.EnvironmentComponent;
 
 import java.io.File;
+import java.util.Collections;
 import java.util.List;
 
 public class NetworkInfoUpdateComponent extends EnvironmentComponent {
@@ -19,6 +21,14 @@ public class NetworkInfoUpdateComponent extends EnvironmentComponent {
     @Override
     public void start() {
         Context context = environment.getContext();
+
+        // AotR: with the offline switch on, Windows programs see a device without a network
+        if (OfflineMode.apply(context, environment.getRootFS())) {
+            updateIFAddrsFile(Collections.emptyList());
+            updateEtcHostsFile(null);
+            return;
+        }
+
         final NetworkHelper networkHelper = new NetworkHelper(context);
         updateIFAddrsFile(networkHelper.getIFAddresses());
         updateEtcHostsFile(networkHelper.getIPv4Address());

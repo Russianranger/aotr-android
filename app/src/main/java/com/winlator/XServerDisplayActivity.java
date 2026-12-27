@@ -792,14 +792,49 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         dialog.show();
     }
 
+    // AotR: while the side menu is open, the controller moves through it instead of playing
+    private boolean isSideMenuOpen() {
+        return drawerLayout.isDrawerOpen(GravityCompat.START);
+    }
+
+    private void toggleSideMenu() {
+        if (environment == null) return;
+        if (isSideMenuOpen()) inputControlsView.requestFocus();
+        else drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerOpened(@NonNull View drawer) {
+                // Without this the D-pad has nothing in the menu to start from
+                drawer.requestFocusFromTouch();
+                drawerLayout.removeDrawerListener(this);
+            }
+        });
+        onBackPressed();
+    }
+
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        // AotR: the controller mapping comes first, as it does for buttons. Otherwise winHandler
+        // keeps the sticks to itself as soon as a Windows program looks for gamepads.
+        if (inputControlsView == null || isSideMenuOpen()) return super.dispatchGenericMotionEvent(event);
+        if (inputControlsView.onGenericMotionEvent(event)) return true;
         return !winHandler.onGenericMotionEvent(event) && !touchpadView.onExternalMouseEvent(event) && super.dispatchGenericMotionEvent(event);
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        return (!inputControlsView.onKeyEvent(event) && !winHandler.onKeyEvent(event) && xServer.keyboard.onKeyEvent(event)) ||
+        if (inputControlsView == null) return super.dispatchKeyEvent(event);
+
+        // AotR: Select opens and closes the side menu, unless the player gave it another job
+        boolean select = event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT && inputControlsView.getProfile() != null;
+        boolean sideMenuOpen = isSideMenuOpen();
+        if (sideMenuOpen && !select) return super.dispatchKeyEvent(event);
+        boolean mapped = !sideMenuOpen && inputControlsView.onKeyEvent(event);
+        if (select && !mapped) {
+            if (event.getAction() == KeyEvent.ACTION_UP) toggleSideMenu();
+            return true;
+        }
+
+        return (!mapped && !winHandler.onKeyEvent(event) && xServer.keyboard.onKeyEvent(event)) ||
                (!ExternalController.isGameController(event.getDevice()) && super.dispatchKeyEvent(event));
     }
 
