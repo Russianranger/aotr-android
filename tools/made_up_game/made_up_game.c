@@ -1,6 +1,7 @@
 /*
  * A stand-in for the game's starter, for tools/try_launcher.py. It writes down what a Windows
  * program sees when the launcher starts it, then shows a window and writes down the input it gets.
+ * It closes when a file named close.txt appears in the game folder, or after four minutes.
  *
  * i686-w64-mingw32-gcc -O2 -mwindows -static -o lotrbfme2ep1.exe made_up_game.c -liphlpapi -lws2_32
  */
@@ -11,7 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define SECONDS_OPEN 45
+#define SECONDS_OPEN 240
 
 static FILE *out;
 
@@ -78,7 +79,7 @@ static void read_network(void) {
 }
 
 static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l) {
-    static int moves;
+    static int moves, seconds;
     switch (message) {
         case WM_KEYDOWN:
             if (!(l & 0x40000000)) say_number("Key down", (long)w);
@@ -93,7 +94,7 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
             say("Mouse", "right button");
             return 0;
         case WM_MOUSEMOVE:
-            if (moves++ % 20 == 0) {
+            if (moves++ % 10 == 0) {
                 fprintf(out, "Pointer: %d %d\n", (short)LOWORD(l), (short)HIWORD(l));
                 fflush(out);
             }
@@ -111,6 +112,9 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
             return 0;
         }
         case WM_TIMER:
+            if (++seconds < SECONDS_OPEN && GetFileAttributesA("G:\\close.txt") == INVALID_FILE_ATTRIBUTES) return 0;
+            DestroyWindow(window);
+            return 0;
         case WM_CLOSE:
             DestroyWindow(window);
             return 0;
@@ -155,7 +159,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
                              GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, instance, NULL);
     SetForegroundWindow(window);
     SetFocus(window);
-    SetTimer(window, 1, SECONDS_OPEN * 1000, NULL);
+    SetTimer(window, 1, 1000, NULL);
     say("Window", window ? "open" : "failed");
     while (GetMessageA(&message, NULL, 0, 0) > 0) {
         TranslateMessage(&message);

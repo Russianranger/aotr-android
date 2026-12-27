@@ -6,12 +6,14 @@
   python3 tools/try_launcher.py app.apk --starter starter.exe --screens folder
 
 It goes through finding and importing the game, moving around with a controller, the
-settings, the first start, and what a Windows program sees once it runs. It says nothing
-about the real game or its frame rate.
+settings, the first start, what a Windows program sees once it runs, playing with the
+controller and the second screen, and going back. It says nothing about the real game or
+its frame rate.
 
 It uninstalls the app first, so don't run it on a device that holds your saved games.
 """
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -107,10 +109,62 @@ def tap(text, seconds=20):
     time.sleep(1)
 
 
+class Gamepad:
+    """A made-up gamepad that looks real to Android, through its own test tool."""
+    BUTTONS = {"A": 304, "B": 305, "X": 307, "Y": 308, "L1": 310, "R1": 311, "SELECT": 314, "START": 315, "L3": 317, "R3": 318}
+    DPAD = {"UP": (17, -1), "DOWN": (17, 1), "LEFT": (16, -1), "RIGHT": (16, 1)}
+    # Left stick, left trigger, right stick, right trigger, D-pad: as on an Xbox 360 controller
+    AXES = {0: 32767, 1: 32767, 2: 255, 3: 32767, 4: 32767, 5: 255, 16: 1, 17: 1}
+    NAME = "Made-up gamepad"
+
+    def __init__(self):
+        self.tool = subprocess.Popen(["adb", "shell", "uinput", "-"], stdin=subprocess.PIPE,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+        self.send({"command": "register", "name": self.NAME, "vid": 0x045e, "pid": 0x028e, "bus": "usb",
+                   "configuration": [{"type": 100, "data": [1, 3]}, {"type": 101, "data": list(self.BUTTONS.values())},
+                                     {"type": 103, "data": list(self.AXES)}],
+                   "abs_info": [{"code": code, "info": {"value": 0, "minimum": 0 if most == 255 else -most, "maximum": most,
+                                                        "fuzz": 0, "flat": 0, "resolution": 0}} for code, most in self.AXES.items()]})
+        time.sleep(4)
+        self.works = self.NAME in shell("dumpsys input", check=False)
+
+    def send(self, command):
+        self.tool.stdin.write(json.dumps({"id": 1, **command}) + "\n")
+        self.tool.stdin.flush()
+
+    def change(self, kind, code, value):
+        self.send({"command": "inject", "events": [kind, code, value, 0, 0, 0]})
+
+    def set(self, name, down):
+        """Presses or releases a button, a D-pad direction or a trigger."""
+        if name in self.DPAD:
+            code, value = self.DPAD[name]
+            self.change(3, code, value if down else 0)
+        elif name in ("L2", "R2"):
+            self.change(3, 2 if name == "L2" else 5, 255 if down else 0)
+        else:
+            self.change(1, self.BUTTONS[name], 1 if down else 0)
+
+    def press(self, name, seconds=0.12):
+        self.set(name, True)
+        time.sleep(seconds)
+        self.set(name, False)
+        time.sleep(0.3)
+
+    def tilt(self, axis, value, seconds=1.0):
+        """Tilts a stick from -1 to 1. Axis 0 and 1 are the left stick, 3 and 4 the right one."""
+        self.change(3, axis, int(value * 32767))
+        time.sleep(seconds)
+        self.change(3, axis, 0)
+        time.sleep(0.3)
+
+
+gamepad = None
+
+
 def press(*buttons):
     for button in buttons:
-        shell(f"input gamepad keyevent KEYCODE_{button}")
-        time.sleep(0.4)
+        gamepad.press(button)
 
 
 def focused():
@@ -122,10 +176,10 @@ def choose(text, most=40):
     for _ in range(most):
         rows = [n for n in nodes() if first_line(n).lower().startswith(text.lower())]
         if any(n.get("selected") == "true" or n.get("focused") == "true" for n in rows):
-            press("BUTTON_A")
+            press("A")
             time.sleep(1)
             return
-        press("DPAD_DOWN")
+        press("DOWN")
     shot("not_found")
     raise RuntimeError(f'"{text}" can\'t be reached with the D-pad: {[first_line(n) for n in nodes() if n.get("text")]}')
 
@@ -136,7 +190,7 @@ def wait_for(what, seconds):
         value = what()
         if value:
             return value
-        time.sleep(2)
+        time.sleep(1)
     return None
 
 
@@ -151,6 +205,11 @@ def open_launcher():
 
 
 def try_launcher():
+    global gamepad
+    gamepad = Gamepad()
+    if not check("Android sees the made-up gamepad", gamepad.works, shell("ls -l /dev/uinput /dev/input", check=False)):
+        return
+
     starter = Path(options.starter).read_bytes() if options.starter else b"MZ made up"
     game_files = {"aotr/mod.big": b"mod", "bfme2/art.big": b"art", "rotwk/game.dat": b"MZ made up", "rotwk/lotrbfme2ep1.exe": starter}
 
@@ -167,22 +226,22 @@ def try_launcher():
     shot("1_start")
 
     # Controller only
-    press("DPAD_RIGHT")
+    press("RIGHT")
     for _ in range(10):
-        press("DPAD_UP")
+        press("UP")
     seen = [focused()]
     for _ in range(10):
-        press("DPAD_DOWN")
+        press("DOWN")
         seen.append(focused())
     rows = ["Play offline", "Show FPS", "Choose the game folder", "Import a ZIP", "Download from a link",
             "Controller layout", "Winlator settings"]
     check("The D-pad reaches every row", seen[:len(rows)] == rows, seen)
     shot("2_last_row")
     for _ in range(10):
-        press("DPAD_UP")
-    press("BUTTON_A")
+        press("UP")
+    press("A")
     check("A flips the offline switch", setting("offline") == "true", f"focus on {focused()}, offline={setting('offline')}")
-    press("DPAD_LEFT")
+    press("LEFT")
     check("The D-pad reaches the main button", focused() == "Find my copy of the game", focused())
     shot("3_controller")
 
@@ -263,13 +322,39 @@ def seen_by_windows():
     return [tuple(line.split(": ", 1)) for line in text.replace("\r", "").splitlines() if ": " in line]
 
 
-def try_session():
+def wait_for_windows():
     opened = wait_for(lambda: "Window" in dict(seen_by_windows()), 420)
-    seen = dict(seen_by_windows())
     if not check("A Windows program starts", opened, shell("logcat -d | tail -40", check=False)):
         shot("8_no_windows")
-        return
+        return None
     time.sleep(3)
+    return dict(seen_by_windows())
+
+
+def reacts(name, action, *expected):
+    """Checks that an input makes the Windows program write down these lines, in this order."""
+    before = len(seen_by_windows())
+    action()
+
+    def arrived():
+        new = iter(seen_by_windows()[before:])
+        return all(any(line == wanted for line in new) for wanted in expected)
+    check(name, wait_for(arrived, 6) is not None, seen_by_windows()[before:][:24])
+
+
+def pointer():
+    places = [value for name, value in seen_by_windows() if name == "Pointer"]
+    return tuple(map(int, places[-1].split())) if places else None
+
+
+def key(code):
+    return ("Key down", str(code))
+
+
+def try_session():
+    seen = wait_for_windows()
+    if seen is None:
+        return
     shot("8_windows")
 
     def expect(name, value):
@@ -283,16 +368,81 @@ def try_session():
     expect("Settings file", "Resolution = 1280 720")
     expect("Screen width", "1280")
     expect("Finding a server", "fails")
-    print(f"      Network adapters while offline: {seen.get('Network adapters')}")
+    check("Offline: no address on the network", seen.get("Network adapters", "").strip() in ("none", "0.0.0.0"), seen.get("Network adapters"))
 
-    check("The game's end is noticed", wait_for(lambda: "End" in dict(seen_by_windows()), 90) is not None)
+    # Playing with the controller
+    gamepad.tilt(0, -1, 0.5)
+    left = pointer()
+    gamepad.tilt(0, 1)
+    right = pointer()
+    check("The left stick moves the pointer", left and right and right[0] > left[0] + 100, f"{left} to {right}")
+    reacts("A clicks", lambda: press("A"), ("Mouse", "left button"))
+    reacts("X right-clicks", lambda: press("X"), ("Mouse", "right button"))
+    reacts("Y selects the army (Q)", lambda: press("Y"), key(81))
+    reacts("B is Esc", lambda: press("B"), key(27))
+    reacts("The right stick moves the view (arrow keys)", lambda: (gamepad.tilt(4, -1, 0.4), gamepad.tilt(3, 1, 0.4)), key(38), key(39))
+    reacts("The D-pad selects groups (1 to 4)", lambda: press("UP", "RIGHT", "DOWN", "LEFT"), key(49), key(50), key(51), key(52))
+
+    def save_group():
+        gamepad.set("L1", True)
+        time.sleep(0.1)
+        press("RIGHT")
+        gamepad.set("L1", False)
+    reacts("L1 and the D-pad save a group (Ctrl+2)", save_group, key(17), key(50), ("Key up", "17"))
+    before = len(seen_by_windows())
+    press("L2", "R2")
+    time.sleep(1)
+    zoom = [int(value) for name, value in seen_by_windows()[before:] if name == "Key down"]
+    # The number pad's 2 and 8 count as arrows for ordinary programs while Num Lock is off
+    check("The triggers zoom (number pad 2 and 8)", zoom in ([98, 104], [40, 38]), zoom)
+
+    # The second screen
+    displays = [int(d) for d in re.findall(r"mDisplayId=(\d+)", shell("dumpsys display", check=False))]
+    second = max(displays, default=0)
+    if check("The simulated second screen is there", second > 0, displays):
+        reacts("A button on the second screen works", lambda: shell(f"input -d {second} tap 372 975"), key(81))
+        start = pointer()
+        shell(f"input -d {second} swipe 300 300 700 500 600")
+        time.sleep(1)
+        end = pointer()
+        check("The touchpad on the second screen moves the pointer", start != end, f"{start} to {end}")
+        reacts("A tap on the touchpad clicks", lambda: shell(f"input -d {second} tap 500 400"), ("Mouse", "left button"))
+        reacts("The controller still plays afterwards", lambda: press("Y"), key(81))
+
+    # Leaving with the controller only
+    press("SELECT")
+    check("Select opens the side menu", find("Exit", 10) is not None)
+    shot("9_menu")
+    count = len(seen_by_windows())
+    try:
+        choose("Exit", 20)
+    except RuntimeError as error:
+        check("The controller reaches Exit in the side menu", False, error)
+        shell(f"am force-stop {APP}")
+        open_launcher()
+    check("The menu keeps the controller away from the game", len(seen_by_windows()) == count, seen_by_windows()[count:])
+    check("Exit goes back to the launcher", find("Ready to play", 60) is not None and "LauncherActivity" in current_screen(), current_screen())
+    shot("10_back")
+
+    # Again, online this time, to see that the switch makes the difference
+    shell(f"rm -f {GAME}/seen.txt")
+    tap("Play offline")
+    check("The offline switch is off", setting("offline") == "false", setting("offline"))
+    tap("Play")
+    seen = wait_for_windows()
+    if seen is None:
+        return
+    check("Online: a server is found", seen.get("Finding a server") == "works", seen)
+    check("Online: there is a network adapter", seen.get("Network adapters", "").strip() not in ("", "none", "0.0.0.0"), seen.get("Network adapters"))
+    shell(f"touch {GAME}/close.txt")
+    check("The game's own end is noticed", wait_for(lambda: "End" in dict(seen_by_windows()), 30) is not None)
     check("The launcher comes back", find("Ready to play", 60) is not None, current_screen())
-    shot("9_back")
 
     # Winlator's own screens still work
-    tap("Winlator settings")
+    press("RIGHT")
+    choose("Winlator settings")
     check("Winlator's settings open", find("Age of the Ring", 20) is not None and "MainActivity" in current_screen(), current_screen())
-    shot("10_winlator")
+    shot("11_winlator")
 
 
 def main():
@@ -302,7 +452,7 @@ def main():
         check("The try-out runs to the end", False, error)
     crash = shell("logcat -d -b crash", check=False).strip()
     check("Nothing crashed", APP not in crash, crash[-3000:])
-    shot("11_end")
+    shot("12_end")
     shell("settings delete global overlay_display_devices", check=False)
     print(f"\n{len(failures)} problems")
     sys.exit(1 if failures else 0)

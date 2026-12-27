@@ -1,0 +1,82 @@
+# Development
+
+How the app is put together, and how to build and test it. For the current state and next steps, see [HANDOFF.md](HANDOFF.md).
+
+## The parts
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Launcher | `app/src/main/java/com/aotr/launcher` | Our code: the start screen, importing, setup, controller layout, second screen |
+| Launcher core | `.../launcher/core` | The parts with no Android in them, covered by unit tests |
+| Winlator | `app/src/main/java/com/winlator`, `app/src/main/cpp` | Imported source: the screen, sound, input and container code |
+| Windows layer | `app/engine` (not in the repository) | Wine, Box64, graphics drivers and a small Linux system |
+
+The Windows layer is 155 MB of ready-made archives from Winlator. `tools/prepare_engine.py` downloads them at a fixed version and swaps the app's folder name inside them.
+
+**The app's id must stay 12 characters long.** Winlator's programs have `/data/data/com.winlator` built in. `com.aotr.app` has the same length, so the name can be swapped without breaking them.
+
+## What happens when you press Play
+
+1. `LauncherActivity` checks that the game folder is still complete.
+2. `RootFSInstaller` unpacks the Windows layer. Only the first time.
+3. `GameSetup` prepares the container, which is a small Windows installation of its own:
+   - the game folder becomes drive `G:`, wherever it really is
+   - the registry gets the values the mod's installer would write (`GameRegistry`)
+   - `Options.ini` is written if there is none yet
+   - the start command and the controller layout are saved as a Winlator shortcut
+4. Winlator's `XServerDisplayActivity` opens and runs `G:\rotwk\lotrbfme2ep1.exe -mod G:\aotr`.
+5. `LauncherApp` opens the touchpad on the second screen, if there is one.
+6. When the game closes, the app restarts into the launcher.
+
+Settings that the player changes in Winlator's own screens are kept. The launcher only updates its own values.
+
+### Using the registry of a working install
+
+`GameRegistry.defaults` is our best reconstruction. If the game folder holds a file named `aotr.reg`, the launcher uses that instead and points its paths at drive `G:`. To make one, run this in Windows or in Winlator:
+
+```
+regedit /E D:\aotr.reg "HKEY_LOCAL_MACHINE\Software\Wow6432Node\AotR"
+```
+
+It can contain the player's CD key, so never commit one.
+
+## Changes to Winlator's code
+
+Everything we changed in `com.winlator` is marked with `AotR` in a comment, apart from the renaming.
+
+| File | Change |
+| --- | --- |
+| `XServerDisplayActivity` | Sticks reach the controller mapping even if the game looks for gamepads. Select opens the side menu, and the controller can move through it |
+| `RootFSInstaller` | Any screen can start the first install and is told when it is done |
+| `AppUtils` | After a game, the app returns to the launcher |
+| `NetworkInfoUpdateComponent` | Applies the offline switch |
+| `AndroidManifest.xml` | Our start screen and app class; plain `http` allowed, for a ZIP shared from a PC on the same network |
+| Names, icons, folders | "AotR Android" and `com.aotr.app` instead of Winlator's |
+
+To take in a new Winlator version: import its source in one commit without other changes, apply these again, update the commit id in `tools/prepare_engine.py`, and run the checks below.
+
+## Building
+
+Every push to `main` builds the app on GitHub (`.github/workflows/build.yml`). To get it, open the [latest successful run](https://github.com/Russianranger/aotr-android/actions/workflows/build.yml), and download `aotr-android-dev-<number>` under Artifacts. You have to be signed in to GitHub.
+
+On your own computer, with the Android SDK, NDK 24.0.8215888, CMake 3.22.1 and Java 17:
+
+```
+pip install zstandard
+python3 tools/prepare_engine.py
+./gradlew testDebugUnitTest assembleDebug
+```
+
+Development builds are signed with `app/dev.keystore`, which is public on purpose, so that each build installs over the last. Releases need a private key that never enters this repository.
+
+## Testing
+
+| Check | What it covers | How |
+| --- | --- | --- |
+| Unit tests | Folder check, search, ZIP, registry, settings file, drive and start command | `./gradlew testDebugUnitTest` |
+| Try-out on Android 13 | The whole app up to and including a Windows program, on an Arm machine | Runs after every build; `tools/try_launcher.py` runs it on any connected device |
+| Real device | The game itself, graphics, frame rate, the real controller and second screen | By hand; write results in [DEVICE_TESTS.md](DEVICE_TESTS.md) |
+
+The try-out uses a made-up copy of the game. Its starter (`tools/made_up_game`) is a small Windows program that writes down what it was given: the command, registry values, settings, network and key presses. Its results are on the run's page, with screenshots under Artifacts.
+
+It can't tell us anything about the real game, the Thor's graphics chip or the frame rate.
