@@ -16,6 +16,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
 | Second screen | Built | Touchpad and buttons work on a simulated one |
 | 30 FPS | Open | Reached by hand in stock Winlator on a Thor. Not measured in this app |
+| Installing from the Releases page | Built | The public download is the exact app that was tested. A newer build installs over it and keeps the app's files |
 | Reliable starts | Fixed | Half of the starts hung until we [turned off Wine's esync](DEVELOPMENT.md#starts-that-hang) |
 
 "Proven" means the automated try-out on Android 13, which uses a small stand-in for the game. [DEVELOPMENT.md](DEVELOPMENT.md) explains how the app works and how it is tested.
