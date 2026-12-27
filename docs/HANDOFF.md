@@ -69,5 +69,5 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 
 - Android can't be built there. Push to `main` and let GitHub build it, which takes about three minutes, plus five to ten for the try-out.
 - Build results can't be downloaded there either. Both jobs write their errors as notes on the run, which can be read with `gh api repos/Russianranger/aotr-android/check-runs/<job id>/annotations`.
-- Publishing a test build does work from there: `gh workflow run publish.yml -f build=33`. The result is also a note on the run. See [how it works](DEVELOPMENT.md#publishing-a-test-build).
+- Publishing a test build does work from there: `gh workflow run publish.yml --ref main -f build=33`. The result is also a note on the run. See [how it works](DEVELOPMENT.md#publishing-a-test-build).
 - The core classes and their tests need no Android. They compile and run with plain Java and JUnit.

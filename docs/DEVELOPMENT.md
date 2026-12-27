@@ -90,7 +90,7 @@ Development builds are signed with `app/dev.keystore`, which is public on purpos
 Nothing is published by itself. `.github/workflows/publish.yml` puts one build on the Releases page as a pre-release. It takes the very file that the try-out ran, and refuses a build that didn't pass.
 
 1. Update "What's new" in [TEST_BUILD_NOTES.md](TEST_BUILD_NOTES.md), the text that goes with the download, and push it.
-2. Open [Publish a test build](https://github.com/Russianranger/aotr-android/actions/workflows/publish.yml) on GitHub, choose **Run workflow**, and enter the build number. Leave it empty for the newest build. From a command line: `gh workflow run publish.yml -f build=33`.
+2. Open [Publish a test build](https://github.com/Russianranger/aotr-android/actions/workflows/publish.yml) on GitHub, choose **Run workflow**, and enter the build number. Leave it empty for the newest build. From a command line: `gh workflow run publish.yml --ref main -f build=33`.
 
 ## Testing
 
