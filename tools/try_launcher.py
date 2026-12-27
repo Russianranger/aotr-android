@@ -132,6 +132,11 @@ def current_screen():
     return next((g for g in found.groups() if g), "").rstrip("}") if found else ""
 
 
+def open_launcher():
+    shell(f"am force-stop {APP}")
+    shell(f"am start -W --display 0 -n {APP}/com.aotr.launcher.LauncherActivity")
+
+
 def try_launcher():
     starter = Path(options.starter).read_bytes() if options.starter else b"MZ made up"
     game_files = {"aotr/mod.big": b"mod", "bfme2/art.big": b"art", "rotwk/game.dat": b"MZ made up", "rotwk/lotrbfme2ep1.exe": starter}
@@ -143,7 +148,7 @@ def try_launcher():
     shell("settings put secure immersive_mode_confirmations confirmed")
     adb("install", options.apk)
     shell("logcat -c", check=False)
-    shell(f"am start -W -n {APP}/com.aotr.launcher.LauncherActivity")
+    open_launcher()
 
     check("The launcher opens", find("Find my copy of the game") is not None, current_screen())
     shot("1_start")
@@ -178,8 +183,8 @@ def try_launcher():
     # A simulated second screen, about the size of the lower one on an Ayn Thor. Not earlier:
     # Android ignores taps on a permission request while something overlaps it.
     shell("settings put global overlay_display_devices 1240x1080/420")
-    shell("input keyevent KEYCODE_HOME")
-    shell(f"am start -W -n {APP}/com.aotr.launcher.LauncherActivity")
+    time.sleep(3)
+    open_launcher()
     check("The second screen is offered", find("Touchpad on the second screen", 10) is not None)
 
     # Import a ZIP through the built-in file browser
@@ -202,8 +207,7 @@ def try_launcher():
 
     # Find a copy that is already there
     shell(f"mkdir -p /sdcard/Games && mv '/sdcard/Age of the Ring' {GAME}")
-    shell(f"am force-stop {APP}")
-    shell(f"am start -W -n {APP}/com.aotr.launcher.LauncherActivity")
+    open_launcher()
     check("It notices that the folder is gone", find("can't open the game folder") is not None)
     tap("Find my copy of the game")
     check("It finds a moved copy by itself", find("Ready to play", 60) is not None and "Games/AotR" in (setting("game_folder") or ""), setting("game_folder"))
