@@ -370,6 +370,9 @@ def try_session():
     expect("Finding a server", "fails")
     check("Offline: no address on the network", seen.get("Network adapters", "").strip() in ("none", "0.0.0.0"), seen.get("Network adapters"))
 
+    print("DEBUG " + shell("dumpsys input | grep -iE 'FocusedDisplayId|FocusedApplications|FocusedWindows|displayId=[0-9]+, (name|appl)|focus' | head -20", check=False).replace("\n", " | "))
+    print("DEBUG " + shell("dumpsys window displays | grep -E 'Display: mDisplayId|mCurrentFocus|mFocusedApp' | head -12", check=False).replace("\n", " | "))
+    print("DEBUG " + shell("dumpsys input | grep -A3 -i 'made-up' | head -12", check=False).replace("\n", " | "))
     # Playing with the controller
     gamepad.tilt(0, -1, 0.5)
     left = pointer()
