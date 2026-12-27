@@ -1,6 +1,6 @@
 # Research
 
-What we know about running Age of the Ring on Android, with sources. Last updated 26 December 2026.
+What we know about running Age of the Ring on Android, with sources. Last updated 27 December 2026.
 
 ## Where things stand
 
@@ -98,6 +98,7 @@ This is a summary of public information, not legal advice.
 
 - **Game files.** The download contains EA's original game as well as the mod. The mod's [terms](https://ageofthering.net/terms-of-service) call it fan-made and non-commercial, and say EA, Warner Bros. and Middle-earth Enterprises don't endorse it. We never bundle or host game files.
 - **Mod team.** Their terms don't mention third-party launchers or automated downloads, and send questions to their Discord. Ask before pointing an app at their server, which [couldn't keep up with demand](https://shazoo.ru/2026/11/02/193357/sostoialsia-reliz-masstabnogo-moda-age-of-the-ring-100-dlia-strategii-the-battle-for-middle-earth-2-s-novoi-kampaniei-dlia-ustanovki-ne-nuzna-originalnaia-igra) at the version 10 launch.
+- **Microsoft's files.** Winlator includes DirectX helpers, Visual C++ runtimes and fonts from Microsoft, so our app does too. We haven't checked whether Microsoft's terms allow that. [The list](../THIRD_PARTY.md#microsofts-files).
 - **Installing on Android.** Google plans to [require developer verification for all apps on certified devices in 2027](https://developer.android.com/developer-verification). Hobby accounts can share with up to 50 devices without an ID or a fee.
 
 ## The native alternative
