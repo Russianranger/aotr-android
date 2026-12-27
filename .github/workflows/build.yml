@@ -98,8 +98,17 @@ jobs:
           sudo apt-get install -y -q gcc-mingw-w64-i686 > /dev/null
           i686-w64-mingw32-gcc -O2 -mwindows -static -o starter.exe tools/made_up_game/made_up_game.c -liphlpapi -lws2_32
 
+      - name: Fetch the published test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[].assets[].browser_download_url | select(endswith(".apk"))][0] // empty')
+          if [ -n "$url" ]; then curl -sSfL -o published.apk "$url"; fi
+
       - name: Try the launcher
-        run: python3 tools/try_launcher.py apk/*.apk --starter starter.exe --screens screens 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+        run: |
+          if [ -f published.apk ]; then update="--published published.apk"; fi
+          python3 tools/try_launcher.py apk/*.apk --starter starter.exe --screens screens $update 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
 
       - name: Show the result on the run page
         if: always()

@@ -34,6 +34,7 @@ failures = []
 options = argparse.ArgumentParser(description="Tries the launcher on a connected Android device.")
 options.add_argument("apk")
 options.add_argument("--starter", help="the compiled stand-in for the game")
+options.add_argument("--published", help="the newest test build from the Releases page, to update from")
 options.add_argument("--screens", help="a folder for screenshots")
 options = options.parse_args()
 
@@ -252,6 +253,17 @@ def try_download(folder):
     server.shutdown()
 
 
+def try_update():
+    """A new build has to install over the published one, or testers lose their saved games."""
+    adb("uninstall", APP, check=False)
+    adb("install", options.published)
+    save = "files/made-up-save.txt"
+    shell(f"run-as {APP} sh -c 'mkdir -p files && echo kept > {save}'")
+    answer = adb("install", "-r", options.apk, check=False)
+    check("It installs over the published test build", "Success" in answer, answer)
+    check("An update keeps the app's files", (app_file(save) or "").strip() == "kept")
+
+
 def try_launcher():
     global gamepad
     gamepad = Gamepad()
@@ -261,6 +273,8 @@ def try_launcher():
     starter = Path(options.starter).read_bytes() if options.starter else b"MZ made up"
     game_files = {"aotr/mod.big": b"mod", "bfme2/art.big": b"art", "rotwk/game.dat": starter, "rotwk/lotrbfme2ep1.exe": starter}
 
+    if options.published:
+        try_update()
     adb("uninstall", APP, check=False)
     shell(f"rm -rf {GAME} '/sdcard/Age of the Ring' /sdcard/Download/my-game.zip")
     shell("settings delete global overlay_display_devices")

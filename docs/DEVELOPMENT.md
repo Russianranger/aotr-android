@@ -100,7 +100,7 @@ Nothing is published by itself. `.github/workflows/publish.yml` puts one build o
 | Try-out on Android 13 | The whole app up to and including a Windows program, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
 | Real device | The game itself, graphics, frame rate, the real controller and second screen | By hand; write results in [DEVICE_TESTS.md](DEVICE_TESTS.md) |
 
-The try-out uses a made-up copy of the game. Its program (`tools/made_up_game`) writes down what it was given: the command, registry values, settings, network and key presses. Like the real game, it is a starter that launches `game.dat`. The results are on the run's page, with screenshots under Artifacts.
+The try-out uses a made-up copy of the game. Its program (`tools/made_up_game`) writes down what it was given: the command, registry values, settings, network and key presses. Like the real game, it is a starter that launches `game.dat`. It also updates from the test build on the Releases page, because one that doesn't install over it would cost testers their saves. The results are on the run's page, with screenshots under Artifacts.
 
 It can't tell us anything about the real game, the Thor's graphics chip or the frame rate.
 
