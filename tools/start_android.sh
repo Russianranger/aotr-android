@@ -37,8 +37,18 @@ if [ -z "${READY:-}" ]; then
     exit 1
 fi
 
-# On an ordinary device Android's test tools may use this. It is for the made-up gamepad.
+# For the made-up gamepad in try_launcher.py. An ordinary device does both of these by itself:
+# it lets the test tools make input devices, and it notices new ones.
 sudo docker exec android chmod 666 /dev/uinput || true
+sudo docker exec -d android sh -c '
+    umask 0
+    while sleep 1; do
+        for device in /sys/class/input/event*; do
+            node=/dev/input/$(basename $device)
+            [ "$(cat $device/device/name)" = "Made-up gamepad" ] && [ ! -e $node ] || continue
+            mknod -m 666 $node c $(cat $device/dev | tr : " ")
+        done
+    done'
 
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
     adb shell settings put global $setting 0
