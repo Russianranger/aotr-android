@@ -138,8 +138,9 @@ def try_launcher():
 
     adb("uninstall", APP, check=False)
     shell(f"rm -rf {GAME} '/sdcard/Age of the Ring' /sdcard/Download/my-game.zip")
-    # A simulated second screen, about the size of the lower one on an Ayn Thor
-    shell("settings put global overlay_display_devices 1240x1080/420")
+    shell("settings delete global overlay_display_devices")
+    # Android's one-time notice about full-screen apps would cover the launcher
+    shell("settings put secure immersive_mode_confirmations confirmed")
     adb("install", options.apk)
     shell("logcat -c", check=False)
     shell(f"am start -W -n {APP}/com.aotr.launcher.LauncherActivity")
@@ -155,8 +156,8 @@ def try_launcher():
     for _ in range(10):
         press("DPAD_DOWN")
         seen.append(focused())
-    rows = ["Play offline", "Show FPS", "Touchpad on the second screen", "Choose the game folder", "Import a ZIP",
-            "Download from a link", "Controller layout", "Winlator settings"]
+    rows = ["Play offline", "Show FPS", "Choose the game folder", "Import a ZIP", "Download from a link",
+            "Controller layout", "Winlator settings"]
     check("The D-pad reaches every row", seen[:len(rows)] == rows, seen)
     shot("2_last_row")
     for _ in range(10):
@@ -173,6 +174,13 @@ def try_launcher():
     check("It says when there is no game", find("No copy found", 60) is not None)
     shot("3_no_copy")
     tap("OK")
+
+    # A simulated second screen, about the size of the lower one on an Ayn Thor. Not earlier:
+    # Android ignores taps on a permission request while something overlaps it.
+    shell("settings put global overlay_display_devices 1240x1080/420")
+    shell("input keyevent KEYCODE_HOME")
+    shell(f"am start -W -n {APP}/com.aotr.launcher.LauncherActivity")
+    check("The second screen is offered", find("Touchpad on the second screen", 10) is not None)
 
     # Import a ZIP through the built-in file browser
     with tempfile.TemporaryDirectory() as folder:
