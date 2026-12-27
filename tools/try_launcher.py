@@ -299,7 +299,7 @@ def try_launcher():
     tap("Play")
     started = time.time()
     check("The Windows layer installs", wait_for(lambda: app_file("files/rootfs/.winlator/.rfs_version"), 900) is not None)
-    shortcut = wait_for(lambda: app_file(USER + "/Desktop/Age of the Ring.desktop"), 600)
+    shortcut = wait_for(lambda: next((t for t in [app_file(USER + "/Desktop/Age of the Ring.desktop") or ""] if "execArgs" in t), None), 600)
     print(f"      (took {time.time() - started:.0f} seconds)")
     if not check("The game is set up", shortcut is not None, app_file(HOME + "/.container")):
         shot("7_setup_failed")
@@ -323,7 +323,7 @@ def try_launcher():
     servers = wait_for(lambda: app_file("files/rootfs/etc/resolv.conf"), 30) or ""
     check("Offline: no name servers", servers.strip() == "nameserver 127.0.0.1", servers)
     if options.starter:
-        repeat_sessions(8)
+        repeat_sessions(6)
 
 
 def seen_by_windows():
@@ -390,27 +390,48 @@ def center_color():
     return tuple(raw[start:start + 3])
 
 
+def one_session():
+    """Starts the stand-in, and says how far it gets."""
+    shell(f"rm -f {GAME}/seen.txt {GAME}/close.txt; logcat -c", check=False)
+    shell(f"am start -W --display 0 -n {APP}/com.aotr.launcher.LauncherActivity")
+    find("Ready to play", 30)
+    tap("Play")
+    if not wait_for(lambda: "Window" in dict(seen_by_windows()), 60):
+        return "never opened"
+    time.sleep(3)
+    before = len(seen_by_windows())
+    press("Y")
+    reacted = wait_for(lambda: key(81) in seen_by_windows()[before:], 5)
+    drawn = center_color()[2] > 50
+    return "ok" if reacted else "drew, then hung" if drawn else "hung before drawing"
+
+
+def edit(path, old, new):
+    text = app_file(path) or ""
+    if old not in text:
+        print(f"DEBUG {old} is not in {path}: {text[:600]}")
+    shell(f"run-as {APP} sed -i 's|{old}|{new}|' '{path}'", check=False)
+
+
 def repeat_sessions(times):
-    for number in range(1, times + 1):
-        shell(f"rm -f {GAME}/seen.txt {GAME}/close.txt; logcat -c; logcat -b events -c", check=False)
-        open_launcher()
-        find("Ready to play", 30)
-        tap("Play")
-        if wait_for_windows() is None:
-            look_closer(f"session {number} didn't open")
-            continue
-        before = len(seen_by_windows())
-        press("Y")
-        reacted = wait_for(lambda: key(81) in seen_by_windows()[before:], 6)
-        if not reacted:
-            look_closer(f"session {number} ignores a key")
-        shell(f"touch {GAME}/close.txt")
-        ended = wait_for(lambda: "End" in dict(seen_by_windows()), 12)
-        if not ended:
-            look_closer(f"session {number} doesn't end")
-        print(f"DEBUG session {number}: reacted {bool(reacted)}, ended {bool(ended)}", flush=True)
-        if reacted and ended:
-            print(shell("logcat -d -s AOTRDBG | tail -n +2 | tail -5 | cut -c7-150", check=False), flush=True)
+    settings, container = "shared_prefs/launcher.xml", HOME + "/.container"
+    print("DEBUG " + (app_file(container) or "")[:900])
+    conditions = [
+        ("as it is", None),
+        ("no second screen", (settings, "</map>", '<boolean name="second_screen" value="false" /></map>')),
+        ("and no FPS counter", (settings, "</map>", '<boolean name="show_fps" value="false" /></map>')),
+        ("and careful Box64", (container, "PERFORMANCE", "COMPATIBILITY")),
+        ("and no esync", (container, "WINEESYNC=1", "WINEESYNC=0")),
+    ]
+    for name, change in conditions:
+        shell(f"am force-stop {APP}")
+        if change:
+            edit(*change)
+        results = []
+        for _ in range(times):
+            results.append(one_session())
+            shell(f"am force-stop {APP}")
+        print(f"DEBUG {name}: {results}", flush=True)
 
 
 def try_session():
