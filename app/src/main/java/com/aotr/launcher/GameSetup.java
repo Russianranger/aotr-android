@@ -15,6 +15,7 @@ import com.winlator.container.ContainerManager;
 import com.winlator.container.GraphicsDrivers;
 import com.winlator.container.Shortcut;
 import com.winlator.core.Callback;
+import com.winlator.core.EnvVars;
 import com.winlator.core.FileUtils;
 import com.winlator.core.WineRegistryEditor;
 import com.winlator.widget.FrameRating;
@@ -67,12 +68,16 @@ final class GameSetup {
     }
 
     private JSONObject describeContainer() {
+        // Wine's esync made about half of all starts hang on our test machine.
+        // See "Starts that hang" in docs/DEVELOPMENT.md before turning it back on.
+        EnvVars envVars = new EnvVars(Container.DEFAULT_ENV_VARS);
+        envVars.put("WINEESYNC", "0");
         try {
             return new JSONObject()
                 .put("name", TITLE)
                 .put("wincomponents", Container.DEFAULT_WINCOMPONENTS)
                 .put("graphicsDriver", GraphicsDrivers.getDefaultDriver(activity))
-                .put("box64Preset", TranslationPreset.getId(activity))
+                .put("envVars", envVars.toString())
                 .put("extraData", new JSONObject().put(OWN_CONTAINER, "1"));
         }
         catch (JSONException e) {

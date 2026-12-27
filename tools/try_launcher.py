@@ -314,8 +314,7 @@ def try_launcher():
     check("The start command is in place", "lotrbfme2ep1.exe" in shortcut and "execArgs=-mod G:\\aotr" in shortcut, shortcut)
     check("The controller layout is chosen", "controlsProfile=" in shortcut, shortcut)
     container = app_file(HOME + "/.container") or ""
-    presets = app_file(f"shared_prefs/{APP}_preferences.xml") or ""
-    check("Box64 uses our own preset", '"box64Preset":"CUSTOM-1"' in container and "CALLRET=2" in presets, container[:700])
+    check("Wine's esync is off", "WINEESYNC=0" in container, container[:700])
     check("The game folder is drive G", "G:" in container and "AotR" in container, container)
     settings = app_file(USER + "/AppData/Roaming/Age of the Ring/Options.ini") or ""
     check("The settings file is written", "Resolution = 1280 720" in settings, settings[:200])
@@ -331,8 +330,8 @@ def try_launcher():
     servers = wait_for(lambda: app_file("files/rootfs/etc/resolv.conf"), 30) or ""
     check("Offline: no name servers", servers.strip() == "nameserver 127.0.0.1", servers)
     if options.starter:
-        compare(8)
-        print("DEBUG prefs " + (app_file("shared_prefs/launcher.xml") or "").replace("\n", " "))
+        try_session()
+        start_repeatedly(20)
 
 
 def seen_by_windows():
@@ -370,25 +369,8 @@ def key(code):
     return ("Key down", str(code))
 
 
-def compare(times):
-    """Temporary: which settings make starts hang?"""
-    container = HOME + "/.container"
-    for title, preset, esync, screen in (
-            ("ours, second screen on", "CUSTOM-1", 1, "true"), ("ours, second screen off", "CUSTOM-1", 1, "false"),
-            ("Box64 defaults, second screen on", "NONE", 1, "true"), ("Performance, second screen off", "PERFORMANCE", 1, "false"),
-            ("Performance, no esync, second screen off", "PERFORMANCE", 0, "false"), ("Performance, no esync, second screen on", "PERFORMANCE", 0, "true")):
-        shell(f"am force-stop {APP}")
-        shell(f"run-as {APP} sed -i -E 's/\"box64Preset\":\"[^\"]*\"/\"box64Preset\":\"{preset}\"/; s/WINEESYNC=[01]/WINEESYNC={esync}/' {container}")
-        shell(f"run-as {APP} sed -i -E 's|<boolean name=\"second_screen\"[^>]*/>||; s|</map>|<boolean name=\"second_screen\" value=\"{screen}\" /></map>|' shared_prefs/launcher.xml")
-        state = app_file(container) or ""
-        if f'"box64Preset":"{preset}"' not in state or f"WINEESYNC={esync}" not in state:
-            print(f"DEBUG {title}: settings not applied: {state[:500]}")
-        results = one_batch(times)
-        print(f"DEBUG {title}: {results.count('ok')} of {times} ok", flush=True)
-
-
 def start_repeatedly(times):
-    """Starting has to work every time. Some settings for Box64 make it hang now and then."""
+    """Starting has to work every time. With Wine's esync on, it hangs now and then."""
     results = one_batch(times)
     check(f"The game starts {times} times in a row", results == ["ok"] * times, results)
 
