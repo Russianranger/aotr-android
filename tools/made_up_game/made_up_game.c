@@ -1,0 +1,167 @@
+/*
+ * A stand-in for the game's starter, for tools/try_launcher.py. It writes down what a Windows
+ * program sees when the launcher starts it, then shows a window and writes down the input it gets.
+ *
+ * i686-w64-mingw32-gcc -O2 -mwindows -static -o lotrbfme2ep1.exe made_up_game.c -liphlpapi -lws2_32
+ */
+#include <winsock2.h>
+#include <windows.h>
+#include <iphlpapi.h>
+#include <shlobj.h>
+#include <stdio.h>
+#include <string.h>
+
+#define SECONDS_OPEN 45
+
+static FILE *out;
+
+static void say(const char *name, const char *value) {
+    fprintf(out, "%s: %s\n", name, value);
+    fflush(out);
+}
+
+static void say_number(const char *name, long value) {
+    fprintf(out, "%s: %ld\n", name, value);
+    fflush(out);
+}
+
+static void read_registry(const char *title, const char *key, const char *name) {
+    char data[512] = "";
+    DWORD size = sizeof(data) - 1, type = 0;
+    HKEY opened;
+    LONG result = RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &opened);
+    if (result == ERROR_SUCCESS) {
+        result = RegQueryValueExA(opened, name, NULL, &type, (BYTE *)data, &size);
+        RegCloseKey(opened);
+    }
+    if (result != ERROR_SUCCESS) say(title, "missing");
+    else if (type == REG_DWORD) say_number(title, *(DWORD *)data);
+    else say(title, data);
+}
+
+static void read_settings(void) {
+    char path[MAX_PATH], line[256], found[256] = "missing";
+    FILE *file;
+    if (SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, path) != S_OK) return;
+    say("Application data", path);
+    strcat(path, "\\Age of the Ring\\Options.ini");
+    file = fopen(path, "r");
+    if (file) {
+        strcpy(found, "no resolution in it");
+        while (fgets(line, sizeof(line), file)) {
+            if (strncmp(line, "Resolution", 10) == 0) strcpy(found, strtok(line, "\r\n"));
+        }
+        fclose(file);
+    }
+    say("Settings file", found);
+}
+
+static void read_network(void) {
+    IP_ADAPTER_INFO adapters[16], *adapter;
+    ULONG size = sizeof(adapters);
+    DWORD start, result = GetAdaptersInfo(adapters, &size);
+    WSADATA wsa;
+    char text[512] = "";
+    if (result == ERROR_SUCCESS) {
+        for (adapter = adapters; adapter; adapter = adapter->Next) {
+            strcat(text, adapter->IpAddressList.IpAddress.String);
+            strcat(text, " ");
+        }
+    }
+    else strcpy(text, "none");
+    say("Network adapters", text);
+
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+    start = GetTickCount();
+    say("Finding a server", gethostbyname("example.com") ? "works" : "fails");
+    say_number("Milliseconds to find it", GetTickCount() - start);
+}
+
+static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l) {
+    static int moves;
+    switch (message) {
+        case WM_KEYDOWN:
+            if (!(l & 0x40000000)) say_number("Key down", (long)w);
+            return 0;
+        case WM_KEYUP:
+            say_number("Key up", (long)w);
+            return 0;
+        case WM_LBUTTONDOWN:
+            say("Mouse", "left button");
+            return 0;
+        case WM_RBUTTONDOWN:
+            say("Mouse", "right button");
+            return 0;
+        case WM_MOUSEMOVE:
+            if (moves++ % 20 == 0) {
+                fprintf(out, "Pointer: %d %d\n", (short)LOWORD(l), (short)HIWORD(l));
+                fflush(out);
+            }
+            return 0;
+        case WM_PAINT: {
+            PAINTSTRUCT paint;
+            RECT area;
+            HDC dc = BeginPaint(window, &paint);
+            const char *text = "This is the stand-in for the game";
+            GetClientRect(window, &area);
+            SetBkMode(dc, TRANSPARENT);
+            SetTextColor(dc, RGB(217, 180, 91));
+            DrawTextA(dc, text, -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            EndPaint(window, &paint);
+            return 0;
+        }
+        case WM_TIMER:
+        case WM_CLOSE:
+            DestroyWindow(window);
+            return 0;
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcA(window, message, w, l);
+}
+
+int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int show) {
+    const char *engine = "SOFTWARE\\AotR\\Standalone\\The Lord of the Rings, The Rise of the Witch-king";
+    char folder[MAX_PATH];
+    WNDCLASSA type = {0};
+    HWND window;
+    MSG message;
+
+    out = fopen("G:\\seen.txt", "w");
+    if (!out) return 1;
+    say("Command", GetCommandLineA());
+    GetCurrentDirectoryA(sizeof(folder), folder);
+    say("Folder", folder);
+    say("Mod folder", GetFileAttributesA("G:\\aotr\\mod.big") != INVALID_FILE_ATTRIBUTES ? "found" : "missing");
+    read_registry("StandalonePath", "SOFTWARE\\AotR", "StandalonePath");
+    read_registry("InstallPath", "SOFTWARE\\AotR", "InstallPath");
+    read_registry("AppDataPath", "SOFTWARE\\AotR", "AppDataPath");
+    read_registry("UserDataLeafName", engine, "UserDataLeafName");
+    read_registry("Engine InstallPath", engine, "InstallPath");
+    read_registry("Engine Version", engine, "Version");
+    read_settings();
+    say_number("Screen width", GetSystemMetrics(SM_CXSCREEN));
+    say_number("Screen height", GetSystemMetrics(SM_CYSCREEN));
+    read_network();
+
+    type.lpfnWndProc = on_message;
+    type.hInstance = instance;
+    type.lpszClassName = "MadeUpGame";
+    type.hCursor = LoadCursor(NULL, IDC_ARROW);
+    type.hbrBackground = CreateSolidBrush(RGB(18, 40, 60));
+    RegisterClassA(&type);
+    window = CreateWindowExA(0, "MadeUpGame", "Age of the Ring", WS_POPUP | WS_VISIBLE, 0, 0,
+                             GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, instance, NULL);
+    SetForegroundWindow(window);
+    SetFocus(window);
+    SetTimer(window, 1, SECONDS_OPEN * 1000, NULL);
+    say("Window", window ? "open" : "failed");
+    while (GetMessageA(&message, NULL, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageA(&message);
+    }
+    say("End", "closed normally");
+    fclose(out);
+    return 0;
+}

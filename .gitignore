@@ -3,7 +3,7 @@ build/
 .gradle/
 .cxx/
 *.apk
-emulator.log
+starter.exe
 try.log
 screens/
 *.aab

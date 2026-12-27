@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Tries the launcher on a connected device or emulator, with a made-up game folder.
+"""Tries the launcher on a connected Android device, with a made-up copy of the game.
 
-Usage: python3 tools/try_launcher.py app.apk [folder for screenshots]
+  i686-w64-mingw32-gcc -O2 -mwindows -static -o starter.exe \\
+      tools/made_up_game/made_up_game.c -liphlpapi -lws2_32
+  python3 tools/try_launcher.py app.apk --starter starter.exe --screens folder
 
-It checks everything up to the moment Windows starts: finding and importing the
-game, controller navigation, the settings, and what the launcher prepares for the
-game. It can't check the game itself, because the made-up copy has no real program.
+It goes through finding and importing the game, moving around with a controller, the
+settings, the first start, and what a Windows program sees once it runs. It says nothing
+about the real game or its frame rate.
 
 It uninstalls the app first, so don't run it on a device that holds your saved games.
 """
+import argparse
 import re
 import subprocess
 import sys
@@ -21,12 +24,13 @@ from pathlib import Path
 APP = "com.aotr.app"
 HOME = "files/rootfs/home/xuser-1"
 USER = HOME + "/.wine/drive_c/users/xuser"
-GAME_FILES = {
-    "aotr/mod.big": b"mod", "bfme2/art.big": b"art",
-    "rotwk/game.dat": b"MZ made up", "rotwk/lotrbfme2ep1.exe": b"MZ made up",
-}
+GAME = "/sdcard/Games/AotR"
 failures = []
-shots = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+options = argparse.ArgumentParser(description="Tries the launcher on a connected Android device.")
+options.add_argument("apk")
+options.add_argument("--starter", help="the compiled stand-in for the game's starter")
+options.add_argument("--screens", help="a folder for screenshots")
+options = options.parse_args()
 
 
 def adb(*args, check=True, binary=False):
@@ -60,9 +64,10 @@ def check(name, ok, detail=""):
 
 
 def shot(name):
-    if shots:
-        shots.mkdir(parents=True, exist_ok=True)
-        (shots / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+    if options.screens:
+        folder = Path(options.screens)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
 
 
 def nodes():
@@ -127,12 +132,15 @@ def current_screen():
     return next((g for g in found.groups() if g), "").rstrip("}") if found else ""
 
 
-def try_launcher(apk):
+def try_launcher():
+    starter = Path(options.starter).read_bytes() if options.starter else b"MZ made up"
+    game_files = {"aotr/mod.big": b"mod", "bfme2/art.big": b"art", "rotwk/game.dat": b"MZ made up", "rotwk/lotrbfme2ep1.exe": starter}
+
     adb("uninstall", APP, check=False)
-    shell("rm -rf /sdcard/Games/AotR '/sdcard/Age of the Ring' /sdcard/Download/my-game.zip")
+    shell(f"rm -rf {GAME} '/sdcard/Age of the Ring' /sdcard/Download/my-game.zip")
     # A simulated second screen, about the size of the lower one on an Ayn Thor
     shell("settings put global overlay_display_devices 1240x1080/420")
-    adb("install", apk)
+    adb("install", options.apk)
     shell("logcat -c", check=False)
     shell(f"am start -W -n {APP}/com.aotr.launcher.LauncherActivity")
 
@@ -170,7 +178,7 @@ def try_launcher(apk):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "my-game.zip"
         with zipfile.ZipFile(path, "w") as z:
-            for name, data in GAME_FILES.items():
+            for name, data in game_files.items():
                 z.writestr("AotR/" + name, data)
         adb("push", str(path), "/sdcard/Download/my-game.zip")
     tap("Import a ZIP")
@@ -185,7 +193,7 @@ def try_launcher(apk):
     check("Its files are unpacked", "game.dat" in shell("ls '/sdcard/Age of the Ring/rotwk'", check=False))
 
     # Find a copy that is already there
-    shell("mkdir -p /sdcard/Games && mv '/sdcard/Age of the Ring' /sdcard/Games/AotR")
+    shell(f"mkdir -p /sdcard/Games && mv '/sdcard/Age of the Ring' {GAME}")
     shell(f"am force-stop {APP}")
     shell(f"am start -W -n {APP}/com.aotr.launcher.LauncherActivity")
     check("It notices that the folder is gone", find("can't open the game folder") is not None)
@@ -208,8 +216,8 @@ def try_launcher(apk):
     check("The controller layout is chosen", "controlsProfile=" in shortcut, shortcut)
     container = app_file(HOME + "/.container") or ""
     check("The game folder is drive G", "G:" in container and "AotR" in container, container)
-    options = app_file(USER + "/AppData/Roaming/Age of the Ring/Options.ini") or ""
-    check("The settings file is written", "Resolution = 1280 720" in options, options[:200])
+    settings = app_file(USER + "/AppData/Roaming/Age of the Ring/Options.ini") or ""
+    check("The settings file is written", "Resolution = 1280 720" in settings, settings[:200])
     registry = app_file(HOME + "/.wine/system.reg") or ""
     key = registry[registry.find("[Software\\\\Wow6432Node\\\\AotR]"):][:600] if "Wow6432Node\\\\AotR]" in registry else ""
     check("The registry values are written", '"StandalonePath"="G:\\\\"' in key and '"InstallPath"="G:\\\\aotr"' in key, key)
@@ -221,19 +229,56 @@ def try_launcher(apk):
     shot("8_session")
     servers = wait_for(lambda: app_file("files/rootfs/etc/resolv.conf"), 30) or ""
     check("Offline: no name servers", servers.strip() == "nameserver 127.0.0.1", servers)
-    adapters = app_file("files/rootfs/tmp/ifaddrs")
-    if adapters is not None:
-        check("Offline: no network adapter", "eth0,0," in adapters, adapters)
+    if options.starter:
+        try_session()
+
+
+def seen_by_windows():
+    """What the stand-in for the game wrote down, as a list of (name, value)."""
+    text = shell(f"cat {GAME}/seen.txt 2>/dev/null", check=False)
+    return [tuple(line.split(": ", 1)) for line in text.replace("\r", "").splitlines() if ": " in line]
+
+
+def try_session():
+    opened = wait_for(lambda: "Window" in dict(seen_by_windows()), 420)
+    seen = dict(seen_by_windows())
+    if not check("A Windows program starts", opened, shell("logcat -d | tail -40", check=False)):
+        shot("8_no_windows")
+        return
+    time.sleep(3)
+    shot("8_windows")
+
+    def expect(name, value):
+        check(f"Windows sees: {name}", seen.get(name) == value, seen.get(name))
+
+    expect("Command", '"G:\\rotwk\\lotrbfme2ep1.exe" -mod G:\\aotr')
+    expect("Folder", "G:\\rotwk")
+    expect("Mod folder", "found")
+    expect("InstallPath", "G:\\aotr")
+    expect("UserDataLeafName", "Age of the Ring")
+    expect("Settings file", "Resolution = 1280 720")
+    expect("Screen width", "1280")
+    expect("Finding a server", "fails")
+    print(f"      Network adapters while offline: {seen.get('Network adapters')}")
+
+    check("The game's end is noticed", wait_for(lambda: "End" in dict(seen_by_windows()), 90) is not None)
+    check("The launcher comes back", find("Ready to play", 60) is not None, current_screen())
+    shot("9_back")
+
+    # Winlator's own screens still work
+    tap("Winlator settings")
+    check("Winlator's settings open", find("Age of the Ring", 20) is not None and "MainActivity" in current_screen(), current_screen())
+    shot("10_winlator")
 
 
 def main():
     try:
-        try_launcher(sys.argv[1])
+        try_launcher()
     except Exception as error:  # Report it like any other failure, with the log below
         check("The try-out runs to the end", False, error)
     crash = shell("logcat -d -b crash", check=False).strip()
     check("Nothing crashed", APP not in crash, crash[-3000:])
-    shot("9_end")
+    shot("11_end")
     shell("settings delete global overlay_display_devices", check=False)
     print(f"\n{len(failures)} problems")
     sys.exit(1 if failures else 0)

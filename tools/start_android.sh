@@ -1,0 +1,35 @@
+#!/bin/bash
+# Starts Android 13 in a container on an Arm Linux machine, with a screen like the Ayn Thor's main
+# one, and waits until it is ready. For automated builds on GitHub's Arm machines.
+# The container is redroid, an open-source Android build: https://github.com/remote-android/redroid-doc
+set -euo pipefail
+
+sudo apt-get update -q > /dev/null
+sudo apt-get install -y -q adb "linux-modules-extra-$(uname -r)" > /dev/null
+sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
+sudo modprobe uinput || echo "No uinput: a made-up gamepad won't be possible"
+
+sudo docker run -d --name android --privileged -p 5555:5555 redroid/redroid:13.0.0_64only-latest \
+    androidboot.redroid_width=1920 androidboot.redroid_height=1080 androidboot.redroid_dpi=420 \
+    androidboot.redroid_gpu_mode=guest > /dev/null
+
+for _ in $(seq 1 60); do
+    adb connect localhost:5555 > /dev/null 2>&1 || true
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && READY=1 && break
+    sleep 3
+done
+if [ -z "${READY:-}" ]; then
+    echo "Android didn't start"
+    sudo docker ps -a
+    sudo docker logs android 2>&1 | tail -20
+    sudo dmesg | tail -30
+    exit 1
+fi
+
+for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+    adb shell settings put global $setting 0
+done
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+echo "Ready: Android $(adb shell getprop ro.build.version.release) for $(adb shell getprop ro.product.cpu.abilist)"

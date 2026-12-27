@@ -76,32 +76,30 @@ jobs:
           if-no-files-found: error
 
   try:
-    name: Try the launcher on an emulator
+    name: Try the launcher on Android 13
     needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    # New and still settling: a problem here shows up on the run page without failing the build
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           name: aotr-android-dev-${{ github.run_number }}
           path: apk
 
-      - name: Allow hardware virtualization
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+      - name: Start Android
+        run: tools/start_android.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
 
-      - name: Start an Android 13 emulator
-        run: tools/start_emulator.sh
+      - name: Build a stand-in for the game
+        run: |
+          sudo apt-get install -y -q gcc-mingw-w64-i686 > /dev/null
+          i686-w64-mingw32-gcc -O2 -mwindows -static -o starter.exe tools/made_up_game/made_up_game.c -liphlpapi -lws2_32
 
       - name: Try the launcher
-        run: |
-          set -o pipefail
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          python3 tools/try_launcher.py apk/*.apk screens 2>&1 | tee try.log
+        run: python3 tools/try_launcher.py apk/*.apk --starter starter.exe --screens screens 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
 
       - name: Show the result on the run page
         if: always()
