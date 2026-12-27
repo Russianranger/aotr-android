@@ -3,6 +3,9 @@ build/
 .gradle/
 .cxx/
 *.apk
+emulator.log
+try.log
+screens/
 *.aab
 local.properties
 captures/
