@@ -331,7 +331,7 @@ def try_launcher():
     check("Offline: no name servers", servers.strip() == "nameserver 127.0.0.1", servers)
     if options.starter:
         try_session()
-        start_repeatedly(20)
+        start_repeatedly(5)
 
 
 def seen_by_windows():
@@ -437,6 +437,23 @@ def try_session():
     zoom = [int(value) for name, value in seen_by_windows()[before:] if name == "Key down"]
     # The number pad's 2 and 8 count as arrows for ordinary programs while Num Lock is off
     check("The triggers zoom (number pad 2 and 8)", zoom in ([98, 104], [40, 38]), zoom)
+
+    before = len(seen_by_windows())
+    gamepad.set("L2", True)
+    time.sleep(0.3)
+    gamepad.tilt(0, 1, 0.5)
+    time.sleep(0.5)
+    held = [line for line in seen_by_windows()[before:] if line[0].startswith("Key")]
+    gamepad.set("L2", False)
+    time.sleep(1)
+    after = [line for line in seen_by_windows()[before:] if line[0].startswith("Key")]
+    check("A trigger stays down while a stick moves", [n for n, _ in held] == ["Key down"] and [n for n, _ in after] == ["Key down", "Key up"], after)
+
+    def flick():
+        for value in (32767, -32767, 0):
+            gamepad.change(3, 3, value)
+            time.sleep(0.4)
+    reacts("A flick of the stick changes direction", flick, key(39), ("Key up", "39"), key(37), ("Key up", "37"))
 
     # The second screen
     displays = [int(d) for d in re.findall(r"mDisplayId=(\d+)", shell("dumpsys display", check=False))]

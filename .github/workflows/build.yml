@@ -118,19 +118,6 @@ jobs:
               say('warning', f'Launcher try-out: details {i // 4000 + 1}', text[i:i + 4000])
           PY
 
-      - name: Print screenshots (1)
-        if: always()
-        run: pip install -q pillow; python3 tools/print_screens.py 0 8_windows 9_menu
-      - name: Print screenshots (2)
-        if: always()
-        run: python3 tools/print_screens.py 1 8_windows 9_menu
-      - name: Print screenshots (3)
-        if: always()
-        run: python3 tools/print_screens.py 0 6_ready 4_browser
-      - name: Print screenshots (4)
-        if: always()
-        run: python3 tools/print_screens.py 1 6_ready 4_browser
-
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v6

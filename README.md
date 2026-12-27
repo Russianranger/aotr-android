@@ -2,7 +2,9 @@
 
 An unofficial Android launcher for [Age of the Ring](https://ageofthering.net), the standalone mod for *The Battle for Middle-earth II: The Rise of the Witch-king*. It targets the Ayn Thor and is built on [Winlator](https://github.com/brunodev85/winlator).
 
-**Status: early development.** See [docs/HANDOFF.md](docs/HANDOFF.md) for what works today and what comes next.
+**Status: early development.** The first version is built and passes its automated checks, but nobody has run it on a real device yet. See [docs/HANDOFF.md](docs/HANDOFF.md) for what works and what comes next.
+
+![The launcher's start screen, with a Play button and switches for offline play, the FPS counter and the second screen](docs/images/launcher.webp)
 
 ## Goals
 
@@ -12,11 +14,22 @@ An unofficial Android launcher for [Age of the Ring](https://ageofthering.net), 
 - An offline switch
 - Run well on the Ayn Thor, including its second screen
 
+## Trying it
+
+You need an Android device with a 64-bit Arm processor and Android 8 or newer, and a copy of the mod that is already installed: the folder that holds `aotr`, `bfme2` and `rotwk`.
+
+1. Copy that folder to the device.
+2. Download the app from the [latest build](https://github.com/Russianranger/aotr-android/actions/workflows/build.yml): open the newest run with a green check, and look under Artifacts. You have to be signed in to GitHub. Unpack the download and install the APK inside.
+3. Open **AotR Android**, choose **Find my copy of the game**, then **Play**. The first start takes longer, because it sets up Windows support.
+
+Uninstalling the app also deletes its saved games.
+
 ## Documents
 
 | File | What it holds |
 | --- | --- |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Current state, decisions and next steps. Start here |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | How the app works, and how to build and test it |
 | [docs/RESEARCH.md](docs/RESEARCH.md) | What we know, with sources |
 | [docs/DEVICE_TESTS.md](docs/DEVICE_TESTS.md) | Results from real hardware, and how to record them |
 

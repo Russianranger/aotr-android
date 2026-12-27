@@ -14,6 +14,16 @@ Results from real hardware. Add a row for every run, newest first, including the
 3. The game version, and how it was started: directly or through the official launcher.
 4. Usual and lowest FPS.
 
+## Worth comparing
+
+Change one thing at a time, in Winlator settings under the container "Age of the Ring".
+
+| Setting | Why |
+| --- | --- |
+| `WINEESYNC` 0 or 1, under Environment Variables | We turned it off because starts hung. It may cost a little speed |
+| Processor cores: leave out the slow ones | The game does most of its work on one thread, which should stay on a fast core |
+| Graphics driver: Turnip or Vortek | The launcher picks Turnip on Snapdragon devices |
+
 ## Dense-battle test
 
 Use one save so that runs can be compared.

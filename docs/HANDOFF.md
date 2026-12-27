@@ -16,6 +16,7 @@ There is a first version of the app. **It has not run on a real device, or with 
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
 | Second screen | Built | Touchpad and buttons work on a simulated one |
 | 30 FPS | Open | Reached by hand in stock Winlator on a Thor. Not measured in this app |
+| Reliable starts | Fixed | Half of the starts hung until we [turned off Wine's esync](DEVELOPMENT.md#starts-that-hang) |
 
 "Proven" means the automated try-out on Android 13, which uses a small stand-in for the game. [DEVELOPMENT.md](DEVELOPMENT.md) explains how the app works and how it is tested.
 
@@ -33,6 +34,7 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 2. **Does the game start without the mod's own launcher?** One tool does it this way, and another project says it wasn't reliable. See [RESEARCH.md](RESEARCH.md#the-mod).
 3. **Which Winlator settings gave 30 FPS on the Thor?** Graphics driver, DX wrapper, Box64 preset, screen size and environment variables.
 4. **Does the Thor's controller show up as a normal gamepad,** and does the lower screen show up as a second display?
+5. **Does stock Winlator sometimes hang on a black screen when the game starts?** That would confirm the esync problem on the Thor.
 
 ## Then, in this order
 
@@ -55,6 +57,7 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 | The game starts directly | The mod's own launcher is a 64-bit Python app that may not run in Wine |
 | Our own file browser | Works with a controller, opens every folder, and gives the real paths that Windows programs need |
 | The launcher never contacts the mod team's server | Their terms don't cover it. The player pastes a link. Ask them before changing this |
+| Wine's esync is off | It made about half of the starts hang on the test machine. [Details](DEVELOPMENT.md#starts-that-hang) |
 | Targets Android API 28 | Newer targets can't run programs from the app's own folder. It rules out Google Play |
 | Public key for development builds | Lets each build install over the last. The release key must stay out of the repository |
 

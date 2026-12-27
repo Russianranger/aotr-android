@@ -40,6 +40,21 @@ regedit /E D:\aotr.reg "HKEY_LOCAL_MACHINE\Software\Wow6432Node\AotR"
 
 It can contain the player's CD key, so never commit one.
 
+## Starts that hang
+
+Wine has a fast way for programs to signal each other, called esync. Winlator turns it on. On our Arm test machine that made many starts hang: a black screen, before the program drew anything, with no reaction to input.
+
+| Box64 preset | esync | Starts that worked |
+| --- | --- | --- |
+| Performance, Winlator's default | On | 10 of 26 |
+| Performance with one or three switches changed | On | 29 of 60 |
+| None, or with one Performance switch added | On | 59 of 59 |
+| Performance | **Off** | **16 of 16** |
+
+The same Wine started 40 of 40 times on a PC, without Box64. The second screen and the FPS counter made no difference.
+
+So `GameSetup` creates the container with `WINEESYNC=0` and keeps the Performance preset. The game does most of its work on one thread, so this should cost little speed, but that still has to be measured on a Thor. To compare, change `WINEESYNC` in Winlator settings: edit the container "Age of the Ring" and look under Environment Variables.
+
 ## Changes to Winlator's code
 
 Everything we changed in `com.winlator` is marked with `AotR` in a comment, apart from the renaming.
@@ -47,6 +62,7 @@ Everything we changed in `com.winlator` is marked with `AotR` in a comment, apar
 | File | Change |
 | --- | --- |
 | `XServerDisplayActivity` | Sticks reach the controller mapping even if the game looks for gamepads. Select opens the side menu, and the controller can move through it |
+| `InputControlsView`, `GamepadState`, `ExternalControllerBindingsActivity` | Analog triggers work, and stay down while a stick moves. A fast flick of a stick no longer leaves the first direction pressed |
 | `RootFSInstaller` | Any screen can start the first install and is told when it is done |
 | `AppUtils` | After a game, the app returns to the launcher |
 | `NetworkInfoUpdateComponent` | Applies the offline switch |
@@ -74,9 +90,11 @@ Development builds are signed with `app/dev.keystore`, which is public on purpos
 | Check | What it covers | How |
 | --- | --- | --- |
 | Unit tests | Folder check, search, ZIP, registry, settings file, drive and start command | `./gradlew testDebugUnitTest` |
-| Try-out on Android 13 | The whole app up to and including a Windows program, on an Arm machine | Runs after every build; `tools/try_launcher.py` runs it on any connected device |
+| Try-out on Android 13 | The whole app up to and including a Windows program, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
 | Real device | The game itself, graphics, frame rate, the real controller and second screen | By hand; write results in [DEVICE_TESTS.md](DEVICE_TESTS.md) |
 
 The try-out uses a made-up copy of the game. Its starter (`tools/made_up_game`) is a small Windows program that writes down what it was given: the command, registry values, settings, network and key presses. Its results are on the run's page, with screenshots under Artifacts.
 
 It can't tell us anything about the real game, the Thor's graphics chip or the frame rate.
+
+A problem in the try-out doesn't fail the build. Look for "Launcher try-out" in the notes on the run's page.
