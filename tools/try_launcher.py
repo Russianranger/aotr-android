@@ -377,7 +377,7 @@ def look_closer(title):
     text = docker("debuggerd -b $(pidof com.aotr.app)")
     for block in text.split("\n\n"):
         lines = [l.strip() for l in block.splitlines()]
-        frames = [re.sub(r"\\(BuildId.*|pc [0-9a-f]+ +", "", l)[:120] for l in lines if l.startswith("#")]
+        frames = [re.sub(r"\(BuildId.*|pc [0-9a-f]+ +", "", l)[:120] for l in lines if l.startswith("#")]
         if any("libwinlator" in l or "winlator" in l for l in frames) and lines:
             print(lines[0][:60] + "\n  " + "\n  ".join(frames[:7]), flush=True)
 
