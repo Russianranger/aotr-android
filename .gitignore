@@ -1,0 +1,25 @@
+# Build output
+build/
+.gradle/
+.cxx/
+*.apk
+*.aab
+local.properties
+captures/
+
+# Winlator's binary parts: fetched and prepared by tools/prepare_engine.py
+app/engine/
+.engine-cache/
+
+# Editors and systems
+.idea/
+*.iml
+.DS_Store
+__pycache__/
+
+# Never commit game files, registry exports or signing secrets
+*.big
+*.reg
+*.icp.local
+*.jks
+keystore.properties

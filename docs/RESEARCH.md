@@ -1,0 +1,123 @@
+# Research
+
+What we know about running Age of the Ring on Android, with sources. Last updated 26 December 2026.
+
+## Where things stand
+
+- **It runs.** The mod reaches 30 FPS or better on an Ayn Thor in Winlator, confirmed by hand in December 2026. Dense battles still drop below that.
+- **It gets its own app.** We are building a one-game Android app from Winlator. [WoW Forever for Android](https://github.com/jaredgei/wow-forever-android) shows the finished shape: a one-game launcher that its maker tested on the Thor.
+- **Nobody has done this yet.** A search of the web and GitHub found no Android launcher for the mod.
+
+| Goal | Outlook | Main catch |
+| --- | --- | --- |
+| Install from URL, ZIP or folder | Yes | The official ZIP holds a 20 GB Windows installer, not ready-to-run files |
+| Controller play | Yes | The game has no controller support and its menus only take a mouse |
+| 30 FPS minimum | Yes in normal play | Dense battles drop, as they do on gaming PCs |
+| Offline switch | Yes | Covers the single-player modes; online play should wait |
+| Ayn Thor | Yes | Aim for the Snapdragon 8 Gen 2 models, not the Lite |
+
+## The mod
+
+Age of the Ring is a whole game in one download. Since version 9 it [needs no original game](https://lutris.net/games/the-age-of-the-ring/). The latest version is [10.1.1, from 18 December 2026](https://ageofthering.net/changelog/).
+
+| Part | What it is |
+| --- | --- |
+| Download | [ageofthering.net/download](https://ageofthering.net/download) forwards to the current ZIP. Version 10.1.0 was [20,464,834,546 bytes][aa116] |
+| Installer | An [Inno Setup][aa61] program inside that ZIP |
+| Folders | `aotr` (the mod), `rotwk` and `bfme2` (the base games), side by side |
+| Program | `rotwk\game.dat`, a 32-bit Direct3D 9 game with version resource [2.1.2614.37001][aa143] |
+| Files | [More than 56,500 loose files][fps], mostly sounds, models and textures |
+| Settings and saves | `%APPDATA%\Age of the Ring` |
+
+The start command, run from the `rotwk` folder ([source][fpsstart]):
+
+```
+lotrbfme2ep1.exe -mod "<install folder>\aotr"
+```
+
+Things the launcher has to handle:
+
+- **`Options.ini` must exist before the first start.** Without it the game runs a 2005 speed test that [can crash on modern processors][fps].
+- **Registry keys** live under `HKLM\SOFTWARE\WOW6432Node\AotR`. Two tools read [`StandalonePath` and `InstallPath`][aareg] there, and [`UserDataLeafName`][fpsreg] under `AotR\Standalone\The Lord of the Rings, The Rise of the Witch-king`. We don't have a full list of what the installer writes.
+- **The official launcher** is a [64-bit PyQt6 app][aa62] that [may not work under Wine](https://lutris.net/games/the-age-of-the-ring/), so we start the game directly.
+- **Updates.** The ZIP is 10.1.0; the step to 10.1.1 comes through the official launcher. We have no documented update feed.
+- **Unsettled:** the [60 FPS pack][fpsstart] starts the game directly, but [another project's notes][aa634] say it only started reliably with the official launcher open.
+
+## Why Winlator
+
+| Project | License | For | Against |
+| --- | --- | --- | --- |
+| [Winlator 11.3](https://github.com/brunodev85/winlator-app) | LGPL-2.1 | Proven with this mod on the Thor; 280 source files; gamepad mapping | No second-screen code; its app name is built into the Windows layer |
+| [GameNative 1.4.2](https://github.com/utkarshdalal/GameNative) | GPL-3.0 | Folder import, bottom-screen touchpad | Not tried with this mod; some [closed-source files][gnnotices]; always-on usage analytics; 2,035 source files |
+| [WoW Forever](https://github.com/jaredgei/wow-forever-android) | GPL-3.0 | A finished one-game app, tested on the Thor | [32-bit Windows support removed][wowtrim], which this game needs |
+| [WinNative](https://github.com/WinNative-Emu/WinNative) | GPL-3.0 | Two code translators | Carries console emulators and store features to strip out |
+
+- One tester saw [Dishonored run at 112 to 130 FPS in Winlator and 28 to 35 in GameNative](https://averagetechnerds.com/android-handheld-setup-lessons-fixes/) on an Odin 3.
+- A separate helper app would not be enough: Winlator [doesn't let other apps start a game][wlmanifest].
+- GameNative's second-screen code would make this app GPL-3.0. We write our own to stay with Winlator's LGPL-2.1.
+
+## Performance
+
+The game is capped at 30 FPS and [runs its rules and its drawing on one thread](https://github.com/OhadBaehr/bfme2-accelerator). When frames take longer than 33 ms, [the battle itself slows down](https://github.com/hansnery/sage-boost#performance-plugin-in-detail). Measurements of the same engine elsewhere:
+
+| Machine and game | Scene | Before fixes | After fixes |
+| --- | --- | --- | --- |
+| [Core i7-11800H, RTX 3060](https://github.com/hengric/rotwk-turbo), Witch-king 2.02 with Ennorath | 2,400 soldiers fighting | 18.6 FPS | 29.2 FPS |
+| [Apple M3 Max through Wine][macperf], Witch-king 2.02 | Own base, no fighting | 8 to 11 FPS | 30 FPS |
+| Same Mac | Small battle | About 11 FPS | 22 to 30 FPS |
+
+That Mac's GPU was only 11 to 16% busy, so lowering the resolution alone is unlikely to rescue a dense battle. Things to try, in order:
+
+1. **[BFME2 Accelerator](https://github.com/OhadBaehr/bfme2-accelerator)** (MIT) moves drawing to a second processor core. Its author tested it on Windows with this mod. Its loader starts the mod through [`AotR_Launcher.exe`][accelgames], which may not work under Wine, so we may have to inject it ourselves.
+2. **[sage-boost](https://github.com/hansnery/sage-boost)** (MIT) is made for this mod's own program and can skip drawing a frame so the battle keeps full speed. It loads by itself from `rotwk\mss`, but has to be compiled or taken from another mod's launcher. Not confirmed on 10.1.1.
+3. **Shadows and water reflections,** then unit detail.
+4. **Smaller default skirmishes** with fewer computer armies.
+
+## Controls
+
+EA already solved controller play for Battle for Middle-earth II on Xbox 360. [There](https://github.com/ibuhs/BattleForMiddleEarth2iOS#controls-hud-and-settings), the left stick moves the view, the right stick turns and zooms, A selects and gives orders, and holding the right trigger opens a command wheel. The PC version's menus [respond only to the mouse][aa1313].
+
+[AotR Access](https://github.com/blindadventurer/AgeOfTheRingAccess) (MIT), an add-on for blind players, already selects units, gives orders, uses command buttons and places buildings from the keyboard. It loads as `winmm.dll` in the `rotwk` folder. The same approach could remove the pointer from battles.
+
+## Ayn Thor
+
+[All models run Android 13](https://www.timeextension.com/news/2025/08/ayn-reveals-release-date-colours-and-specs-for-its-pocket-ds-rival). That avoids [stricter Android 15 rules][gnnotices] on running bundled programs.
+
+| [Model](https://www.notebookcheck.net/AYN-Thor-dual-screen-handheld-begins-shipping-but-only-the-Snapdragon-8-Gen-2-version.1138344.0.html) | Chip | Memory and storage | Fit |
+| --- | --- | --- | --- |
+| Lite | Snapdragon 865 | 8 GB, 128 GB | Slower chip; test last |
+| Base | Snapdragon 8 Gen 2 | 8 GB, 128 GB | Storage is tight |
+| Pro | Snapdragon 8 Gen 2 | 12 GB, 256 GB | Good |
+| Max | Snapdragon 8 Gen 2 | 16 GB, 1 TB | Best |
+
+[External storage can cause slowdowns and crashes](https://retrohandhelds.gg/ayn-odin-2-portal-setup-guide/) with PC games on Android, so internal storage is the default.
+
+## Legal and publishing limits
+
+This is a summary of public information, not legal advice.
+
+- **Game files.** The download contains EA's original game as well as the mod. The mod's [terms](https://ageofthering.net/terms-of-service) call it fan-made and non-commercial, and say EA, Warner Bros. and Middle-earth Enterprises don't endorse it. We never bundle or host game files.
+- **Mod team.** Their terms don't mention third-party launchers or automated downloads, and send questions to their Discord. Ask before pointing an app at their server, which [couldn't keep up with demand](https://shazoo.ru/2026/11/02/193357/sostoialsia-reliz-masstabnogo-moda-age-of-the-ring-100-dlia-strategii-the-battle-for-middle-earth-2-s-novoi-kampaniei-dlia-ustanovki-ne-nuzna-originalnaia-igra) at the version 10 launch.
+- **Installing on Android.** Google plans to [require developer verification for all apps on certified devices in 2027](https://developer.android.com/developer-verification). Hobby accounts can share with up to 50 devices without an ID or a fee.
+
+## The native alternative
+
+[OpenBFME](https://github.com/Open-BFME/openbfme-godot) is rebuilding the engine to run without Windows. A [phone version](https://github.com/Sausagerolls/bfme2-mobile) already plays a skirmish on a Samsung phone. It [stops when given Age of the Ring][obmods], which is [last on its list of mods to support][obcompat]. Worth checking every few months.
+
+[aa61]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L61
+[aa62]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L62
+[aa116]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L116
+[aa143]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L143
+[aa634]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L634
+[aa1313]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L1313
+[aareg]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/tools/installer/setup.cpp#L752
+[accelgames]: https://github.com/OhadBaehr/bfme2-accelerator/blob/main/src/launcher.cpp#L51
+[fps]: https://github.com/cengizmandros/AotR-60FPS-Ultra-Pack
+[fpsreg]: https://github.com/cengizmandros/AotR-60FPS-Ultra-Pack/blob/5c554bb07cff549168aa93a5a550fd251d97c579/src/AotR_60FPS.cs#L734
+[fpsstart]: https://github.com/cengizmandros/AotR-60FPS-Ultra-Pack/blob/5c554bb07cff549168aa93a5a550fd251d97c579/src/AotR_60FPS.cs#L1212
+[gnnotices]: https://github.com/utkarshdalal/GameNative/blob/bc02ebd0c445cce8c9f1563de0880629c1f074af/THIRD_PARTY_NOTICES
+[macperf]: https://github.com/maxr0ssi/bfme-mac/blob/6d45017af616ceb8e78610af0cdd38f2c48a8470/docs/PERFORMANCE.md
+[obcompat]: https://github.com/Open-BFME/openbfme-godot/blob/0d3da7e7826446f8acfcbfe7357714a6d659090e/docs/MOD-COMPAT.md?plain=1#L43
+[obmods]: https://github.com/Open-BFME/openbfme-godot/blob/0d3da7e7826446f8acfcbfe7357714a6d659090e/docs/MODS.md?plain=1#L163
+[wlmanifest]: https://github.com/brunodev85/winlator-app/blob/94a5a4ee02a775705d421fa45f05110baf4bcf0d/app/src/main/AndroidManifest.xml#L38
+[wowtrim]: https://github.com/jaredgei/wow-forever-android/blob/2751f9345a7e993053cc8d4c6b8db00634322f10/tools/trim_proton_i386.py
