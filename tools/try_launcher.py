@@ -323,7 +323,7 @@ def try_launcher():
     servers = wait_for(lambda: app_file("files/rootfs/etc/resolv.conf"), 30) or ""
     check("Offline: no name servers", servers.strip() == "nameserver 127.0.0.1", servers)
     if options.starter:
-        repeat_sessions(6)
+        repeat_sessions(9)
 
 
 def seen_by_windows():
@@ -414,24 +414,20 @@ def edit(path, old, new):
 
 
 def repeat_sessions(times):
-    settings, container = "shared_prefs/launcher.xml", HOME + "/.container"
-    print("DEBUG " + (app_file(container) or "")[:900])
-    conditions = [
-        ("as it is", None),
-        ("no second screen", (settings, "</map>", '<boolean name="second_screen" value="false" /></map>')),
-        ("and no FPS counter", (settings, "</map>", '<boolean name="show_fps" value="false" /></map>')),
-        ("and careful Box64", (container, "PERFORMANCE", "COMPATIBILITY")),
-        ("and no esync", (container, "WINEESYNC=1", "WINEESYNC=0")),
-    ]
-    for name, change in conditions:
-        shell(f"am force-stop {APP}")
-        if change:
-            edit(*change)
+    """Winlator's Performance preset with one switch at a time put back to Box64's own default."""
+    container = HOME + "/.container"
+    settings = "shared_prefs/launcher.xml"
+    shell(f"am force-stop {APP}")
+    edit(settings, "</map>", '<boolean name="second_screen" value="false" /></map>')
+    last = "WINEESYNC=1"
+    for switch in ("BOX64_DYNAREC_WEAKBARRIER=1", "BOX64_DYNAREC_CALLRET=0", "BOX64_DYNAREC_BIGBLOCK=2", "BOX64_DYNAREC_FORWARD=128"):
+        edit(container, last, "WINEESYNC=1 " + switch)
+        last = "WINEESYNC=1 " + switch
         results = []
         for _ in range(times):
             results.append(one_session())
             shell(f"am force-stop {APP}")
-        print(f"DEBUG {name}: {results}", flush=True)
+        print(f"DEBUG Performance with {switch}: {results.count('ok')} of {times} ok", flush=True)
 
 
 def try_session():
