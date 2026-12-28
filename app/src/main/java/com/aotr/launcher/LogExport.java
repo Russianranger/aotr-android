@@ -6,6 +6,7 @@ import android.app.ApplicationExitInfo;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
@@ -27,7 +28,6 @@ import com.winlator.R;
 import com.winlator.container.Container;
 import com.winlator.core.CPUStatus;
 import com.winlator.core.FileUtils;
-import com.winlator.core.GPUHelper;
 import com.winlator.core.StreamUtils;
 import com.winlator.widget.LogView;
 
@@ -131,7 +131,9 @@ final class LogExport {
         StringBuilder speeds = new StringBuilder();
         for (int i = 0; i < Runtime.getRuntime().availableProcessors(); i++) speeds.append(' ').append(CPUStatus.getMaxClockSpeed(i));
         report.line("Processor", (Build.VERSION.SDK_INT >= 31 ? Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL : Build.HARDWARE) + ", cores up to" + speeds + " MHz");
-        report.line("Graphics", GPUHelper.glGetRenderer(context) + ", " + GPUHelper.glGetVersion(context));
+        // What Winlator noted down before the first start. Asking the driver again can crash, and that must not happen here
+        SharedPreferences winlator = PreferenceManager.getDefaultSharedPreferences(context);
+        report.line("Graphics", winlator.getString("gpu_renderer", "not known before the first start") + ", " + winlator.getString("gpu_version", ""));
 
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
         context.getSystemService(ActivityManager.class).getMemoryInfo(memory);
