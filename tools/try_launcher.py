@@ -266,9 +266,24 @@ def screen_text():
     return "\n".join(n["text"] for n in nodes() if n.get("text"))
 
 
+def simulated_card():
+    """The folder of a made-up SD card, from Android's own test tool, or None if this device can't make one."""
+    shell("sm set-virtual-disk true", check=False)
+    disk = wait_for(lambda: re.search(r"disk:\S+", shell("sm list-disks", check=False)), 20)
+    if disk:
+        shell(f"sm partition {disk[0]} public", check=False)
+    volume = disk and wait_for(lambda: re.search(r"public:\S+ mounted (\S+)", shell("sm list-volumes", check=False)), 40)
+    if volume:
+        return f"/storage/{volume[1]}"
+    print("      (no simulated SD card: " + " | ".join(shell(command, check=False).strip().replace("\n", "; ") for command in (
+        "sm list-disks", "sm list-volumes", "getprop init.svc.vold", "ls -l /dev/loop-control", "logcat -d -s vold | tail -12")) + ")")
+    return None
+
+
 def try_installer():
     """Installs the game like a player who only has the mod's installer, with everything that can go wrong first."""
-    source, files = "/sdcard/LoTRBFME", sorted(Path(options.installer).iterdir())
+    card, files = simulated_card(), sorted(Path(options.installer).iterdir())
+    source = f"{card or '/sdcard'}/LoTRBFME"
     shell(f"rm -rf '{NEW_GAME}' {source}; mkdir -p {source}")
     for file in files:
         adb("push", str(file), f"{source}/{file.name}")
@@ -288,6 +303,12 @@ def try_installer():
     tap("Find my copy of the game")
     check("It finds the installer and offers to run it", find("Install the game?", 60) is not None
           and "/storage/emulated/0/Age of the Ring." in screen_text(), screen_text())
+    if card:
+        check("The SD card is offered as a place too", "SD card" in screen_text(), screen_text())
+        choose("SD card")
+        check("The D-pad can choose the SD card", f"{card}/Age of the Ring." in screen_text(), screen_text())
+        press("UP", "A")
+        check("The D-pad can choose the device again", "/storage/emulated/0/Age of the Ring." in screen_text(), screen_text())
     shot("6_install")
     started = time.time()
     tap("Install")
@@ -303,7 +324,8 @@ def try_installer():
     # The second one doesn't
     tap("Install again")
     check("It starts again from the unfinished installation", find("The unfinished installation there", 60) is not None, screen_text())
-    tap("Install")
+    # This time with the controller. The title starts with the same word, but can't have the focus
+    choose("Install")
     done = find("The game is installed", 300) is not None
     log = shell("cat '/sdcard/Documents/AotR Android/install-log.txt'", check=False)
     shot("6_installed")
