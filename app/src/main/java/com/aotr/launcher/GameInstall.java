@@ -229,6 +229,7 @@ final class GameInstall {
     }
 
     static String describeProgress(Context context, Unpacking unpacking) {
+        if (unpacking.isDeleting()) return context.getString(R.string.launcher_install_deleting);
         if (unpacking.getDone() == 0) return context.getString(R.string.launcher_install_preparing);
         String done = Formatter.formatShortFileSize(context, unpacking.getDone());
         String all = Formatter.formatShortFileSize(context, unpacking.plan.size);
@@ -292,13 +293,7 @@ final class GameInstall {
             preparing.show(R.string.launcher_install_preparing);
             Executors.newSingleThreadExecutor().execute(() -> {
                 FileUtils.delete(target);
-                try {
-                    GameFolder.createUnfinished(target);
-                }
-                catch (IOException e) {
-                    // The installer will run into the same problem, and say so
-                    Log.w(TAG, "Couldn't create " + target, e);
-                }
+                createUnfinished(target);
                 activity.runOnUiThread(() -> new GameSetup(activity, settings).prepareInstall(program, target, (intent) -> {
                     preparing.close();
                     if (intent == null) {
@@ -312,6 +307,16 @@ final class GameInstall {
         });
     }
 
+    private static void createUnfinished(File target) {
+        try {
+            GameFolder.createUnfinished(target);
+        }
+        catch (IOException e) {
+            // The next step runs into the same problem, and says so
+            Log.w(TAG, "Couldn't create " + target, e);
+        }
+    }
+
     private void finishWindows(File program, File target) {
         Executors.newSingleThreadExecutor().execute(() -> {
             File results = GameSetup.findInstallFolder(activity);
@@ -319,6 +324,8 @@ final class GameInstall {
                                                       FileUtils.read(new File(results, InstallScript.LOG)));
             FileUtils.copy(new File(results, InstallScript.LOG), UnpackService.getLogFile());
             if (result.succeeded) GameFolder.forgetUnfinished(target);
+            // An installation from before an update of the app, when there was no sign for this
+            else if (target.isDirectory()) createUnfinished(target);
 
             // The installer should use the folder it was given, but drive C is worth a look too
             File found = result.succeeded ? GameFinder.find(Arrays.asList(target, results.getParentFile())) : null;

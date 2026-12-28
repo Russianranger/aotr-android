@@ -114,6 +114,7 @@
     <string name="launcher_install_low_space">That may not be enough space.</string>
     <string name="launcher_install_start">Install</string>
     <string name="launcher_install_preparing">Getting the installer ready…</string>
+    <string name="launcher_install_deleting">Deleting the unfinished installation…</string>
     <string name="launcher_installing">Installing the game</string>
     <string name="launcher_installing_text">%1$d%%: %2$s of %3$s</string>
     <string name="launcher_installing_text_left">%1$d%%: %2$s of %3$s, about %4$d min left</string>

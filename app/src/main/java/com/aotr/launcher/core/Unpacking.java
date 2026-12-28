@@ -37,7 +37,8 @@ public final class Unpacking {
     private volatile State state = State.RUNNING;
     private volatile String problem;
     private volatile long unpackingSince, ended, done;
-    private volatile boolean isStopped;
+    private volatile boolean isStopped, isDeleting;
+    private long secondsDeleting;
     private SetupUnpacker.Report report;
 
     public Unpacking(InnoSetup setup, InstallPlan plan, File target) {
@@ -54,6 +55,11 @@ public final class Unpacking {
     /** Why it failed, in the words of whatever failed. Null in the other states. */
     public String getProblem() {
         return problem;
+    }
+
+    /** True while it deletes what an unfinished installation left behind. That can take a while. */
+    public boolean isDeleting() {
+        return isDeleting;
     }
 
     /** The number of bytes that are in place. */
@@ -98,8 +104,12 @@ public final class Unpacking {
     }
 
     private State install(SetupUnpacker.Lzma lzma, int processors) throws IOException {
-        delete(target);
-        if (target.getParentFile().getUsableSpace() < plan.size) return State.NO_SPACE;
+        clear();
+        if (target.getParentFile().getUsableSpace() < plan.size) {
+            GameFolder.forgetUnfinished(target);
+            target.delete();
+            return State.NO_SPACE;
+        }
         GameFolder.createUnfinished(target);
         create(new File(target, NO_MEDIA), new byte[0]);
 
@@ -114,6 +124,23 @@ public final class Unpacking {
         create(new File(target, GameRegistry.EXPORT), GameRegistry.export(registry).getBytes(StandardCharsets.UTF_8));
         GameFolder.forgetUnfinished(target);
         return State.DONE;
+    }
+
+    /** Deletes what an earlier attempt left behind. */
+    private void clear() throws IOException {
+        File[] files = target.listFiles();
+        if (files == null || files.length == 0) return;
+        try {
+            // So that the folder still counts as unfinished if something interrupts this
+            GameFolder.createUnfinished(target);
+        }
+        catch (IOException e) {
+            // The storage can be full until some files are gone
+        }
+        isDeleting = true;
+        for (File file : files) if (!GameFolder.isSignOfUnfinished(file)) delete(file);
+        isDeleting = false;
+        secondsDeleting = getSecondsTaken();
     }
 
     private void delete(File file) throws IOException {
@@ -140,7 +167,9 @@ public final class Unpacking {
         for (RegistryValue value : plan.registry) text.append("  Registry: ").append(value.key).append(" | ").append(value.name).append('\n');
         text.append(target).append(": ").append(state);
         if (problem != null) text.append(", ").append(problem);
-        text.append(String.format(Locale.ENGLISH, "%n%.2f GB unpacked in %d:%02d%n", done / 1e9, getSecondsTaken() / 60, getSecondsTaken() % 60));
+        text.append(String.format(Locale.ENGLISH, "%n%.2f GB unpacked in %d:%02d", done / 1e9, getSecondsTaken() / 60, getSecondsTaken() % 60));
+        if (secondsDeleting > 0) text.append(", with ").append(secondsDeleting).append(" s for deleting an unfinished installation");
+        text.append('\n');
         if (report != null) text.append(report).append('\n');
         return text.toString();
     }

@@ -76,9 +76,9 @@ final class LauncherSettings {
         return getFile(INSTALL_TARGET);
     }
 
-    /** Whether that installer runs in Windows. Otherwise the app unpacks it. */
+    /** Whether that installer runs in Windows. Otherwise the app unpacks it, which test builds up to 52 couldn't do. */
     boolean isInstallingInWindows() {
-        return preferences.getBoolean(INSTALL_IN_WINDOWS, false);
+        return getInstaller() != null && preferences.getBoolean(INSTALL_IN_WINDOWS, true);
     }
 
     void setInstallation(File installer, File target, boolean inWindows) {

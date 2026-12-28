@@ -100,6 +100,40 @@ public class UnpackingTest {
         assertTrue(GameFolder.isUnfinished(unpacking.target.listFiles()));
     }
 
+    @Test
+    public void saysWhenThereIsTooLittleSpace() throws Exception {
+        InnoSetup setup = new InnoSetup(installer(false, InnoSetup.Compression.LZMA2, true).write(folder.newFolder()));
+        File place = new File(folder.getRoot(), "full") {
+            @Override
+            public long getUsableSpace() {
+                return 1000;
+            }
+        };
+        File target = new File(place, "Age of the Ring") {
+            @Override
+            public File getParentFile() {
+                return place;
+            }
+        };
+        Unpacking unpacking = new Unpacking(setup, new InstallPlan(setup), target);
+        unpacking.run(SetupUnpacker.LZMA_IN_JAVA, 4);
+        assertEquals(Unpacking.State.NO_SPACE, unpacking.getState());
+        assertFalse(target.exists());
+    }
+
+    @Test
+    public void keepsTheSignWhileDeletingAnUnfinishedInstallation() throws Exception {
+        Unpacking unpacking = prepare(installer(false, InnoSetup.Compression.LZMA2, true).write(folder.newFolder()));
+        // An installation in Windows left these behind
+        new File(unpacking.target, "aotr/data").mkdirs();
+        Files.write(new File(unpacking.target, "aotr/data/file.txt").toPath(), new byte[1]);
+        unpacking.stop();
+        unpacking.run(SetupUnpacker.LZMA_IN_JAVA, 4);
+        assertEquals(Unpacking.State.STOPPED, unpacking.getState());
+        assertTrue(new File(unpacking.target, "aotr/data/file.txt").exists());
+        assertTrue(GameFolder.isUnfinished(unpacking.target.listFiles()));
+    }
+
     private Unpacking fail(File program) throws IOException {
         Unpacking unpacking = prepare(program);
         unpacking.run(SetupUnpacker.LZMA_IN_JAVA, 4);

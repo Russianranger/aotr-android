@@ -117,6 +117,10 @@ public final class GameFolder {
         new FileOutputStream(new File(folder, UNFINISHED)).close();
     }
 
+    static boolean isSignOfUnfinished(File file) {
+        return file.getName().equals(UNFINISHED);
+    }
+
     /** For when the installation is done, or when the files that are missing come from elsewhere. */
     public static void forgetUnfinished(File folder) {
         new File(folder, UNFINISHED).delete();

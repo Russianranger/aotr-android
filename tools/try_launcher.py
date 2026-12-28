@@ -337,6 +337,16 @@ def try_installer():
     check("It says that an interrupted installation isn't done", find("The game isn't installed yet", 30) is not None, screen_text())
     shot("6_interrupted")
 
+    # The same, but with what test builds up to 52 leave behind. They only knew the way through Windows
+    tap("Cancel")
+    program = next(file for file in files if file.suffix == ".exe")
+    texts = {"installer": f"{source}/{program.name}", "install_target": NEW_GAME}
+    lines = "".join(f'<string name="{name}">{text}</string>' for name, text in texts.items())
+    shell(f"am force-stop {APP}; rm -f '{NEW_GAME}/.aotr-unfinished' '{NEW_GAME}/unins000.dat'; "
+          f"run-as {APP} sed -i 's|</map>|{lines}</map>|' shared_prefs/launcher.xml")
+    open_launcher()
+    check("It also says so after an update from an older test build", find("The game isn't installed yet", 30) is not None, screen_text())
+
     # Going on without Windows, and with the controller
     tap("Install again")
     check("It starts again from the unfinished installation", find("The unfinished installation there", 60) is not None
