@@ -1,6 +1,7 @@
-name: Measure how fast Windows finds files
+name: Measure on Android
 
-# See "Why Windows is slow with big folders" in docs/DEVELOPMENT.md. Only runs by hand.
+# How fast Windows programs create and find files, or how long an installation takes. See "Why Windows is
+# slow with big folders" in docs/DEVELOPMENT.md. Only runs by hand.
 on:
   workflow_dispatch:
     inputs:
@@ -8,6 +9,9 @@ on:
         description: Id of the run that built the app (the number in its address)
         type: string
         required: true
+      installers:
+        description: Id of a run of "Unpack installers". Measures an installation of the large installer it built
+        type: string
 
 permissions:
   contents: read
@@ -28,16 +32,30 @@ jobs:
           run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
 
+      - uses: actions/download-artifact@v7
+        if: inputs.installers
+        with:
+          name: large-installer
+          path: large_installer
+          run-id: ${{ inputs.installers }}
+          github-token: ${{ github.token }}
+
       - name: Start Android
         run: tools/start_android.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
 
       - name: Build the program that measures
+        if: ${{ !inputs.installers }}
         run: |
           sudo apt-get install -y -q gcc-mingw-w64-i686 > /dev/null
           i686-w64-mingw32-gcc -O2 -mwindows -static -o many_files.exe tools/made_up_game/many_files.c
 
-      - name: Measure
+      - name: Measure files
+        if: ${{ !inputs.installers }}
         run: python3 tools/measure_files.py apk/*.apk --starter many_files.exe 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+
+      - name: Measure an installation
+        if: inputs.installers
+        run: python3 tools/measure_install.py apk/*.apk --installer large_installer 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
 
       - name: Show the result on the run page
         if: always()

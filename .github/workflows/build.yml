@@ -107,7 +107,8 @@ jobs:
           iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
           [ -f "$iscc" ] || choco install innosetup -y --no-progress
           "$iscc" made_up_installer.iss
-          "$iscc" //Oslow_installer //DFiles=slow_files //DMethod=bzip/1 //DPart=60000000 made_up_installer.iss
+          # Without the variable, the shell takes the options for paths
+          MSYS_NO_PATHCONV=1 "$iscc" /Oslow_installer /DFiles=slow_files /DMethod=bzip/1 /DPart=60000000 made_up_installer.iss
 
       - uses: actions/upload-artifact@v6
         with:
