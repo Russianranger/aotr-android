@@ -90,8 +90,8 @@ final class LogExport {
         return file;
     }
 
-    /** Lets the player choose where the file goes. */
-    static void share(Activity activity, File file) {
+    /** Lets the player choose where the file goes. False if this device has no app that could take it. */
+    static boolean share(Activity activity, File file) {
         Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".FileProvider", file);
         Intent send = new Intent(Intent.ACTION_SEND)
             .setType("text/plain")
@@ -100,7 +100,9 @@ final class LogExport {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         // The share screen needs this to pass the permission on
         send.setClipData(ClipData.newRawUri(null, uri));
+        if (send.resolveActivity(activity.getPackageManager()) == null) return false;
         activity.startActivity(Intent.createChooser(send, activity.getString(R.string.launcher_export)));
+        return true;
     }
 
     static String getVersion(Context context) {
@@ -197,9 +199,9 @@ final class LogExport {
 
     /** An app only gets to see its own lines. */
     private static void addAndroidLog(LogReport report) throws IOException {
-        Process process = new ProcessBuilder("logcat", "-d", "-v", "time", "-t", "2000").redirectErrorStream(true).start();
+        Process process = new ProcessBuilder("logcat", "-d", "-v", "time", "-t", "10000").redirectErrorStream(true).start();
         try (InputStream in = process.getInputStream()) {
-            String text = new String(StreamUtils.copyToByteArray(in), StandardCharsets.UTF_8);
+            String text = LogReport.withoutRepeats(new String(StreamUtils.copyToByteArray(in), StandardCharsets.UTF_8));
             report.line(text.substring(Math.max(0, text.length() - LONGEST_ANDROID_LOG)));
         }
     }

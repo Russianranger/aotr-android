@@ -132,7 +132,9 @@ public final class SessionLog {
     private void describe(Container container) {
         add("Screen " + container.getScreenSize() + ", graphics " + container.getGraphicsDriver() + " (" + container.getGraphicsDriverConfig() + ")");
         add("DirectX " + container.getDXWrapper() + " (" + container.getDXWrapperConfig() + "), sound " + container.getAudioDriver());
-        add("Box64 preset " + container.getBox64Preset() + ", cores " + container.getCPUList() + " and for 32-bit programs " + container.getCPUListWoW64());
+        String cores = container.getCPUList(), coresFor32Bit = container.getCPUListWoW64();
+        add("Box64 preset " + container.getBox64Preset() + ", processor cores " + (cores == null ? "all" : cores)
+            + ", for 32-bit programs " + (coresFor32Bit == null ? "all" : coresFor32Bit));
         add("Environment " + container.getEnvVars());
     }
 

@@ -327,16 +327,19 @@ public final class LauncherActivity extends AppCompatActivity {
             catch (IOException e) {
                 problem = e.getMessage();
             }
-            File written = file;
-            String text = file != null ? getString(R.string.launcher_export_done, file.getName()) : getString(R.string.launcher_export_failed, problem);
-            runOnUiThread(() -> {
-                isExporting = false;
-                exportButton.setText(R.string.launcher_export);
-                if (isFinishing()) return;
-                Toast.makeText(this, text, Toast.LENGTH_LONG).show();
-                if (written != null) LogExport.share(this, written);
-            });
+            File saved = file;
+            String failure = problem;
+            runOnUiThread(() -> showExport(saved, failure));
         });
+    }
+
+    private void showExport(File file, String problem) {
+        isExporting = false;
+        exportButton.setText(R.string.launcher_export);
+        if (isFinishing()) return;
+        if (file == null) Messages.show(this, R.string.launcher_export, getString(R.string.launcher_export_failed, problem));
+        else if (LogExport.share(this, file)) Toast.makeText(this, R.string.launcher_export_saved, Toast.LENGTH_LONG).show();
+        else Messages.show(this, R.string.launcher_export, getString(R.string.launcher_export_not_shared, file.getName()));
     }
 
     // Storage permission

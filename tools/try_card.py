@@ -8,9 +8,11 @@ It never starts Windows, because the app crashes in the emulator there: it only 
 processor. That part is in try_launcher.py. Like that one, this erases the app's data and its game folders.
 """
 import re
+import time
 
 import try_launcher as device
-from try_launcher import NEW_GAME, APP, adb, check, choose, find, open_launcher, options, press, screen_text, shell, shot, tap
+from try_launcher import (NEW_GAME, APP, adb, check, choose, current_screen, find, open_launcher, options, press, read_export,
+                          screen_text, shell, shot, tap, wait_for)
 
 
 class Buttons:
@@ -69,6 +71,18 @@ def try_card():
     check("The game on the card is ready", find("Ready to play", 20) is not None and f"{card}/Age of the Ring" in screen_text(), screen_text())
     sizes = [shell(f"stat -c %s '{card}/Age of the Ring/{file}'", check=False).strip() for file in ("aotr/mod.big", "bfme2/art.big", "rotwk/game.dat")]
     check("Its files are complete", sizes == ["4", "14000000", "11"], sizes)
+
+    # This Android has apps that can take a file
+    tap("Export logs")
+    check("Android's share screen opens for the logs", wait_for(lambda: "hooser" in current_screen(), 40), current_screen())
+    time.sleep(3)
+    shot("card_4_share")
+    check("It offers apps for them", "No apps can" not in screen_text(), screen_text())
+    shell("input keyevent KEYCODE_BACK")
+    check("The launcher is still there afterwards", find("Export logs", 20) is not None, screen_text())
+    text, parts = read_export()
+    check("The logs tell about the card and the installation", card in parts.get("Device", "") and ": DONE" in parts.get("Last installation", ""), text[:3000])
+    check("No part of the logs is missing", "(not available" not in text, re.findall(r"\(not available.*", text))
 
 
 if __name__ == "__main__":

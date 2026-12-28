@@ -158,7 +158,7 @@ A newer installer works too. It puts the game in a new folder next to the old on
 | Last installation | What `install-log.txt` says: how long each part took, or why it failed |
 | Logs of the game and its launcher | Text files that changed in the last two weeks, from the game folder and the game's settings folder |
 | How this app ended before | Android's own list, such as "crash" or "low memory". From Android 11 on |
-| Android's log for this app | The last 2,000 lines |
+| Android's log for this app | The last lines, without most of those that repeat |
 
 It leaves the registry out, because that holds serial numbers. It can hold names of files and folders, so look through it before posting it in public.
 

@@ -41,7 +41,8 @@
 
     <string name="launcher_export">Export logs</string>
     <string name="launcher_export_running">Collecting the logs…</string>
-    <string name="launcher_export_done">Saved in Documents/AotR Android as %1$s</string>
+    <string name="launcher_export_saved">Also saved in Documents/AotR Android</string>
+    <string name="launcher_export_not_shared">The logs are saved in this device\'s folder Documents/AotR Android, in the file %1$s.</string>
     <string name="launcher_export_failed">The logs couldn\'t be saved: %1$s</string>
 
     <string name="launcher_controls_list">Left stick: move the pointer

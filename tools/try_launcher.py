@@ -706,6 +706,16 @@ def try_updating():
     check("A click closed the mod's launcher", dict(seen_by_windows("updater.txt")).get("End") == "closed normally", seen_by_windows("updater.txt"))
 
 
+def read_export():
+    """The newest log export, and its parts by their titles."""
+    folder = "/sdcard/Documents/AotR Android"
+    names = [name for name in shell(f"ls '{folder}'", check=False).split() if name.startswith("aotr-log-")]
+    text = shell(f"cat '{folder}/{names[-1]}'") if names else ""
+    if options.screens:
+        Path(options.screens, "export.txt").write_text(text)
+    return text, dict(re.findall(r"^=== (.*?) ===\n(.*?)(?=^=== |\Z)", text, re.M | re.S))
+
+
 def try_export(installed):
     """Lets the stand-in crash, and then exports the logs like a player would, with the controller."""
     shell(f"rm -f {GAME}/seen.txt {GAME}/close.txt; touch {GAME}/crash.txt")
@@ -725,19 +735,11 @@ def try_export(installed):
     find("Ready to play", 30)
     check("The D-pad reaches the button for the logs", reach("Export logs", "DOWN"), focused())
     press("A")
-    opened = wait_for(lambda: "hooser" in current_screen(), 40)
-    check("Android's share screen opens", opened, current_screen())
-    time.sleep(2)
-    shot("16_share")
+    # The Android in a container has no app to share with. The share screen is tried in try_card.py
+    check("The logs are saved", find("The logs are saved", 40) is not None or "hooser" in current_screen(), current_screen() + screen_text())
+    shot("16_export")
     shell("input keyevent KEYCODE_BACK")
-    check("The launcher is still there afterwards", find("Export logs", 20) is not None, screen_text())
-
-    folder = "/sdcard/Documents/AotR Android"
-    names = [name for name in shell(f"ls '{folder}'", check=False).split() if name.startswith("aotr-log-")]
-    text = shell(f"cat '{folder}/{names[-1]}'") if names else ""
-    if options.screens:
-        Path(options.screens, "export.txt").write_text(text)
-    parts = dict(re.findall(r"^=== (.*?) ===\n(.*?)(?=^=== |\Z)", text, re.M | re.S))
+    text, parts = read_export()
     wanted = ["Device", "Launcher", "Windows settings", "Last session", "Earlier session 1", "Last installation",
               "Logs of the game and its launcher", "Android's log for this app"]
     check("The export has every part", set(wanted) <= set(parts) and "(not available" not in text, list(parts) + re.findall(r"\(not available.*", text))

@@ -41,6 +41,17 @@ public class LogReportTest {
     }
 
     @Test
+    public void leavesOutWhatRepeats() {
+        StringBuilder log = new StringBuilder("--------- beginning of main\n");
+        for (int i = 10; i < 30; i++) log.append("12-28 19:35:").append(i).append(".476 W/System.err(115").append(i).append("): \tat com.winlator.Some.where()\n");
+        log.append("12-28 19:35:08.476 I/libc    ( 99): Another line\n");
+        assertEquals("--------- beginning of main\n12-28 19:35:10.476 W/System.err(11510): \tat com.winlator.Some.where()\n"
+                     + "12-28 19:35:11.476 W/System.err(11511): \tat com.winlator.Some.where()\n12-28 19:35:12.476 W/System.err(11512): \tat com.winlator.Some.where()\n"
+                     + "12-28 19:35:08.476 I/libc    ( 99): Another line\n(17 lines are left out, because the same came up 3 times before)\n",
+                     LogReport.withoutRepeats(log.toString()));
+    }
+
+    @Test
     public void findsWhatProgramsLeftBehind() throws Exception {
         long now = System.currentTimeMillis();
         write("Options.ini", new byte[1]);
