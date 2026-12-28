@@ -1,10 +1,12 @@
 /*
  * A stand-in for the game, for tools/try_launcher.py. Like the real one it has two parts, which are
- * copies of this program: lotrbfme2ep1.exe only starts game.dat and closes.
+ * copies of this program: lotrbfme2ep1.exe only starts game.dat and closes. It opens a small window
+ * first, because the first program to open one is the one that used to fail: see "Starts that failed"
+ * in docs/DEVELOPMENT.md.
  *
  * game.dat writes down what a Windows program sees when the launcher starts it, then shows a window
  * and writes down the input it gets. It closes when a file named close.txt appears in the game
- * folder, or after four minutes.
+ * folder, or after four minutes. A copy named look.exe describes all windows instead, for try_starts.py.
  *
  * i686-w64-mingw32-gcc -O2 -mwindows -static -o lotrbfme2ep1.exe made_up_game.c -liphlpapi -lws2_32
  */
@@ -130,7 +132,7 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
     return DefWindowProcA(window, message, w, l);
 }
 
-/* Writes down every window and whether its program still answers. For starts that hang: see try_starts.py. */
+/* Writes down a window, and whether its program still answers. */
 static BOOL CALLBACK describe_window(HWND window, LPARAM unused) {
     char type[40] = "", title[40] = "";
     RECT area = {0};
@@ -163,17 +165,18 @@ static int describe_windows(void) {
     return 0;
 }
 
-static int start_game(const char *arguments) {
+static int start_game(HINSTANCE instance, const char *arguments) {
     STARTUPINFOA start = {sizeof(start)};
     PROCESS_INFORMATION process;
     char command[1024];
+    HWND window = CreateWindowExA(0, "STATIC", "Starting", WS_POPUP | WS_VISIBLE, 440, 260, 400, 200, NULL, NULL, instance, NULL);
+    out = fopen("G:\\starter.txt", "w");
+    if (!out) return 1;
+    say("Window", window ? "open" : "failed");
+    fclose(out);
+    Sleep(500);
     snprintf(command, sizeof(command), "\"G:\\rotwk\\game.dat\" %s", arguments);
     return CreateProcessA("G:\\rotwk\\game.dat", command, NULL, NULL, FALSE, 0, NULL, NULL, &start, &process) ? 0 : 1;
-}
-
-static HWND open_window(HINSTANCE instance) {
-    return CreateWindowExA(0, "MadeUpGame", "Age of the Ring", WS_POPUP | WS_VISIBLE, 0, 0,
-                           GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, instance, NULL);
 }
 
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int show) {
@@ -183,11 +186,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     WNDCLASSA type = {0};
     HWND window;
     MSG message;
-    int tries;
 
     GetModuleFileNameA(NULL, folder, sizeof(folder));
     if (strstr(folder, "look.exe")) return describe_windows();
-    if (!strstr(folder, "game.dat") && GetFileAttributesA("G:\\direct.txt") == INVALID_FILE_ATTRIBUTES) return start_game(arguments);
+    if (!strstr(folder, "game.dat")) return start_game(instance, arguments);
 
     out = fopen("G:\\seen.txt", "w");
     if (!out) return 1;
@@ -213,22 +215,16 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     type.hCursor = LoadCursor(NULL, IDC_ARROW);
     type.hbrBackground = CreateSolidBrush(RGB(18, 40, 60));
     RegisterClassA(&type);
-    window = open_window(instance);
+    window = CreateWindowExA(0, "MadeUpGame", "Age of the Ring", WS_POPUP | WS_VISIBLE, 0, 0,
+                             GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, instance, NULL);
     if (!window) {
-        /* The real game would give up. This looks for the reason */
         say_number("Window error", GetLastError());
         say("Screen driver", GetModuleHandleA("winex11.drv") ? "loaded" : "missing");
-        for (tries = 1; !window && tries < 5; tries++) {
-            Sleep(1000);
-            window = open_window(instance);
-        }
-        say_number(window ? "Window after more tries" : "No window after more tries", tries);
-        say("Window", "failed");
     }
     SetForegroundWindow(window);
     SetFocus(window);
     SetTimer(window, 1, 1000, NULL);
-    if (window) say("Window", "open");
+    say("Window", window ? "open" : "failed");
     while (GetMessageA(&message, NULL, 0, 0) > 0) {
         TranslateMessage(&message);
         DispatchMessageA(&message);

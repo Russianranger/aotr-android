@@ -1,7 +1,7 @@
 name: Count how many starts work
 
-# Starts the stand-in for the game many times, to find out how often a start hangs, and with which of
-# Winlator's settings: see "Starts that hang" in docs/DEVELOPMENT.md. Only runs by hand.
+# Starts the stand-in for the game many times, to find out how often a start fails, and with which of
+# Winlator's settings: see "Starts that failed" in docs/DEVELOPMENT.md. Only runs by hand.
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +10,7 @@ on:
         type: string
         required: true
       settings:
-        description: 'What to compare, as a list, such as ["", "preset=NONE", "WINEESYNC=1"]'
+        description: 'What to compare, as a list, such as ["", "preset=NONE", "WINEESYNC=0"]'
         type: string
         default: '[""]'
       machines:

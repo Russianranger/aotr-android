@@ -467,7 +467,7 @@ def try_launcher():
     check("The start command is in place", "lotrbfme2ep1.exe" in shortcut and "execArgs=-mod G:\\aotr" in shortcut, shortcut)
     check("The controller layout is chosen", "controlsProfile=" in shortcut, shortcut)
     container = app_file(HOME + "/.container") or ""
-    check("Wine's esync is off", "WINEESYNC=0" in container, container[:700])
+    check("Wine's esync is on", "WINEESYNC=1" in container, container[:700])
     drives = json.loads(container or "{}").get("drives", "")
     check("The game folder is drive G, without the installer's drive", drives.endswith("G:/storage/emulated/0/Games/AotR") and "I:" not in drives, drives)
     settings = app_file(USER + "/AppData/Roaming/Age of the Ring/Options.ini") or ""
@@ -488,9 +488,9 @@ def try_launcher():
         start_repeatedly(5)
 
 
-def seen_by_windows():
+def seen_by_windows(file="seen.txt"):
     """What the stand-in for the game wrote down, as a list of (name, value)."""
-    text = shell(f"cat {GAME}/seen.txt 2>/dev/null", check=False)
+    text = shell(f"cat {GAME}/{file} 2>/dev/null", check=False)
     return [tuple(line.split(": ", 1)) for line in text.replace("\r", "").splitlines() if ": " in line]
 
 
@@ -525,13 +525,15 @@ def key(code):
 
 def one_start():
     """Starts the game once more, and says how far it gets."""
-    shell(f"rm -f {GAME}/seen.txt {GAME}/close.txt")
+    shell(f"rm -f {GAME}/seen.txt {GAME}/starter.txt {GAME}/close.txt")
     open_launcher()
     find("Ready to play", 30)
     tap("Play")
-    opened = wait_for(lambda: dict(seen_by_windows()).get("Window"), 120)
-    if opened != "open":
-        return "no window" if opened else "didn't start"
+    if not wait_for(lambda: "Window" in dict(seen_by_windows()), 120):
+        return "didn't start"
+    # Both of the game's programs open a window
+    if "failed" in (dict(seen_by_windows())["Window"], dict(seen_by_windows("starter.txt")).get("Window")):
+        return "no window"
     time.sleep(3)
     for answer in ("ok", "slow", "slow", "slow"):
         press("Y")
@@ -541,9 +543,15 @@ def one_start():
 
 
 def start_repeatedly(times):
-    """Starting has to work every time. With Wine's esync on, it hangs now and then: see try_starts.py."""
+    """Starting has to work every time. That went wrong before: see "Starts that failed" in docs/DEVELOPMENT.md."""
+    # The first test builds made a container without esync. The next start has to turn it back on
+    path = f"{HOME}/.container"
+    shell(f"am force-stop {APP}; run-as {APP} sed -i 's/\"aotrLauncher\":\"2\"/\"aotrLauncher\":\"1\"/; s/WINEESYNC=1/WINEESYNC=0/' {path}")
+    older = "WINEESYNC=0" in (app_file(path) or "")
     results = [one_start() for _ in range(times)]
     check(f"The game starts {times} times in a row", set(results) <= {"ok", "slow"}, results)
+    container = app_file(path) or ""
+    check("An older setup gets esync back", older and "WINEESYNC=1" in container and '"aotrLauncher":"2"' in container, container[:700])
 
 
 def try_session(installed):
@@ -555,6 +563,8 @@ def try_session(installed):
     def expect(name, value):
         check(f"Windows sees: {name}", seen.get(name) == value, seen.get(name))
 
+    check("Both parts of the game open a window",
+          (dict(seen_by_windows("starter.txt")).get("Window"), seen.get("Window")) == ("open", "open"), seen)
     expect("Command", '"G:\\rotwk\\game.dat" -mod G:\\aotr')
     expect("Folder", "G:\\rotwk")
     expect("Mod folder", "found")
