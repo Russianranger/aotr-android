@@ -38,8 +38,9 @@ import java.util.function.Function;
 final class GameSetup {
     private static final String TITLE = "Age of the Ring";
     private static final String INSTALL_TITLE = "Install Age of the Ring";
-    /** Marks the container (a Windows installation) that belongs to the launcher. */
+    /** Marks the container (a Windows installation) that belongs to the launcher, with the version of its settings. */
     private static final String OWN_CONTAINER = "aotrLauncher";
+    private static final String SETTINGS_VERSION = "2";
     private static final String REGISTRY_STATE = "aotrRegistry";
     /** An optional registry export from a working install, next to the game's three folders. */
     static final String REGISTRY_EXPORT = "aotr.reg";
@@ -107,6 +108,7 @@ final class GameSetup {
         Callback<Container> onFound = (container) -> Executors.newSingleThreadExecutor().execute(() -> {
             Intent intent = new Intent(activity, XServerDisplayActivity.class);
             intent.putExtra("container_id", container.id);
+            updateSettings(container);
             intent.putExtra("shortcut_path", step.apply(container).getPath());
             activity.runOnUiThread(() -> onPrepared.call(intent));
         });
@@ -119,18 +121,25 @@ final class GameSetup {
         });
     }
 
+    /**
+     * The first test builds turned off Wine's esync, because starts seemed to fail with it. The cause
+     * was another one, so this turns it on again, once. The step after this saves the container.
+     */
+    private static void updateSettings(Container container) {
+        if (container.getExtra(OWN_CONTAINER).equals(SETTINGS_VERSION)) return;
+        EnvVars envVars = new EnvVars(container.getEnvVars());
+        envVars.put("WINEESYNC", "1");
+        container.setEnvVars(envVars.toString());
+        container.putExtra(OWN_CONTAINER, SETTINGS_VERSION);
+    }
+
     private JSONObject describeContainer() {
-        // Wine's esync made about half of all starts hang on our test machine.
-        // See "Starts that hang" in docs/DEVELOPMENT.md before turning it back on.
-        EnvVars envVars = new EnvVars(Container.DEFAULT_ENV_VARS);
-        envVars.put("WINEESYNC", "0");
         try {
             return new JSONObject()
                 .put("name", TITLE)
                 .put("wincomponents", Container.DEFAULT_WINCOMPONENTS)
                 .put("graphicsDriver", GraphicsDrivers.getDefaultDriver(activity))
-                .put("envVars", envVars.toString())
-                .put("extraData", new JSONObject().put(OWN_CONTAINER, "1"));
+                .put("extraData", new JSONObject().put(OWN_CONTAINER, SETTINGS_VERSION));
         }
         catch (JSONException e) {
             throw new IllegalStateException(e);
