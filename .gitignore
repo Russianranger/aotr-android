@@ -5,6 +5,7 @@ build/
 *.apk
 starter.exe
 try.log
+emulator.log
 screens/
 installer/
 tools/made_up_game/files/

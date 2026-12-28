@@ -151,20 +151,7 @@ jobs:
 
       - name: Show the result on the run page
         if: always()
-        run: |
-          touch try.log
-          python3 - <<'PY'
-          lines = open('try.log', errors='replace').read().splitlines()
-          def say(level, title, text):
-              text = text.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
-              print(f'::{level} title={title}::{text}')
-          passed = [l for l in lines if l.startswith('PASS')]
-          rest = [l for l in lines if not l.startswith('PASS')]
-          say('notice', f'Launcher try-out: {len(passed)} checks passed', '\n'.join(l[6:] for l in passed))
-          text = '\n'.join(rest)
-          for i in range(0, min(len(text), 16000), 4000):
-              say('warning', f'Launcher try-out: details {i // 4000 + 1}', text[i:i + 4000])
-          PY
+        run: touch try.log; python3 tools/show_result.py try.log "Launcher try-out"
 
       # For working from somewhere that can't download the screenshots. One step holds ten notes, so each prints one
       - name: Print the first screenshot
@@ -188,5 +175,56 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: launcher-screens-${{ github.run_number }}
+          path: screens
+          if-no-files-found: ignore
+
+  card:
+    name: Try an SD card on an emulator
+    needs: [build, installer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: aotr-android-dev-${{ github.run_number }}
+          path: apk
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: made-up-installer
+          path: installer
+
+      - name: Allow hardware virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start an Android 13 emulator
+        run: tools/start_emulator.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
+
+      - name: Try the SD card
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          python3 tools/try_card.py apk/*.apk --installer installer --screens screens 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+
+      - name: Show the result on the run page
+        if: always()
+        run: touch try.log; python3 tools/show_result.py try.log "SD card"
+
+      - name: Print a screenshot
+        if: always() && inputs.screens
+        env:
+          SCREENS: ${{ inputs.screens }}
+        run: pip install -q pillow; python3 tools/print_screen.py 1 $SCREENS
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: card-screens-${{ github.run_number }}
           path: screens
           if-no-files-found: ignore

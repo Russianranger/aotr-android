@@ -5,12 +5,14 @@ Meant for a session that can't download the screenshots themselves:
 
   gh workflow run build.yml --ref main -f screens="6_install 6_installing 6_installed"
 
-The first argument says which of the names after it to print. A step can add ten notes of 4,000
-characters. Put the pieces together in order, and decode them as Base64 to get a WebP picture.
+The first argument says which of the names after it to print, not counting those without a
+screenshot. A step can add ten notes of 4,000 characters. Put the pieces together in order, and
+decode them as Base64 to get a WebP picture.
 """
 import base64
 import io
 import sys
+from pathlib import Path
 
 from PIL import Image
 
@@ -18,7 +20,7 @@ PIECE, PIECES = 3900, 10
 
 
 def main():
-    number, names = int(sys.argv[1]), sys.argv[2:]
+    number, names = int(sys.argv[1]), [name for name in sys.argv[2:] if Path(f"screens/{name}.png").is_file()]
     if number > len(names):
         return
     name = names[number - 1]
