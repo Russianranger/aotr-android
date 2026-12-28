@@ -37,6 +37,7 @@ Only tested with a made-up installer of the same kind so far, not with the real 
 ## Good to know
 
 - If the installer shows a question or an error, answer it with the left stick and A.
+- If you press **Install** and the screen is still black after two minutes, press Select, choose **Exit**, and start again. On our test machine that happens about once in 150 starts. We are looking into it.
 - If something goes wrong while installing, `Documents/AotR Android/install-log.txt` says what the installer did.
 - Expect less than 30 FPS in dense battles.
 - Only install test builds from this page. They are signed with a public key, so anyone could make an app that installs over this one.
