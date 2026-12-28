@@ -82,7 +82,7 @@ static void read_network(void) {
 }
 
 static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l) {
-    static int moves, seconds;
+    static int moves, seconds, drawings;
     switch (message) {
         case WM_KEYDOWN:
             if (!(l & 0x40000000)) say_number("Key down", (long)w);
@@ -112,9 +112,11 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
             SetTextColor(dc, RGB(217, 180, 91));
             DrawTextA(dc, text, -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             EndPaint(window, &paint);
+            if (!drawings++) say("Drawn", "yes");
             return 0;
         }
         case WM_TIMER:
+            if (!seconds) say("Timer", "works");
             if (++seconds < SECONDS_OPEN && GetFileAttributesA("G:\\close.txt") == INVALID_FILE_ATTRIBUTES) return 0;
             DestroyWindow(window);
             return 0;

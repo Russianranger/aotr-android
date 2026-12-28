@@ -40,8 +40,9 @@ def apply_settings():
     print(f"      preset {container.get('box64Preset')}, {container['envVars']}", flush=True)
 
 
-def look_closer():
-    """What the Windows programs of a start that hangs are doing. Only works in the container that start_android.sh uses."""
+def look_closer(title):
+    """What the Windows programs of a start are doing. Only works in the container that start_android.sh uses."""
+    print(f"      {title}: " + ", ".join(f"{name} {value}" for name, value in device.seen_by_windows()[-6:]))
     command = """for p in $(ps -A -o PID,ARGS | grep -E "wine|[.]exe|game.dat" | grep -v grep | awk '{print $1}'); do
         echo "$p $(tr '\\0' ' ' < /proc/$p/cmdline | tail -c 60)"
         for t in /proc/$p/task/*; do echo "  $(cat $t/comm) $(awk '{print $3}' $t/stat) $(cat $t/wchan) $(cut -c1-50 $t/syscall)"; done
@@ -70,14 +71,15 @@ def try_starts():
     shell(f"am force-stop {APP}")
     apply_settings()
 
+    one_start()
+    look_closer("for comparison, the first start")
     results, started = [], time.time()
     for number in range(options.times):
         results.append(one_start())
         if results[-1] not in ("ok", "slow"):
-            print(f"      start {number + 1}: {results[-1]}")
             shot(f"start_{number + 1}")
             if Counter(results)[results[-1]] <= 2:
-                look_closer()
+                look_closer(f"start {number + 1} {results[-1]}")
     count = Counter(results)
     print(f"      (took {(time.time() - started) / options.times:.0f} seconds per start)")
     check(f"{count['ok'] + count['slow']} of {options.times} starts worked with {' '.join(options.set) or 'our settings'}",
