@@ -6,7 +6,6 @@ import static com.winlator.xserver.XClientRequestHandler.RESPONSE_CODE_SUCCESS;
 import com.winlator.xconnector.XInputStream;
 import com.winlator.xconnector.XOutputStream;
 import com.winlator.xconnector.XStreamLock;
-import com.winlator.xserver.Keyboard;
 import com.winlator.xserver.XClient;
 import com.winlator.xserver.errors.XRequestError;
 
@@ -14,23 +13,20 @@ import java.io.IOException;
 
 public abstract class KeyboardRequests {
     public static void getKeyboardMapping(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
-        byte firstKeycode = inputStream.readByte();
+        int firstKeycode = inputStream.readUnsignedByte();
         int count = inputStream.readUnsignedByte();
         inputStream.skip(2);
+        // AotR: the reply held only half of the keysyms. Wine read past its end, and crashed now and then:
+        // see "Starts that failed" in docs/DEVELOPMENT.md
+        int[] keysyms = client.xServer.keyboard.getKeysyms(firstKeycode, count);
 
         try (XStreamLock lock = outputStream.lock()) {
             outputStream.writeByte(RESPONSE_CODE_SUCCESS);
             outputStream.writeByte(KEYSYMS_PER_KEYCODE);
             outputStream.writeShort(client.getSequenceNumber());
-            outputStream.writeInt(count);
+            outputStream.writeInt(keysyms.length);
             outputStream.writePad(24);
-
-            int i = firstKeycode - Keyboard.MIN_KEYCODE;
-            while (count != 0) {
-                outputStream.writeInt(client.xServer.keyboard.keysyms[i]);
-                count--;
-                i++;
-            }
+            for (int keysym : keysyms) outputStream.writeInt(keysym);
         }
     }
 

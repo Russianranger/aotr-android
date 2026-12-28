@@ -9,13 +9,14 @@ import com.winlator.core.Bitmask;
 import com.winlator.inputcontrols.ExternalController;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 
 public class Keyboard {
     public static final byte KEYSYMS_PER_KEYCODE = 2;
     public static final short KEYS_COUNT = 248;
     public static final short MAX_KEYCODE = 255;
     public static final short MIN_KEYCODE = 8;
-    public final int[] keysyms = new int[KEYS_COUNT];
+    public final int[] keysyms = new int[KEYS_COUNT * KEYSYMS_PER_KEYCODE]; // AotR: there was only room for half of them
     private final Bitmask modifiersMask = new Bitmask();
     private final XKeycode[] keycodeMap = createKeycodeMap();
     private final ArraySet<Byte> pressedKeys = new ArraySet<>();
@@ -40,6 +41,12 @@ public class Keyboard {
         int index = keycode - MIN_KEYCODE;
         keysyms[index*KEYSYMS_PER_KEYCODE+0] = minKeysym;
         keysyms[index*KEYSYMS_PER_KEYCODE+1] = majKeysym;
+    }
+
+    /** AotR: all keysyms of these keys, KEYSYMS_PER_KEYCODE for each, as a client gets them. */
+    public int[] getKeysyms(int firstKeycode, int count) {
+        int start = (firstKeycode - MIN_KEYCODE) * KEYSYMS_PER_KEYCODE;
+        return Arrays.copyOfRange(keysyms, start, start + count * KEYSYMS_PER_KEYCODE);
     }
 
     public boolean hasKeysym(byte keycode, int keysym) {
