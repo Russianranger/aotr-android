@@ -294,8 +294,15 @@ final class GameInstall {
             preparing.show(R.string.launcher_install_preparing);
             Executors.newSingleThreadExecutor().execute(() -> {
                 FileUtils.delete(target);
+                try {
+                    GameFolder.createUnfinished(target);
+                }
+                catch (IOException e) {
+                    // The installer will run into the same problem, and say so
+                    Log.w(TAG, "Couldn't create " + target, e);
+                }
                 // The installer looks for each file several times before it creates it
-                if (plan != null) CaseMarkers.create(target, plan.listFolders());
+                if (plan != null && GameSetup.trustMarkers(activity)) CaseMarkers.create(target, plan.listFolders());
                 activity.runOnUiThread(() -> new GameSetup(activity, settings).prepareInstall(program, target, (intent) -> {
                     preparing.close();
                     if (intent == null) {
@@ -315,6 +322,7 @@ final class GameInstall {
             InstallResult result = InstallResult.read(FileUtils.read(new File(results, InstallScript.RESULT)),
                                                       FileUtils.read(new File(results, InstallScript.LOG)));
             FileUtils.copy(new File(results, InstallScript.LOG), UnpackService.getLogFile());
+            if (result.succeeded) GameFolder.forgetUnfinished(target);
 
             // The installer should use the folder it was given, but drive C is worth a look too
             File found = result.succeeded ? GameFinder.find(Arrays.asList(target, results.getParentFile())) : null;

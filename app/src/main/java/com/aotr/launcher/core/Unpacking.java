@@ -98,8 +98,7 @@ public final class Unpacking {
     private State install(SetupUnpacker.Lzma lzma, int processors) throws IOException {
         delete(target);
         if (target.getParentFile().getUsableSpace() < plan.size) return State.NO_SPACE;
-        if (!target.isDirectory() && !target.mkdirs()) throw new IOException("Can't create " + target);
-        GameFolder.markUnfinished(target);
+        GameFolder.createUnfinished(target);
         create(new File(target, NO_MEDIA), new byte[0]);
 
         unpackingSince = System.nanoTime();

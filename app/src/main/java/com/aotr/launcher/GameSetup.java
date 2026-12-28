@@ -12,6 +12,7 @@ import com.aotr.launcher.core.InstallScript;
 import com.aotr.launcher.core.OptionsIni;
 import com.aotr.launcher.core.RegistryValue;
 import com.aotr.launcher.core.StartCommand;
+import com.aotr.launcher.core.WinePatch;
 import com.winlator.XServerDisplayActivity;
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
@@ -67,7 +68,7 @@ final class GameSetup {
 
     private void prepare(File gameRoot, String title, String program, String arguments, boolean addsFolders, Callback<Intent> onPrepared) {
         configure(onPrepared, (container) -> {
-            if (!gameRoot.equals(settings.getMarkedFolder())) CaseMarkers.add(gameRoot);
+            if (!gameRoot.equals(settings.getMarkedFolder()) && trustMarkers(activity)) CaseMarkers.add(gameRoot);
             settings.setMarkedFolder(addsFolders ? null : gameRoot);
             String drives = GameDrive.with(container.getDrives(), InstallScript.SOURCE_DRIVE, null);
             container.setDrives(GameDrive.withGame(drives, gameRoot));
@@ -94,6 +95,11 @@ final class GameSetup {
             FileUtils.writeString(new File(folder, InstallScript.SCRIPT), InstallScript.write(installer.getName(), target.getName()));
             return writeShortcut(container, INSTALL_TITLE, InstallScript.PROGRAM, InstallScript.ARGUMENTS);
         });
+    }
+
+    /** Makes sure that the markers from CaseMarkers have their full effect. Needs the Windows layer. */
+    static boolean trustMarkers(Context context) {
+        return WinePatch.apply(new File(RootFS.find(context).getRootDir(), WinePatch.LIBRARY));
     }
 
     /** Where the last run of the installer left its results. */

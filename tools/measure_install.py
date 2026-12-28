@@ -35,6 +35,7 @@ def measure():
     print("      " + shell(f"du -sm {SOURCE}; nproc; grep MemTotal /proc/meminfo; df -h /sdcard").replace("\n", "\n      "))
     shell("settings put secure immersive_mode_confirmations confirmed")
     adb("install", "-g", options.apk)
+    shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS", check=False)
     open_launcher()
 
     offer("without Windows")

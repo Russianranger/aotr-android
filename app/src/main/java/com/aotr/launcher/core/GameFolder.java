@@ -35,6 +35,8 @@ public final class GameFolder {
     static final String UPDATER = "AotR_Launcher.exe";
     /** The installer creates this file first and fills it in last. */
     private static final String UNINSTALL_DATA = "unins000.dat";
+    /** Our own sign for the same, because the installer sometimes takes its file away again when it gets interrupted. */
+    private static final String UNFINISHED = ".aotr-unfinished";
 
     public final Status status;
     /** The folder that holds aotr, bfme2 and rotwk, or null if none of them was found. */
@@ -106,18 +108,20 @@ public final class GameFolder {
     /** True if the installer started on a folder with these files, but didn't get to its end. */
     public static boolean isUnfinished(File[] files) {
         File data = find(files, UNINSTALL_DATA, false);
-        return data != null && data.length() == 0;
+        return data != null && data.length() == 0 || find(files, UNFINISHED, false) != null;
     }
 
-    /** Makes a folder count as unfinished until {@link #forgetUnfinished}, in the same way as the installer. */
-    static void markUnfinished(File folder) throws IOException {
-        new FileOutputStream(new File(folder, UNINSTALL_DATA)).close();
+    /** Creates a folder that counts as unfinished until {@link #forgetUnfinished}. */
+    public static void createUnfinished(File folder) throws IOException {
+        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Can't create " + folder);
+        new FileOutputStream(new File(folder, UNFINISHED)).close();
     }
 
-    /** For when the files that are missing after an unfinished installation come from elsewhere. */
+    /** For when the installation is done, or when the files that are missing come from elsewhere. */
     public static void forgetUnfinished(File folder) {
-        File[] files = folder.listFiles();
-        if (isUnfinished(files)) find(files, UNINSTALL_DATA, false).delete();
+        new File(folder, UNFINISHED).delete();
+        File data = new File(folder, UNINSTALL_DATA);
+        if (data.length() == 0) data.delete();
     }
 
     /** True for the names of the mod team's installer, on its own or still in its ZIP. */

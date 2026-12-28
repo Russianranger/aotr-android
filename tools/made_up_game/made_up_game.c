@@ -66,19 +66,20 @@ static void read_settings(void) {
 }
 
 /* How long it takes to find out that a file isn't there, in a folder that has thousands of others. */
-static void miss_files(void) {
+static void miss_files(const char *title, const char *pattern, BOOL list) {
     LARGE_INTEGER start, end, frequency;
+    WIN32_FIND_DATAA data;
     char name[MAX_PATH];
-    int i;
+    int i, found = 0;
     QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&start);
     for (i = 0; i < 20; i++) {
-        snprintf(name, sizeof(name), "G:\\aotr\\data\\Missing%d.wav", i);
-        GetFileAttributesA(name);
+        snprintf(name, sizeof(name), pattern, i);
+        if (list) found += FindClose(FindFirstFileA(name, &data));
+        else found += GetFileAttributesA(name) != INVALID_FILE_ATTRIBUTES;
     }
     QueryPerformanceCounter(&end);
-    say_number("Microseconds to miss a file", (long)((end.QuadPart - start.QuadPart) * 1000000 / 20 / frequency.QuadPart));
-    say("Name with other capitals", GetFileAttributesA("G:\\AOTR\\DATA\\SOUND7.WAV") != INVALID_FILE_ATTRIBUTES ? "found" : "missing");
+    say_number(title, found ? -1 : (long)((end.QuadPart - start.QuadPart) * 1000000 / 20 / frequency.QuadPart));
 }
 
 static void read_network(void) {
@@ -258,7 +259,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     GetCurrentDirectoryA(sizeof(folder), folder);
     say("Folder", folder);
     say("Mod folder", GetFileAttributesA("G:\\aotr\\mod.big") != INVALID_FILE_ATTRIBUTES ? "found" : "missing");
-    miss_files();
+    miss_files("Microseconds to miss a file", "G:\\aotr\\data\\Missing_file_%d.wav", FALSE);
+    miss_files("Microseconds to miss a short name", "G:\\aotr\\data\\Miss%d.wav", FALSE);
+    miss_files("Microseconds to miss a listed file", "G:\\aotr\\data\\Missing_file_%d.wav", TRUE);
+    say("Name with other capitals", GetFileAttributesA("G:\\AOTR\\DATA\\SOUND7.WAV") != INVALID_FILE_ATTRIBUTES ? "found" : "missing");
     read_registry("StandalonePath", "SOFTWARE\\AotR", "StandalonePath");
     read_registry("InstallPath", "SOFTWARE\\AotR", "InstallPath");
     read_registry("AppDataPath", "SOFTWARE\\AotR", "AppDataPath");

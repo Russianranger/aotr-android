@@ -8,6 +8,7 @@ How the app is put together, and how to build and test it. For the current state
 | --- | --- | --- |
 | Launcher | `app/src/main/java/com/aotr/launcher` | Our code: the start screen, importing, setup, controller layout, second screen |
 | Launcher core | `.../launcher/core` | The parts with no Android in them, covered by unit tests |
+| LZMA decoder | `app/src/main/cpp/aotr` | A part of 7-Zip in C and Arm assembly, and what connects it to `NativeLzma` |
 | Winlator | `app/src/main/java/com/winlator`, `app/src/main/cpp` | Imported source: the screen, sound, input and container code |
 | Windows layer | `app/engine` (not in the repository) | Wine, Box64, graphics drivers and a small Linux system |
 
@@ -20,7 +21,7 @@ The Windows layer is 155 MB of ready-made archives from Winlator. `tools/prepare
 1. `LauncherActivity` checks that the game folder is still complete.
 2. `RootFSInstaller` unpacks the Windows layer. Only the first time.
 3. `GameSetup` prepares the container, which is a small Windows installation of its own:
-   - the game folder becomes drive `G:`, wherever it really is
+   - the game folder becomes drive `G:`, wherever it really is, and its folders get [markers that make it faster](#why-windows-is-slow-with-big-folders)
    - the registry gets the values the mod's installer would write (`GameRegistry`)
    - `Options.ini` is written if there is none yet
    - the start command and the controller layout are saved as a Winlator shortcut
@@ -44,16 +45,46 @@ The same values also go under the original games' own keys (`Electronic Arts\Ele
 
 ## What happens when you install
 
-`GameInstaller` recognizes the mod's installer by its name. It also checks that every part is there with its full size, which each part states in its first bytes. Then `GameInstall`:
+`GameInstaller` recognizes the mod's installer by its name. It also checks that every part is there with its full size, which each part states in its first bytes. `GameInstall` then asks where the game should go, and picks a new folder there.
 
-1. asks where the game should go, and picks a new folder there
-2. starts a Windows session like the one for the game, but with that place as drive `G:`, the installer's folder as drive `I:`, and the script from `InstallScript` instead of the game
-3. lets that script run the installer, export the mod's registry keys, write down the exit code, and end the session
-4. reads the result after the app has restarted, and keeps the exported keys as `aotr.reg` in the game folder
+The app unpacks the installer itself, without Windows:
 
-The installer runs with `/SP- /SILENT /NORESTART /DIR=... /LOG=...`, so it shows its progress and asks nothing by itself. Its log is copied to `Documents/AotR Android/install-log.txt`.
+1. `InnoSetup` reads the installer's lists: files, folders, registry values, and where each file is packed.
+2. `InstallPlan` works out what goes where, with the choices the installer suggests by itself.
+3. `UnpackService` runs `Unpacking` in the background, with a notification. The player can stop it, or use other apps.
+4. `SetupUnpacker` unpacks the files, compares each one with the checksum in the installer, and writes it. LZMA, the usual way of packing, goes through 7-Zip's decoder in C (`NativeLzma`, `app/src/main/cpp/aotr`).
+5. The registry values go into `aotr.reg` in the game folder, from where every start picks them up.
 
-An installation that was interrupted leaves an empty `unins000.dat` behind. The launcher doesn't take such a folder for a copy of the game, and deletes it when the installation starts again.
+`Documents/AotR Android/install-log.txt` says how it went. It also lists what the installer would do on a PC and we don't: files for other places, conditions we can't check, and programs it runs at the end.
+
+On our Arm test machine, unpacking 15,000 files from an installer of 298 MB takes 6 seconds with 7-Zip's decoder, 8 without its part for Arm processors, and 18 in Java.
+
+A folder with an empty `unins000.dat` holds an unfinished installation. The launcher doesn't take it for a copy of the game, and deletes it when the installation starts again. Both ways of installing use this file.
+
+### If the app can't read an installer
+
+The format isn't documented, and changes with most versions of Inno Setup, the program that makes these installers. `InnoSetup` follows the definitions in Inno Setup's source, from version 6.0 to 7.1. It reads a newer version like the newest one it knows, and turns the installer down if that doesn't add up.
+
+Then the installer runs in Windows, in a session like the one for the game. The place for the game is drive `G:`, and the installer's folder is drive `I:`. The script from `InstallScript` runs the installer, exports the mod's registry keys, writes down the exit code, and ends the session. This takes hours, so the launcher also offers it if unpacking fails.
+
+To add a new version of Inno Setup:
+
+1. Compare `Projects/Src/Shared.Struct.pas` in [its source](https://github.com/jrsoftware/issrc) with the last version in `InnoSetup`.
+2. Add the version to `.github/workflows/installers.yml`. That builds an installer with it, runs it in Windows, unpacks it with our code, and compares every file, its time, and the registry values.
+
+## Why Windows is slow with big folders
+
+The mod has many thousands of files in some folders. That made Windows programs very slow here, and the installer most of all.
+
+Windows ignores upper and lower case in names. If a program asks for a file that isn't there, Wine reads the whole folder, to see if it is there under another spelling. Android's shared storage goes through a slow extra layer (FUSE), which makes that expensive. Creating a file the way the installer does takes four or five such searches.
+
+$TABLE$
+
+Android's shared storage ignores upper and lower case by itself, so those searches never find anything. Wine only knows that about folders that hold a file named `.ciopfs`, which comes from another file system with the same habit. `CaseMarkers` puts an empty file with that name in each of the game's folders before the first start, and again after an update. It first checks that the storage really works this way.
+
+Nothing else depends on these files. Deleting them only makes the game slower to find its own.
+
+To measure this again, run [Measure on Android](https://github.com/Russianranger/aotr-android/actions/workflows/measure.yml) with the id of a build's run.
 
 ## How the game gets updated
 
@@ -128,12 +159,15 @@ Nothing is published by itself. `.github/workflows/publish.yml` puts one build o
 
 | Check | What it covers | How |
 | --- | --- | --- |
-| Unit tests | Folder check, search, ZIP, installer check and result, registry, settings file, drives, start command and keyboard table | `./gradlew testDebugUnitTest` |
+| Unit tests | Folder check, search, ZIP, unpacking an installer, registry, settings file, drives, start command and keyboard table | `./gradlew testDebugUnitTest` |
+| Real installers | Unpacking installers from 15 versions of Inno Setup, compared with what they do in Windows | Runs when that code changes. `.github/workflows/installers.yml` |
 | Try-out on Android 13 | The whole app up to and including Windows programs, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
-| SD card on Android 14 | Finding the installer on an SD card, and choosing between the card and the device | Runs after every build, on an emulator. `tools/try_card.py` |
+| SD card on Android 14 | Finding the installer on an SD card, choosing between the card and the device, and installing to the card | Runs after every build, on an emulator. `tools/try_card.py` |
 | Real device | The game itself, graphics, frame rate, the real controller and second screen | By hand; write results in [DEVICE_TESTS.md](DEVICE_TESTS.md) |
 
 The try-out uses a made-up copy of the game, and a made-up installer for it that is built with the same tool as the real one. Its program (`tools/made_up_game`) writes down what it was given: the command, registry values, settings, network and key presses. Like the real game, it is a starter that launches `game.dat`. It also updates from the test build on the Releases page, because one that doesn't install over it would cost testers their saves. The results are on the run's page, with screenshots under Artifacts.
+
+There is a second made-up installer that takes longer, to watch the progress, stop it, and leave the app in the meantime.
 
 It can't tell us anything about the real game, the Thor's graphics chip or the frame rate.
 

@@ -4,9 +4,8 @@
   tools/start_emulator.sh
   python3 tools/try_card.py app.apk --installer folder --screens folder
 
-It stops before the Windows layer gets installed, because the app crashes in the emulator there: it
-only imitates an Arm processor. The rest of an installation is in try_launcher.py. Like that one, this
-erases the app's data and its game folders.
+It never starts Windows, because the app crashes in the emulator there: it only imitates an Arm
+processor. That part is in try_launcher.py. Like that one, this erases the app's data and its game folders.
 """
 import re
 
@@ -30,7 +29,7 @@ def try_card():
     card = f"/storage/{volume[1]}"
     source = f"{card}/LoTRBFME"
     adb("uninstall", APP, check=False)
-    shell(f"rm -rf '{NEW_GAME}' '{source}'; mkdir -p '{source}'")
+    shell(f"rm -rf '{NEW_GAME}' '{source}' '{card}/Age of the Ring'; mkdir -p '{source}'")
     shell("settings put secure immersive_mode_confirmations confirmed")
     adb("push", f"{options.installer}/.", source)
     before = shell(f"ls -A '{card}'")
@@ -58,6 +57,18 @@ def try_card():
     shot("card_2_browser")
     tap("Use this folder")
     check("It can be picked by hand as well", find("Install the game?", 30) is not None, screen_text())
+
+    choose("SD card")
+    tap("Install")
+    check("Android asks about notifications", find("send you notifications?", 20) is not None, screen_text())
+    tap("Allow")
+    check("The game gets installed on the card", find("The game is installed", 120) is not None
+          and f"{card}/Age of the Ring." in screen_text(), screen_text())
+    shot("card_3_installed")
+    tap("OK")
+    check("The game on the card is ready", find("Ready to play", 20) is not None and f"{card}/Age of the Ring" in screen_text(), screen_text())
+    sizes = [shell(f"stat -c %s '{card}/Age of the Ring/{file}'", check=False).strip() for file in ("aotr/mod.big", "bfme2/art.big", "rotwk/game.dat")]
+    check("Its files are complete", sizes == ["4", "14000000", "11"], sizes)
 
 
 if __name__ == "__main__":

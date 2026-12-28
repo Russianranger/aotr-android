@@ -226,9 +226,14 @@ def current_screen():
     return next((g for g in found.groups() if g), "").rstrip("}") if found else ""
 
 
+def show_launcher():
+    """Opens the app like its icon does."""
+    shell(f"am start -W --display 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/com.aotr.launcher.LauncherActivity")
+
+
 def open_launcher():
     shell(f"am force-stop {APP}")
-    shell(f"am start -W --display 0 -n {APP}/com.aotr.launcher.LauncherActivity")
+    show_launcher()
 
 
 def unzip(file):
@@ -404,6 +409,9 @@ def try_slow_installer():
     tap("Use this folder")
     find("Install the game?", 60)
     tap("Install")
+    # From version 13 on, Android asks this for the app when it shows its first notification
+    check("Android asks about notifications now, and not at some other time", find("send you notifications?", 20) is not None, screen_text())
+    tap("Allow")
     check("It shows how far the installation is", wait_for(lambda: re.search(r"[1-9]\d*%: .* of \d", screen_text()), 60), screen_text())
     shot("6_progress")
     tap("Stop")
@@ -422,7 +430,7 @@ def try_slow_installer():
     check("A notification shows the progress of the installation", re.search(r"Installing the game.*", notifications()), notifications()[-1500:])
     check("The installation goes on in the background", wait_for(lambda: "The game is installed" in notifications(), 180), notifications()[-1500:])
     print(f"      (took {time.time() - started:.0f} seconds)")
-    shell(f"am start -W -n {APP}/com.aotr.launcher.LauncherActivity")
+    show_launcher()
     check("The result is there when the player comes back", find("The game is installed", 30) is not None, screen_text())
     tap("OK")
     check("The notification goes away", "The game is installed" not in notifications(), notifications()[-1500:])
@@ -696,9 +704,9 @@ def try_session(installed):
     expect("Folder", "G:\\rotwk")
     expect("Mod folder", "found")
     expect("Name with other capitals", "found")
-    delay = int(seen.get("Microseconds to miss a file", 10 ** 6))
-    print(f"      (took {delay / 1000:.1f} ms to find out that a file isn't there, among 3,000)")
-    check("Windows quickly finds out that a file isn't there", delay < 8000 or not ignores_case(), delay)
+    delays = [int(seen.get(f"Microseconds to miss a {kind}", -1)) for kind in ("file", "short name", "listed file")]
+    print(f"      (microseconds to find out that a file isn't there, among 3,000: {delays})")
+    check("Windows quickly finds out that a file isn't there", all(0 <= delay < 8000 for delay in delays) or not ignores_case(), delays)
     expect("InstallPath", "G:\\aotr")
     expect("UserDataLeafName", "Age of the Ring")
     # The stand-in for the installer writes another version than our own reconstruction
