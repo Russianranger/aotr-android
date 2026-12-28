@@ -723,8 +723,7 @@ def try_export(installed):
 
     open_launcher()
     find("Ready to play", 30)
-    press("DOWN")
-    check("The D-pad reaches the button for the logs", focused() == "Export logs", focused())
+    check("The D-pad reaches the button for the logs", reach("Export logs", "DOWN"), focused())
     press("A")
     opened = wait_for(lambda: "hooser" in current_screen(), 40)
     check("Android's share screen opens", opened, current_screen())
