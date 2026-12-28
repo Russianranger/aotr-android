@@ -6,6 +6,10 @@ on:
     paths-ignore: ['docs/**', '**.md', '.github/workflows/publish.yml', 'tools/publish_test_build.py']
   pull_request:
   workflow_dispatch:
+    inputs:
+      screens:
+        description: Screenshots of the try-out to print as notes, up to three names (see tools/print_screen.py)
+        type: string
 
 permissions:
   contents: read
@@ -75,9 +79,39 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+  installer:
+    name: Build a stand-in for the mod's installer
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/made_up_game
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Make files to install
+        run: |
+          mkdir -p files/aotr files/bfme2 files/rotwk
+          echo mod > files/aotr/mod.big
+          head -c 14000000 /dev/zero > files/bfme2/art.big
+          echo "MZ made up" | tee files/rotwk/game.dat > files/rotwk/lotrbfme2ep1.exe
+
+      - name: Build it with Inno Setup
+        run: |
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$iscc" ] || choco install innosetup -y --no-progress
+          "$iscc" made_up_installer.iss
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: made-up-installer
+          path: tools/made_up_game/installer
+          if-no-files-found: error
+
   try:
     name: Try the launcher on Android 13
-    needs: build
+    needs: [build, installer]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     # New and still settling: a problem here shows up on the run page without failing the build
@@ -89,6 +123,11 @@ jobs:
         with:
           name: aotr-android-dev-${{ github.run_number }}
           path: apk
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: made-up-installer
+          path: installer
 
       - name: Start Android
         run: tools/start_android.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
@@ -108,7 +147,7 @@ jobs:
       - name: Try the launcher
         run: |
           if [ -f published.apk ]; then update="--published published.apk"; fi
-          python3 tools/try_launcher.py apk/*.apk --starter starter.exe --screens screens $update 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+          python3 tools/try_launcher.py apk/*.apk --starter starter.exe --installer installer --screens screens $update 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
 
       - name: Show the result on the run page
         if: always()
@@ -126,6 +165,23 @@ jobs:
           for i in range(0, min(len(text), 16000), 4000):
               say('warning', f'Launcher try-out: details {i // 4000 + 1}', text[i:i + 4000])
           PY
+
+      # For working from somewhere that can't download the screenshots. One step holds ten notes, so each prints one
+      - name: Print the first screenshot
+        if: always() && inputs.screens
+        env:
+          SCREENS: ${{ inputs.screens }}
+        run: pip install -q pillow; python3 tools/print_screen.py 1 $SCREENS
+      - name: Print the second screenshot
+        if: always() && inputs.screens
+        env:
+          SCREENS: ${{ inputs.screens }}
+        run: python3 tools/print_screen.py 2 $SCREENS
+      - name: Print the third screenshot
+        if: always() && inputs.screens
+        env:
+          SCREENS: ${{ inputs.screens }}
+        run: python3 tools/print_screen.py 3 $SCREENS
 
       - name: Keep the screenshots
         if: always()

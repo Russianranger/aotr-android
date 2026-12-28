@@ -138,6 +138,7 @@ static int start_game(const char *arguments) {
 
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int show) {
     const char *engine = "SOFTWARE\\AotR\\Standalone\\The Lord of the Rings, The Rise of the Witch-king";
+    const char *original = "SOFTWARE\\Electronic Arts\\Electronic Arts\\The Lord of the Rings, The Rise of the Witch-king";
     char folder[MAX_PATH];
     WNDCLASSA type = {0};
     HWND window;
@@ -158,6 +159,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     read_registry("UserDataLeafName", engine, "UserDataLeafName");
     read_registry("Engine InstallPath", engine, "InstallPath");
     read_registry("Engine Version", engine, "Version");
+    read_registry("Original InstallPath", original, "InstallPath");
     read_settings();
     say_number("Screen width", GetSystemMetrics(SM_CXSCREEN));
     say_number("Screen height", GetSystemMetrics(SM_CYSCREEN));

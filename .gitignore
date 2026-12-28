@@ -6,6 +6,8 @@ build/
 starter.exe
 try.log
 screens/
+installer/
+tools/made_up_game/files/
 *.aab
 local.properties
 captures/
