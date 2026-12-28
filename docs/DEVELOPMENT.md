@@ -99,7 +99,7 @@ Measured with a test program on our Android test machine:
 | | 2,000 to 4,000 files | 111 ms | 4 ms |
 | | 10,000 to 12,000 files | 446 ms | 4 ms |
 
-The mod has 25,841 files in one folder.
+The mod has 25,841 files in one folder. The value for 12,000 files before the change comes from an earlier run, with the test files on another disk.
 
 Android's shared storage ignores upper and lower case by itself, so these searches never find anything. Wine only knows that about folders that hold a file named `.ciopfs`, which comes from another file system with the same habit. So before a start:
 

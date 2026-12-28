@@ -30,8 +30,8 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 It starts from version 9.2.0 of the mod's installer on an SD card: a program and ten `.bin` files, 14 GB together. The newest version is 10.1.1.
 
-1. Install the newest test build from the [Releases page](https://github.com/Russianranger/aotr-android/releases) over the old one, in the Thor's browser.
-2. Open it. If it says that the game isn't installed yet, choose **Install again**. It deletes what the old installation left behind. Otherwise choose **Find my copy of the game**, then **Install**.
+1. Install the newest test build from the [Releases page](https://github.com/Russianranger/aotr-android/releases) over the old one, in the Thor's browser. That also stops an installation that is still running.
+2. Open it. If it says that the game isn't installed yet, choose **Install again**. Otherwise choose **Find my copy of the game**. Then choose **Install**. It deletes what the old installation left behind, unless someone cancelled that in the installer's own window: then the new one goes into `Age of the Ring 2`, and the old folder has to be deleted by hand.
 3. Write down how long it takes, and keep `Documents/AotR Android/install-log.txt`.
 4. Press **Play**. Write down whether the game starts, and its FPS.
 5. Choose **Update the game**. Write down whether the mod's launcher opens, how much it downloads, and whether the game still starts afterwards.
@@ -84,7 +84,7 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 
 - Android can't be built there. Push to `main` and let GitHub build it, which takes about three minutes, plus five to ten for the try-out.
 - Build results can't be downloaded there either. Both jobs write their errors as notes on the run, which can be read with `gh api repos/Russianranger/aotr-android/check-runs/<job id>/annotations`.
-- Publishing a test build does work from there: `gh workflow run publish.yml --ref main -f build=33`. The result is also a note on the run. See [how it works](DEVELOPMENT.md#publishing-a-test-build).
+- Publishing a test build does work from there: `gh workflow run publish.yml --ref main -f build=33`. The result is also a note on the run. See [how it works](DEVELOPMENT.md#publishing-a-test-build). The text of a release can't be changed from there afterwards.
 - Screenshots of the try-out can be read from the notes too. Ask for up to three by name: `gh workflow run build.yml --ref main -f screens="6_install 6_installing"`. `tools/print_screen.py` explains the format.
 - The core classes and their tests need no Android. They compile and run with plain Java and JUnit.
 - The same goes for reading an installer. This prints what the app would do with it, and unpacks it if you add a folder. The program alone is enough for the first part, without its `.bin` files. Never commit any of them.

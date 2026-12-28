@@ -27,7 +27,7 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 **Installing takes minutes instead of hours.** The launcher now unpacks the mod's installer itself. Before, the installer ran in Windows, and on an Ayn Thor it was only two thirds done after five hours. On our test machine, unpacking as many files as the mod has took about two minutes. The real files are much larger, so it will take longer than that. We haven't timed it on a Thor yet.
 
-- **If an installation with an older test build isn't done, stop it.** Install this build over the old one, open it, and choose **Install again**. The launcher deletes the unfinished files first
+- **If an older test build is still installing, just install this one over it.** That stops the old installation. Then open the app and choose **Install again**, or **Find my copy of the game** if it doesn't ask. The launcher deletes the unfinished files first
 - You can use other apps in the meantime. A notification shows how far it is
 - Every file is checked. If a part of the installer is damaged, the launcher says so
 - If the launcher can't unpack the installer, it can still run in Windows, like before
