@@ -21,7 +21,7 @@ public class StartCommandTest {
 
     @Test
     public void winlatorReadsBackTheSamePath() {
-        for (String program : new String[]{StartCommand.PROGRAM, InstallScript.PROGRAM}) {
+        for (String program : new String[]{StartCommand.PROGRAM, StartCommand.UPDATER, InstallScript.PROGRAM}) {
             assertEquals(program, readBack(StartCommand.shortcut("Age of the Ring", program)).trim());
         }
     }

@@ -38,6 +38,7 @@ import java.util.function.Function;
 final class GameSetup {
     private static final String TITLE = "Age of the Ring";
     private static final String INSTALL_TITLE = "Install Age of the Ring";
+    private static final String UPDATE_TITLE = "Update Age of the Ring";
     /** Marks the container (a Windows installation) that belongs to the launcher, with the version of its settings. */
     private static final String OWN_CONTAINER = "aotrLauncher";
     private static final String SETTINGS_VERSION = "2";
@@ -57,6 +58,15 @@ final class GameSetup {
 
     /** Hands over the request that starts the game, or null if the setup failed. Needs the Windows layer. */
     void prepare(File gameRoot, Callback<Intent> onPrepared) {
+        prepare(gameRoot, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS, onPrepared);
+    }
+
+    /** The same for the mod's own launcher, which updates the game. */
+    void prepareUpdate(File gameRoot, Callback<Intent> onPrepared) {
+        prepare(gameRoot, UPDATE_TITLE, StartCommand.UPDATER, "", onPrepared);
+    }
+
+    private void prepare(File gameRoot, String title, String program, String arguments, Callback<Intent> onPrepared) {
         configure(onPrepared, (container) -> {
             String drives = GameDrive.with(container.getDrives(), InstallScript.SOURCE_DRIVE, null);
             container.setDrives(GameDrive.withGame(drives, gameRoot));
@@ -64,7 +74,7 @@ final class GameSetup {
             writeRegistry(container, gameRoot);
             container.saveData();
             writeOptions(container);
-            return writeShortcut(container, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS);
+            return writeShortcut(container, title, program, arguments);
         });
     }
 

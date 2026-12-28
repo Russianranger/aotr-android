@@ -95,7 +95,7 @@ jobs:
           mkdir -p files/aotr files/bfme2 files/rotwk
           echo mod > files/aotr/mod.big
           head -c 14000000 /dev/zero > files/bfme2/art.big
-          echo "MZ made up" | tee files/rotwk/game.dat > files/rotwk/lotrbfme2ep1.exe
+          echo "MZ made up" | tee files/AotR_Launcher.exe files/rotwk/game.dat > files/rotwk/lotrbfme2ep1.exe
 
       - name: Build it with Inno Setup
         run: |

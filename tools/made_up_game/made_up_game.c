@@ -6,7 +6,10 @@
  *
  * game.dat writes down what a Windows program sees when the launcher starts it, then shows a window
  * and writes down the input it gets. It closes when a file named close.txt appears in the game
- * folder, or after four minutes. A copy named look.exe describes all windows instead, for try_starts.py.
+ * folder, or after four minutes.
+ *
+ * Two copies with other names do something else: AotR_Launcher.exe stands in for the mod's own
+ * launcher, which updates the game, and look.exe describes all windows, for try_starts.py.
  *
  * i686-w64-mingw32-gcc -O2 -mwindows -static -o lotrbfme2ep1.exe made_up_game.c -liphlpapi -lws2_32
  */
@@ -132,6 +135,47 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
     return DefWindowProcA(window, message, w, l);
 }
 
+static LRESULT CALLBACK on_updater_message(HWND window, UINT message, WPARAM w, LPARAM l) {
+    switch (message) {
+        case WM_LBUTTONDOWN:
+            say("Mouse", "left button");
+            DestroyWindow(window);
+            return 0;
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcA(window, message, w, l);
+}
+
+/* Writes down whether it finds the game and could download something. It closes when it is clicked. */
+static int open_updater(HINSTANCE instance) {
+    char folder[MAX_PATH];
+    WNDCLASSA type = {0};
+    HWND window;
+    MSG message;
+
+    out = fopen("G:\\updater.txt", "w");
+    if (!out) return 1;
+    GetCurrentDirectoryA(sizeof(folder), folder);
+    say("Folder", folder);
+    read_registry("StandalonePath", "SOFTWARE\\AotR", "StandalonePath");
+    read_network();
+    type.lpfnWndProc = on_updater_message;
+    type.hInstance = instance;
+    type.lpszClassName = "MadeUpUpdater";
+    type.hCursor = LoadCursor(NULL, IDC_ARROW);
+    type.hbrBackground = CreateSolidBrush(RGB(60, 40, 18));
+    RegisterClassA(&type);
+    window = CreateWindowExA(0, "MadeUpUpdater", "Age of the Ring Launcher", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 60, 1080, 600,
+                             NULL, NULL, instance, NULL);
+    say("Window", window ? "open" : "failed");
+    while (GetMessageA(&message, NULL, 0, 0) > 0) DispatchMessageA(&message);
+    say("End", "closed normally");
+    fclose(out);
+    return 0;
+}
+
 /* Writes down a window, and whether its program still answers. */
 static BOOL CALLBACK describe_window(HWND window, LPARAM unused) {
     char type[40] = "", title[40] = "";
@@ -189,6 +233,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
 
     GetModuleFileNameA(NULL, folder, sizeof(folder));
     if (strstr(folder, "look.exe")) return describe_windows();
+    if (strstr(folder, "AotR_Launcher.exe")) return open_updater(instance);
     if (!strstr(folder, "game.dat")) return start_game(instance, arguments);
 
     out = fopen("G:\\seen.txt", "w");

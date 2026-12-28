@@ -1,10 +1,12 @@
 package com.aotr.launcher.core;
 
-/** The command that starts the game, and the form Winlator keeps commands in: a desktop shortcut. */
+/** The commands that start and update the game, and the form Winlator keeps them in: a desktop shortcut. */
 public final class StartCommand {
     /** Starts the game without the mod team's own launcher, which is a separate Windows app. */
     public static final String PROGRAM = GameDrive.path(GameFolder.ENGINE, GameFolder.STARTER);
     public static final String ARGUMENTS = "-mod " + GameDrive.path(GameFolder.MOD);
+    /** That launcher. It finds and downloads new versions. */
+    public static final String UPDATER = GameDrive.path(GameFolder.UPDATER);
 
     private StartCommand() {}
 

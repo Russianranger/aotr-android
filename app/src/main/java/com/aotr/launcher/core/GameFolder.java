@@ -30,6 +30,7 @@ public final class GameFolder {
     static final String BASE_GAME = "bfme2";
     static final String PROGRAM = "game.dat";
     static final String STARTER = "lotrbfme2ep1.exe";
+    static final String UPDATER = "AotR_Launcher.exe";
     /** The installer creates this file first and fills it in last. */
     private static final String UNINSTALL_DATA = "unins000.dat";
 
@@ -38,12 +39,15 @@ public final class GameFolder {
     public final File root;
     /** The installer's program, or the ZIP it comes in. Null unless the status is ONLY_INSTALLER. */
     public final File installer;
+    /** True if the mod team's own launcher is here too. The game runs without it, but it is what updates the game. */
+    public final boolean hasUpdater;
     private final int parts;
 
-    private GameFolder(Status status, File root, int parts, File installer) {
+    private GameFolder(Status status, File root, int parts, boolean hasUpdater, File installer) {
         this.status = status;
         this.root = root;
         this.parts = parts;
+        this.hasUpdater = hasUpdater;
         this.installer = installer;
     }
 
@@ -57,7 +61,7 @@ public final class GameFolder {
      */
     public static GameFolder inspect(File picked) {
         File[] files = picked == null ? null : picked.listFiles();
-        if (files == null) return new GameFolder(Status.NOT_A_FOLDER, null, 0, null);
+        if (files == null) return new GameFolder(Status.NOT_A_FOLDER, null, 0, false, null);
 
         List<File> candidates = new ArrayList<>();
         candidates.add(picked);
@@ -74,9 +78,9 @@ public final class GameFolder {
 
         for (File candidate : candidates) {
             File installer = GameInstaller.find(candidate.listFiles());
-            if (installer != null) return new GameFolder(Status.ONLY_INSTALLER, null, 0, installer);
+            if (installer != null) return new GameFolder(Status.ONLY_INSTALLER, null, 0, false, installer);
         }
-        return new GameFolder(Status.NOT_FOUND, null, 0, null);
+        return new GameFolder(Status.NOT_FOUND, null, 0, false, null);
     }
 
     /** Checks one folder, given the files in it, without looking further. */
@@ -94,7 +98,7 @@ public final class GameFolder {
                       : !mod ? Status.MISSING_MOD
                       : !baseGame ? Status.MISSING_BASE_GAME
                       : Status.READY;
-        return new GameFolder(status, parts == 0 ? null : folder, parts, null);
+        return new GameFolder(status, parts == 0 ? null : folder, parts, find(files, UPDATER, false) != null, null);
     }
 
     /** True if the installer started on a folder with these files, but didn't get to its end. */

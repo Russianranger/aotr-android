@@ -76,6 +76,14 @@ public class GameFolderTest {
     }
 
     @Test
+    public void noticesTheModsOwnLauncher() throws IOException {
+        assertFalse(GameFolder.inspect(game).hasUpdater);
+        assertTrue(new File(game, "AotR_Launcher.exe").createNewFile());
+        assertTrue(GameFolder.inspect(game).hasUpdater);
+        assertTrue(GameFolder.inspect(new File(game, "rotwk")).hasUpdater);
+    }
+
+    @Test
     public void recognizesTheInstallerAndUnrelatedFolders() throws IOException {
         File downloads = temp.newFolder("Downloads");
         assertEquals(GameFolder.Status.NOT_FOUND, GameFolder.inspect(downloads).status);

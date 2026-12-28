@@ -32,6 +32,8 @@
     <string name="launcher_import_hint">Of the installed game, or of the mod\'s installer</string>
     <string name="launcher_download">Download from a link</string>
     <string name="launcher_download_hint">A direct link to one of those ZIPs</string>
+    <string name="launcher_update">Update the game</string>
+    <string name="launcher_update_hint">Opens the mod\'s own launcher</string>
     <string name="launcher_controls">Controller layout</string>
     <string name="launcher_controls_hint">What each button does</string>
     <string name="launcher_advanced">Winlator settings</string>
@@ -51,6 +53,15 @@
 \nSelect: side menu, with Exit
 \n
 \nTo change it, open Winlator settings, then Input Controls.</string>
+
+    <string name="launcher_update_title">Look for an update?</string>
+    <string name="launcher_update_confirm">This opens the mod\'s own launcher. It compares your copy with the newest version and downloads what has changed, which can be many gigabytes.
+\n
+\nKeep this app on the screen until it is done, because the download pauses when you switch away, and plug the device in.
+\n
+\nTo come back here, close the mod\'s launcher, or press Select and choose Exit.</string>
+    <string name="launcher_update_offline">Play offline gets turned off, because an update needs the network.</string>
+    <string name="launcher_update_start">Open</string>
 
     <string name="launcher_find_none_title">No copy found</string>
     <string name="launcher_find_none">The launcher looked through this device and found neither the game nor its installer.

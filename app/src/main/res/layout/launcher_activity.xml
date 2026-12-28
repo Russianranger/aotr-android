@@ -123,6 +123,11 @@
                 style="@style/LauncherRow" />
 
             <Button
+                android:id="@+id/launcher_update"
+                style="@style/LauncherRow"
+                android:visibility="gone" />
+
+            <Button
                 android:id="@+id/launcher_controls"
                 style="@style/LauncherRow"
                 android:layout_marginTop="12dp" />

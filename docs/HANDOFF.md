@@ -4,14 +4,14 @@ Read this first when picking the project up. Last updated 27 December 2026.
 
 ## Current state
 
-There is a first version of the app, and test builds are on the [Releases page](https://github.com/Russianranger/aotr-android/releases). **It has not run on a real device, or with the real game, yet.**
+There is a first version of the app, and test builds are on the [Releases page](https://github.com/Russianranger/aotr-android/releases). **The mod's real installer runs in it on a Thor since 27 December 2026.** We don't have the result yet, and the game itself hasn't run in it.
 
 | Goal | State | Proven so far |
 | --- | --- | --- |
 | Use an existing folder | Built | Finds a copy by itself, or lets you pick one |
 | Import a ZIP | Built | Unpacks a tiny made-up copy. Not tried with a real one |
 | Install from a link | Built | Downloads and unpacks the same tiny copy. The link has to lead to a ZIP of the installed game or of the mod's installer |
-| Official Windows installer | Built | Runs a made-up installer of the same kind from start to finish. Also from a ZIP, after an interruption, and with a part that is cut short. Finds it on an SD card, and offers the card as a place for the game. Not tried with the real one |
+| Official Windows installer | Built | Runs a made-up installer of the same kind from start to finish. Also from a ZIP, after an interruption, and with a part that is cut short. Finds it on an SD card, and offers the card as a place for the game. The real one was about halfway done on a Thor at the last report, and slow |
 | Controller play | Built | Menus, pointer, clicks, view, zoom, army groups and leaving the game all work with a made-up gamepad |
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
 | Second screen | Built | Touchpad and buttons work on a simulated one |
@@ -40,7 +40,6 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 2. **Does the game start without the mod's own launcher?** One tool does it this way, and another project says it wasn't reliable. See [RESEARCH.md](RESEARCH.md#the-mod).
 3. **Which Winlator settings gave 30 FPS on the Thor?** Graphics driver, DX wrapper, Box64 preset, screen size and environment variables.
 4. **Does the Thor's controller show up as a normal gamepad,** and does the lower screen show up as a second display?
-5. **May we tell Winlator's developer about the [keyboard table](DEVELOPMENT.md#starts-that-failed)?** The mistake is still in Winlator's newest source (`94a5a4e`), so it can affect everyone who uses it. The owner decides.
 
 ## Then, in this order
 
@@ -69,6 +68,7 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 | The launcher never contacts the mod team's server | Their terms don't cover it. The player pastes a link. Ask them before changing this |
 | Targets Android API 28 | Newer targets can't run programs from the app's own folder. It rules out Google Play |
 | Public key for development builds | Lets each build install over the last. The release key must stay out of the repository |
+| The [keyboard mistake](DEVELOPMENT.md#starts-that-failed) isn't reported to Winlator | The owner said not to, on 27 December 2026. It is still in Winlator's newest source (`94a5a4e`), so expect to bring our fix along with each new Winlator version |
 | Test builds are public pre-releases | The owner approved this on 27 December 2026. They install from the Thor's browser without a GitHub sign-in. A full release still needs the owner's approval |
 
 ## Working on this from a cloud session

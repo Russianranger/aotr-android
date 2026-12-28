@@ -7,8 +7,8 @@
 
 It goes through finding and importing the game, installing it with a stand-in for the mod's
 installer, moving around with a controller, the settings, the first start, what a Windows
-program sees once it runs, playing with the controller and the second screen, and going
-back. It says nothing about the real game or its frame rate.
+program sees once it runs, playing with the controller and the second screen, going back,
+and opening the mod's own launcher. It says nothing about the real game or its frame rate.
 
 It uninstalls the app first, so don't run it on a device that holds your saved games.
 """
@@ -427,13 +427,14 @@ def try_launcher():
     tap("Import")
     check("The imported game is ready", find("Ready to play", 30) is not None)
     check("Its files are unpacked", "game.dat" in shell(f"ls '{NEW_GAME}/rotwk'", check=False))
+    check("Without the mod's own launcher, there is no update row", find("Update the game", 1) is None)
 
     try_download(folder)
 
     # From here on, everything runs with the copy that the installer made
     installed = bool(options.installer) and try_installer()
     if installed:
-        for name in ("rotwk/game.dat", "rotwk/lotrbfme2ep1.exe"):
+        for name in ("rotwk/game.dat", "rotwk/lotrbfme2ep1.exe", "AotR_Launcher.exe"):
             adb("push", options.starter, f"{NEW_GAME}/{name}")
     elif options.installer:
         shell(f"rm -rf '{NEW_GAME}'")
@@ -486,6 +487,8 @@ def try_launcher():
     if options.starter:
         try_session(installed)
         start_repeatedly(5)
+        if installed:
+            try_updating()
 
 
 def seen_by_windows(file="seen.txt"):
@@ -552,6 +555,30 @@ def start_repeatedly(times):
     check(f"The game starts {times} times in a row", set(results) <= {"ok", "slow"}, results)
     container = app_file(path) or ""
     check("An older setup gets esync back", older and "WINEESYNC=1" in container and '"aotrLauncher":"2"' in container, container[:700])
+
+
+def try_updating():
+    """Opens the stand-in for the mod's own launcher, which updates the game. Starts with the offline switch on."""
+    shell(f"rm -f {GAME}/updater.txt")
+    open_launcher()
+    find("Ready to play", 30)
+    if setting("offline") != "true":
+        tap("Play offline")
+    press("RIGHT")
+    choose("Update the game")
+    check("It says that an update turns the offline switch off", find("Play offline gets turned off", 10) is not None, screen_text())
+    shot("13_update")
+    check("The D-pad reaches the button for the mod's launcher", reach("Open", "DOWN", "RIGHT"), focused())
+    press("A")
+    seen = wait_for(lambda: next((s for s in [dict(seen_by_windows("updater.txt"))] if "Window" in s), None), 120) or {}
+    check("The mod's launcher opens in the game's folder", (seen.get("Window"), seen.get("Folder"), seen.get("StandalonePath")) == ("open", "G:\\", "G:\\"), seen)
+    check("The mod's launcher has a network", seen.get("Finding a server") == "works" and setting("offline") == "false", seen)
+    time.sleep(3)
+    shot("14_updater")
+    gamepad.tilt(0, 0.6, 0.4)
+    press("A")
+    check("The launcher comes back when it closes", find("Ready to play", 60) is not None and "LauncherActivity" in current_screen(), current_screen())
+    check("A click closed the mod's launcher", dict(seen_by_windows("updater.txt")).get("End") == "closed normally", seen_by_windows("updater.txt"))
 
 
 def try_session(installed):

@@ -4,6 +4,7 @@ Results from real hardware. Add a row for every run, newest first, including the
 
 | Date | Device | App and version | Game | Scene | Result |
 | --- | --- | --- | --- | --- | --- |
+| 27 Dec 2026 | Ayn Thor (model not recorded) | AotR Android, test build 47 or 48 | Installer of version 9.2.0, on the SD card | Installing | It runs. About halfway done when reported, and much slower than on a PC |
 | 26 Dec 2026 | Ayn Thor (model not recorded) | Winlator (version not recorded) | Age of the Ring | Normal play | 30 FPS or better |
 | 26 Dec 2026 | Same | Same | Same | Dense battles | Lower than normal play; not measured |
 

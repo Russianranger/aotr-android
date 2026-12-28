@@ -30,6 +30,7 @@ import com.aotr.launcher.core.GameInstaller;
 import com.winlator.MainActivity;
 import com.winlator.R;
 import com.winlator.core.AppUtils;
+import com.winlator.core.Callback;
 import com.winlator.core.PreloaderDialog;
 import com.winlator.xenvironment.RootFSInstaller;
 
@@ -37,6 +38,7 @@ import java.io.File;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 
 /** The launcher's only screen: get the game, choose how to play, and start it. */
 public final class LauncherActivity extends AppCompatActivity {
@@ -57,6 +59,7 @@ public final class LauncherActivity extends AppCompatActivity {
     private TextView folderView;
     private Button playButton;
     private Button downloadRow;
+    private Button updateRow;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,6 +90,8 @@ public final class LauncherActivity extends AppCompatActivity {
                 () -> withStorage(() -> new FileBrowser(this, FileBrowser.Goal.ZIP, this::importZip).show()));
         downloadRow = bindRow(R.id.launcher_download, R.string.launcher_download, R.string.launcher_download_hint,
                 () -> withStorage(this::onDownloadRow));
+        updateRow = bindRow(R.id.launcher_update, R.string.launcher_update, R.string.launcher_update_hint,
+                () -> withStorage(this::askToUpdate));
         bindRow(R.id.launcher_controls, R.string.launcher_controls, R.string.launcher_controls_hint,
                 () -> Messages.show(this, R.string.launcher_controls, getText(R.string.launcher_controls_list)));
         bindRow(R.id.launcher_advanced, R.string.launcher_advanced, R.string.launcher_advanced_hint,
@@ -121,20 +126,39 @@ public final class LauncherActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    // Playing
+    // Playing and updating
 
     private boolean isReady() {
         return game != null && game.isReady();
     }
 
     private void play() {
+        start(new GameSetup(this, settings)::prepare);
+    }
+
+    private void askToUpdate() {
+        String text = getString(R.string.launcher_update_confirm);
+        if (settings.isOffline()) text += "\n\n" + getString(R.string.launcher_update_offline);
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.launcher_update_title)
+            .setMessage(text)
+            .setPositiveButton(R.string.launcher_update_start, (dialog, which) -> {
+                ((CompoundButton)findViewById(R.id.launcher_offline)).setChecked(false);
+                start(new GameSetup(this, settings)::prepareUpdate);
+            })
+            .setNegativeButton(R.string.cancel, null)
+            .show();
+    }
+
+    /** Starts a Windows session for the game's folder, once the given step has prepared it. */
+    private void start(BiConsumer<File, Callback<Intent>> setup) {
         File root = game.root;
         RootFSInstaller.installIfNeeded(this, (installed) -> {
             // Winlator already shows a message if it couldn't install
             if (!installed || isFinishing()) return;
             PreloaderDialog progress = new PreloaderDialog(this);
             progress.show(R.string.launcher_preparing);
-            new GameSetup(this, settings).prepare(root, (intent) -> {
+            setup.accept(root, (intent) -> {
                 progress.close();
                 if (intent != null) startActivity(intent);
                 else Messages.show(this, R.string.launcher_setup_failed_title, getString(R.string.launcher_setup_failed));
@@ -149,6 +173,7 @@ public final class LauncherActivity extends AppCompatActivity {
         statusView.setText(found == null ? R.string.launcher_status_none : describe(found.status));
         folderView.setText(isReady() ? found.root.getPath() : null);
         playButton.setText(isReady() ? R.string.launcher_play : R.string.launcher_find);
+        updateRow.setVisibility(isReady() && found.hasUpdater ? View.VISIBLE : View.GONE);
     }
 
     private static int describe(GameFolder.Status status) {
