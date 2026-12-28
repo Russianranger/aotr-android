@@ -25,7 +25,9 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 ## What's new
 
-**The launcher can run the mod's own Windows installer.** Put it anywhere on the device or its SD card, and choose **Find my copy of the game**.
+**No more black screen at the start.** Now and then, the game or the installer never showed anything. Windows programs got only half of a list of keys, which could crash them as they opened their first window. [More about it](https://github.com/$repo/blob/main/docs/DEVELOPMENT.md#starts-that-failed)
+
+**Since build 47, the launcher can run the mod's own Windows installer.** Put it anywhere on the device or its SD card, and choose **Find my copy of the game**.
 
 - It checks that no part of the installer is missing or cut short before it starts
 - You choose where the game goes. It needs more space than the installer: plan for twice as much
@@ -37,7 +39,6 @@ Only tested with a made-up installer of the same kind so far, not with the real 
 ## Good to know
 
 - If the installer shows a question or an error, answer it with the left stick and A.
-- If you press **Install** and the screen is still black after two minutes, press Select, choose **Exit**, and start again. On our test machine that happens about once in 150 starts. We are looking into it.
 - If something goes wrong while installing, `Documents/AotR Android/install-log.txt` says what the installer did.
 - Expect less than 30 FPS in dense battles.
 - Only install test builds from this page. They are signed with a public key, so anyone could make an app that installs over this one.

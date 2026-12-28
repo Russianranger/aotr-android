@@ -55,20 +55,26 @@ The installer runs with `/SP- /SILENT /NORESTART /DIR=... /LOG=...`, so it shows
 
 An installation that was interrupted leaves an empty `unins000.dat` behind. The launcher doesn't take such a folder for a copy of the game, and deletes it when the installation starts again.
 
-## Starts that hang
+## Starts that failed
 
-Wine has a fast way for programs to signal each other, called esync. Winlator turns it on. On our Arm test machine that made many starts hang: a black screen, before the program drew anything, with no reaction to input.
+Up to test build 47, a start now and then ended in a black screen that didn't react to anything. The cause was a mistake in Winlator's screen server.
 
-| Box64 preset | esync | Starts that worked |
-| --- | --- | --- |
-| Performance, Winlator's default | On | 10 of 26 |
-| Performance with one or three switches changed | On | 29 of 60 |
-| None, or with one Performance switch added | On | 59 of 59 |
-| Performance | **Off** | **52 of 52** |
+When a Windows program opens its first window, Wine loads its driver for the screen. That driver asks the screen server for the symbols on every key. Winlator announced two symbols for each of 248 keys, but sent only half of the list, so the driver read on past the end of it. Usually it found something harmless there. If the list happened to be the last thing in its block of memory, the driver crashed, and that program could never open a window.
 
-The same Wine started 40 of 40 times on a PC, without Box64. The second screen and the FPS counter made no difference.
+We now send the whole list (`Keyboard`, `KeyboardRequests`). Starts of the stand-in for the game that opened their window, on our Arm test machine:
 
-So `GameSetup` creates the container with `WINEESYNC=0` and keeps the Performance preset. The game does most of its work on one thread, so this should cost little speed, but that still has to be measured on a Thor. To compare, change `WINEESYNC` in Winlator settings: edit the container "Age of the Ring" and look under Environment Variables.
+| Which program opened the window | esync | Before | After |
+| --- | --- | --- | --- |
+| The first one to start | On | 29 of 120 | **200 of 200** |
+| The first one to start | Off | 52 of 52 | **200 of 200** |
+| One that another program started | Off | 283 of 285 | Counted above |
+
+Wine's esync and the Box64 preset only changed how often the list ended up in the wrong place. At first that looked like the cause, so test builds 33 and 47 turned esync off. Now it is on again, as in Winlator. `GameSetup` also turns it on in setups that those builds made.
+
+If starts fail again:
+
+1. Run [Count how many starts work](https://github.com/Russianranger/aotr-android/actions/workflows/starts.yml) with the id of a build's run and the settings to compare. It starts the stand-in 40 times on each machine.
+2. Add `log=driver,seh,module` to a setting to see what Wine says about a start that fails. `handle_syscall_fault` marks a crash. Its `ip`, minus the address where that library starts, is the place in the file.
 
 ## Changes to Winlator's code
 
@@ -79,6 +85,7 @@ Everything we changed in `com.winlator` is marked with `AotR` in a comment, apar
 | `XServerDisplayActivity` | Sticks reach the controller mapping even if the game looks for gamepads. Select opens the side menu, and the controller can move through it |
 | `InputControlsView`, `GamepadState`, `ExternalControllerBindingsActivity` | Analog triggers work, and stay down while a stick moves. A fast flick of a stick no longer leaves the first direction pressed |
 | `RootFSInstaller` | Any screen can start the first install and is told when it is done |
+| `Keyboard`, `KeyboardRequests` | Windows programs get the whole list of keys. [Why](#starts-that-failed) |
 | `AppUtils` | After a game, the app returns to the launcher |
 | `NetworkInfoUpdateComponent` | Applies the offline switch |
 | `AndroidManifest.xml` | Our start screen and app class; plain `http` allowed, for a ZIP shared from a PC on the same network |
@@ -111,12 +118,13 @@ Nothing is published by itself. `.github/workflows/publish.yml` puts one build o
 
 | Check | What it covers | How |
 | --- | --- | --- |
-| Unit tests | Folder check, search, ZIP, installer check and result, registry, settings file, drives and start command | `./gradlew testDebugUnitTest` |
+| Unit tests | Folder check, search, ZIP, installer check and result, registry, settings file, drives, start command and keyboard table | `./gradlew testDebugUnitTest` |
 | Try-out on Android 13 | The whole app up to and including a Windows program, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
+| SD card on Android 14 | Finding the installer on an SD card, and choosing between the card and the device | Runs after every build, on an emulator. `tools/try_card.py` |
 | Real device | The game itself, graphics, frame rate, the real controller and second screen | By hand; write results in [DEVICE_TESTS.md](DEVICE_TESTS.md) |
 
 The try-out uses a made-up copy of the game, and a made-up installer for it that is built with the same tool as the real one. Its program (`tools/made_up_game`) writes down what it was given: the command, registry values, settings, network and key presses. Like the real game, it is a starter that launches `game.dat`. It also updates from the test build on the Releases page, because one that doesn't install over it would cost testers their saves. The results are on the run's page, with screenshots under Artifacts.
 
 It can't tell us anything about the real game, the Thor's graphics chip or the frame rate.
 
-A problem in the try-out doesn't fail the build. Look for "Launcher try-out" in the notes on the run's page.
+A problem in either try-out doesn't fail the build. Look for "Launcher try-out" and "SD card" in the notes on the run's page.

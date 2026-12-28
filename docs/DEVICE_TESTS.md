@@ -20,7 +20,6 @@ Change one thing at a time, in Winlator settings under the container "Age of the
 
 | Setting | Why |
 | --- | --- |
-| `WINEESYNC` 0 or 1, under Environment Variables | We turned it off because starts hung. It may cost a little speed |
 | Processor cores: leave out the slow ones | The game does most of its work on one thread, which should stay on a fast core |
 | Graphics driver: Turnip or Vortek | The launcher picks Turnip on Snapdragon devices |
 
