@@ -1,0 +1,74 @@
+name: Count how many starts work
+
+# Starts the stand-in for the game many times, to find out how often a start hangs, and with which of
+# Winlator's settings: see "Starts that hang" in docs/DEVELOPMENT.md. Only runs by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Id of the run that built the app (the number in its address)
+        type: string
+        required: true
+      settings:
+        description: 'What to compare, as a list, such as ["", "preset=NONE", "WINEESYNC=1"]'
+        type: string
+        default: '[""]'
+      machines:
+        description: How many machines for each, as a list
+        type: string
+        default: '[1, 2, 3, 4]'
+      times:
+        description: Starts on each machine
+        type: string
+        default: '40'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  count:
+    name: ${{ matrix.settings || 'our settings' }} (${{ matrix.machine }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        settings: ${{ fromJSON(inputs.settings) }}
+        machine: ${{ fromJSON(inputs.machines) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: aotr-android-dev-*
+          path: apk
+          merge-multiple: true
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Start Android
+        run: tools/start_android.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
+
+      - name: Build a stand-in for the game
+        run: |
+          sudo apt-get install -y -q gcc-mingw-w64-i686 > /dev/null
+          i686-w64-mingw32-gcc -O2 -mwindows -static -o starter.exe tools/made_up_game/made_up_game.c -liphlpapi -lws2_32
+
+      - name: Start it many times
+        env:
+          SETTINGS: ${{ matrix.settings }}
+          TIMES: ${{ inputs.times }}
+        run: |
+          for setting in $SETTINGS; do set -- "$@" --set "$setting"; done
+          python3 tools/try_starts.py apk/*.apk --starter starter.exe --times "$TIMES" --screens screens "$@" 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+
+      - name: Show the result on the run page
+        if: always()
+        run: touch try.log; python3 tools/show_result.py try.log "Starts"
+
+      - name: Print the first screenshot
+        if: always()
+        run: |
+          pip install -q pillow
+          names=$(cd screens 2>/dev/null && ls start_*.png 2>/dev/null | sed 's/.png//'); [ -z "$names" ] || python3 tools/print_screen.py 1 $names

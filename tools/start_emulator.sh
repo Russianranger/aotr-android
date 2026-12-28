@@ -12,7 +12,7 @@ yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
 
 export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 mkdir -p "$ANDROID_AVD_HOME"
-echo no | "$TOOLS/avdmanager" create avd --force --name thor --package "$IMAGE" > /dev/null
+echo no | "$TOOLS/avdmanager" create avd --force --name thor --package "$IMAGE" --sdcard 512M > /dev/null
 cat >> "$ANDROID_AVD_HOME/thor.avd/config.ini" <<'INI'
 hw.lcd.width=1920
 hw.lcd.height=1080
@@ -23,7 +23,6 @@ hw.cpu.ncore=4
 hw.keyboard=yes
 hw.gpu.enabled=yes
 hw.sdCard=yes
-sdcard.size=512M
 disk.dataPartition.size=8G
 INI
 

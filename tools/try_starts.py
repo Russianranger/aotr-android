@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Starts the stand-in for the game again and again, on a connected Android device, and counts how often
+that works. For finding settings that make starts hang: see "Starts that hang" in docs/DEVELOPMENT.md.
+
+  python3 tools/try_starts.py app.apk --starter starter.exe --times 40
+  python3 tools/try_starts.py app.apk --starter starter.exe --set preset=NONE --set WINEESYNC=1
+
+Like try_launcher.py, it erases the app's data and its game folder.
+"""
+import json
+import subprocess
+import tempfile
+import time
+from collections import Counter
+from pathlib import Path
+
+import try_launcher as device
+from try_launcher import APP, GAME, HOME, adb, app_file, check, current_screen, find, one_start, open_launcher, options, shell, shot, tap, wait_for
+
+device.parser.add_argument("--times", type=int, default=40, help="how many starts")
+device.parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
+                           help="a variable for the Windows layer, or preset=ID for another Box64 preset")
+
+
+def apply_settings():
+    """Changes the container like a player would in Winlator's settings."""
+    path = f"{HOME}/.container"
+    container = json.loads(app_file(path))
+    for setting in options.set:
+        name, value = setting.split("=", 1)
+        if name == "preset":
+            container["box64Preset"] = value
+            continue
+        kept = [item for item in container["envVars"].split(" ") if not item.startswith(name + "=")]
+        container["envVars"] = " ".join(kept + [setting])
+    file = Path(tempfile.mkdtemp()) / "container"
+    file.write_text(json.dumps(container))
+    adb("push", str(file), "/data/local/tmp/container")
+    shell(f"chmod 644 /data/local/tmp/container; run-as {APP} cp /data/local/tmp/container {path}")
+    print(f"      preset {container.get('box64Preset')}, {container['envVars']}", flush=True)
+
+
+def look_closer():
+    """What the Windows programs of a start that hangs are doing. Only works in the container that start_android.sh uses."""
+    command = """for p in $(ps -A -o PID,ARGS | grep -E "wine|[.]exe|game.dat" | grep -v grep | awk '{print $1}'); do
+        echo "$p $(tr '\\0' ' ' < /proc/$p/cmdline | tail -c 60)"
+        for t in /proc/$p/task/*; do echo "  $(cat $t/comm) $(awk '{print $3}' $t/stat) $(cat $t/wchan) $(cut -c1-50 $t/syscall)"; done
+    done"""
+    answer = subprocess.run(["sudo", "docker", "exec", "android", "sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print(answer.stdout.decode(errors="replace"), flush=True)
+
+
+def try_starts():
+    device.gamepad = device.Gamepad()
+    adb("uninstall", APP, check=False)
+    shell(f"rm -rf {GAME}; mkdir -p {GAME}/aotr {GAME}/bfme2 {GAME}/rotwk")
+    shell(f"echo mod > {GAME}/aotr/mod.big; echo art > {GAME}/bfme2/art.big")
+    for name in ("rotwk/game.dat", "rotwk/lotrbfme2ep1.exe"):
+        adb("push", options.starter, f"{GAME}/{name}")
+    shell("settings put secure immersive_mode_confirmations confirmed")
+    adb("install", options.apk)
+    open_launcher()
+    tap("Find my copy of the game")
+    tap("Allow")
+    find("Ready to play", 60)
+    tap("Play")
+    if not check("The game session opens", wait_for(lambda: "XServerDisplayActivity" in current_screen(), 900) is not None, current_screen()):
+        return
+    time.sleep(10)
+    shell(f"am force-stop {APP}")
+    apply_settings()
+
+    results, started = [], time.time()
+    for number in range(options.times):
+        results.append(one_start())
+        if results[-1] not in ("ok", "slow"):
+            print(f"      start {number + 1}: {results[-1]}")
+            shot(f"start_{number + 1}")
+            if Counter(results)[results[-1]] <= 2:
+                look_closer()
+    count = Counter(results)
+    print(f"      (took {(time.time() - started) / options.times:.0f} seconds per start)")
+    check(f"{count['ok'] + count['slow']} of {options.times} starts worked with {' '.join(options.set) or 'our settings'}",
+          set(count) <= {"ok", "slow"}, dict(count))
+    print(f"COUNT {' '.join(options.set) or 'ours'}: {json.dumps(count)}")
+
+
+if __name__ == "__main__":
+    device.run(try_starts)

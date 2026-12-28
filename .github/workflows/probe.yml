@@ -1,0 +1,62 @@
+name: Find a test device with an SD card
+
+# Temporary: which Android image can run the app and has an SD card?
+on:
+  push:
+    paths: [.github/workflows/probe.yml]
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [android-33;google_apis_playstore, android-30;google_apis, android-34;google_apis_playstore]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Allow hardware virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed -i "s|system-images;android-33;google_apis;|system-images;${{ matrix.image }};|" tools/start_emulator.sh
+          {
+            tools/start_emulator.sh
+            export PATH="$ANDROID_HOME/platform-tools:$PATH"
+            adb shell getprop ro.product.cpu.abilist
+            adb shell sm list-volumes
+            adb shell sm list-disks
+            curl -sSfL -o app.apk "$(gh api repos/$GITHUB_REPOSITORY/releases --jq '[.[].assets[].browser_download_url | select(endswith(".apk"))][0]')"
+            adb install app.apk
+            adb shell am start -W -n com.aotr.app/com.aotr.launcher.LauncherActivity
+            adb shell run-as com.aotr.app ls
+            adb shell ls -l /dev/uinput
+          } > try.log 2>&1 || true
+          tail -40 try.log > short.log
+          python3 tools/show_result.py short.log "${{ matrix.image }}"
+
+  container:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Look
+        run: |
+          {
+            tools/start_android.sh
+            in_android() { sudo docker exec android sh -c "$1"; }
+            losetup -a
+            adb shell sm set-virtual-disk true
+            sleep 5
+            adb shell sm list-disks
+            in_android 'ls -l /dev/block/ /dev/block/vold/ /dev/loop* | head -40; mount | grep -E " /dev | /dev/block"; ls -la /data/misc/vold'
+            in_android 'losetup -a; for f in /dev/block/vold/disk*; do dd if=$f of=/dev/null bs=4096 count=1; sgdisk --android-dump $f; sgdisk --zap-all $f; echo "zap $?"; sgdisk --new=0:0:-0 --typecode=0:0c00 --gpttombr=1 $f; echo "new $?"; done'
+            in_android 'logcat -d -s vold | tail -20'
+          } > try.log 2>&1 || true
+          tail -90 try.log > short.log
+          python3 tools/show_result.py short.log "container"
