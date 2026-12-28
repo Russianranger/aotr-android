@@ -1,14 +1,14 @@
 /*
  * Measures how fast a Windows program can create and find files on the game's drive, for
- * tools/measure_files.py. It takes the place of the game's starter, and does the same things in each
- * folder that is there: G:\plain and G:\marked.
+ * tools/measure_files.py. It takes the place of the game's starter, and does the same things in
+ * G:\marked, which holds the file .ciopfs, and in G:\plain, which doesn't. The second one gets fewer
+ * files, because 12,000 of them took 48 minutes.
  *
  * i686-w64-mingw32-gcc -O2 -mwindows -static -o lotrbfme2ep1.exe many_files.c
  */
 #include <windows.h>
 #include <stdio.h>
 
-#define FILES 12000
 #define STEP 2000
 #define LOOKUPS 500
 
@@ -40,14 +40,14 @@ static BOOL install_file(const char *folder, int number) {
     return MoveFileA(temporary, name);
 }
 
-static void look_up(const char *folder, const char *title, const char *pattern, BOOL expected) {
+static void look_up(const char *folder, int files, const char *title, const char *pattern, BOOL expected) {
     char name[MAX_PATH];
     LARGE_INTEGER start;
     int i, right = 0;
     double seconds;
     QueryPerformanceCounter(&start);
     for (i = 0; i < LOOKUPS; i++) {
-        sprintf(name, pattern, folder, i * 7);
+        sprintf(name, pattern, folder, i * (files / LOOKUPS));
         right += (GetFileAttributesA(name) != INVALID_FILE_ATTRIBUTES) == expected;
     }
     seconds = seconds_since(start);
@@ -55,30 +55,30 @@ static void look_up(const char *folder, const char *title, const char *pattern, 
     fflush(out);
 }
 
-static void measure(const char *folder) {
+static void measure(const char *folder, int files) {
     LARGE_INTEGER start;
     int i, failed = 0;
     if (GetFileAttributesA(folder) == INVALID_FILE_ATTRIBUTES) return;
     QueryPerformanceCounter(&start);
-    for (i = 0; i < FILES; i++) {
+    for (i = 0; i < files; i++) {
         failed += !install_file(folder, i);
         if ((i + 1) % STEP) continue;
         fprintf(out, "%s: files %d to %d, %.2f ms each, %d failed\n", folder, i + 1 - STEP, i, seconds_since(start) * 1000 / STEP, failed);
         fflush(out);
         QueryPerformanceCounter(&start);
     }
-    look_up(folder, "files that aren't there", "%s\\Missing_%05d.wav", FALSE);
-    look_up(folder, "files with the same capitals", "%s\\Sound_%05d.wav", TRUE);
-    look_up(folder, "files with other capitals", "%s\\SOUND_%05d.WAV", TRUE);
-    look_up(folder, "files in a folder that isn't there", "%s\\Art\\Missing_%05d.wav", FALSE);
+    look_up(folder, files, "files that aren't there", "%s\\Missing_%05d.wav", FALSE);
+    look_up(folder, files, "files with the same capitals", "%s\\Sound_%05d.wav", TRUE);
+    look_up(folder, files, "files with other capitals", "%s\\SOUND_%05d.WAV", TRUE);
+    look_up(folder, files, "files in a folder that isn't there", "%s\\Art\\Missing_%05d.wav", FALSE);
 }
 
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int show) {
     out = fopen("G:\\measured.txt", "w");
     if (!out) return 1;
     CreateWindowExA(0, "STATIC", "Measuring", WS_POPUP | WS_VISIBLE, 440, 260, 400, 200, NULL, NULL, instance, NULL);
-    measure("G:\\plain");
-    measure("G:\\marked");
+    measure("G:\\marked", 12000);
+    measure("G:\\plain", 4000);
     fprintf(out, "Done\n");
     fclose(out);
     return 0;
