@@ -31,11 +31,13 @@ HOME = "files/rootfs/home/xuser-1"
 USER = HOME + "/.wine/drive_c/users/xuser"
 GAME = "/sdcard/Games/AotR"
 NEW_GAME = "/sdcard/Age of the Ring"
+INSTALL_LOG = "/sdcard/Documents/AotR Android/install-log.txt"
 failures = []
 parser = argparse.ArgumentParser(description="Tries the launcher on a connected Android device.")
 parser.add_argument("apk")
 parser.add_argument("--starter", help="the compiled stand-in for the game")
 parser.add_argument("--installer", help="a folder with the stand-in for the mod's installer")
+parser.add_argument("--slow", help="a folder with a second one, which takes a while")
 parser.add_argument("--published", help="the newest test build from the Releases page, to update from")
 parser.add_argument("--screens", help="a folder for screenshots")
 options = argparse.Namespace()
@@ -275,9 +277,14 @@ def screen_text():
     return "\n".join(n["text"] for n in nodes() if n.get("text"))
 
 
+def damage(file, back=False):
+    """Changes one byte in the middle of a file of zeros on the device, or changes it back."""
+    shell(f"printf '\\x{'00' if back else '55'}' | dd of='{file}' bs=1 seek=2000000 conv=notrunc 2>/dev/null")
+
+
 def try_installer():
     """Installs the game like a player who only has the mod's installer, with everything that can go wrong first."""
-    source, files = "/sdcard/LoTRBFME", sorted(Path(options.installer).iterdir())
+    source, files = "/sdcard/LoTRBFME", sorted(Path(options.installer).glob("*Installer*"))
     shell(f"rm -rf '{NEW_GAME}' {source}; mkdir -p {source}")
     for file in files:
         adb("push", str(file), f"{source}/{file.name}")
@@ -293,11 +300,21 @@ def try_installer():
     tap("OK")
     adb("push", str(part), f"{source}/{part.name}")
 
-    # The first attempt gets interrupted
+    # Damage that only shows up on the way
+    damage(f"{source}/{part.name}")
     tap("Find my copy of the game")
-    check("It finds the installer and offers to run it", find("Install the game?", 60) is not None
-          and "/storage/emulated/0/Age of the Ring." in screen_text(), screen_text())
+    check("It finds the installer and offers to install the game", find("Install the game?", 60) is not None
+          and "/storage/emulated/0/Age of the Ring." in screen_text() and "takes up 14" in screen_text(), screen_text())
     shot("6_install")
+    tap("Install")
+    check("It notices a damaged part", find("The game isn't installed yet", 60) is not None
+          and "damaged: bfme2/art.big" in screen_text(), screen_text())
+    shot("6_damaged")
+    damage(f"{source}/{part.name}", back=True)
+
+    # The way through Windows, which gets interrupted
+    tap("Use Windows")
+    check("It offers to install in Windows instead", find("It has to run in Windows", 60) is not None, screen_text())
     started = time.time()
     tap("Install")
     check("The installer runs in Windows", wait_for(lambda: "mod.big" in shell(f"ls '{NEW_GAME}/aotr'", check=False), 900) is not None,
@@ -309,22 +326,31 @@ def try_installer():
     check("It says that an interrupted installation isn't done", find("The game isn't installed yet", 30) is not None, screen_text())
     shot("6_interrupted")
 
-    # The second one doesn't
+    # Going on without Windows, and with the controller
     tap("Install again")
-    check("It starts again from the unfinished installation", find("The unfinished installation there", 60) is not None, screen_text())
-    # This time with the controller
+    check("It starts again from the unfinished installation", find("The unfinished installation there", 60) is not None
+          and "The launcher unpacks the game" in screen_text(), screen_text())
     check("The D-pad reaches the install button", reach("Install", "DOWN", "RIGHT"), focused())
     press("A")
-    done = find("The game is installed", 300) is not None
-    log = shell("cat '/sdcard/Documents/AotR Android/install-log.txt'", check=False)
-    shot("6_installed")
-    if not check("The game gets installed", done and "Installation process succeeded" in log, screen_text() + log[-1500:]):
+    if not check_installed("The game gets installed", "DONE"):
         return False
-    tap("OK")
-    check("The installed game is ready", find("Ready to play", 20) is not None
-          and setting("game_folder") == "/storage/emulated/0/Age of the Ring", setting("game_folder"))
-    check("The installer's registry values are kept with the game",
-          "StandalonePath" in shell(f"cat '{NEW_GAME}/aotr.reg' | tr -d '\\000'", check=False), shell(f"ls -la '{NEW_GAME}'", check=False))
+    print("      " + shell(f"cat '{INSTALL_LOG}'").replace("\n", "\n      "))
+
+    # All the way through Windows
+    shell(f"rm -rf '{NEW_GAME}'")
+    damage(f"{source}/{part.name}")
+    tap("Choose the game folder")
+    choose("LoTRBFME/")
+    tap("Use this folder")
+    find("Install the game?", 60)
+    tap("Install")
+    find("The game isn't installed yet", 60)
+    damage(f"{source}/{part.name}", back=True)
+    tap("Use Windows")
+    find("It has to run in Windows", 60)
+    tap("Install")
+    if not check_installed("The game gets installed in Windows", "Installation process succeeded"):
+        return False
 
     # The same installer in a ZIP, like the official download
     folder = Path(tempfile.mkdtemp())
@@ -337,11 +363,68 @@ def try_installer():
     choose("official.zip")
     check("It recognizes the installer in a ZIP", find("Unpack the installer?") is not None, screen_text())
     tap("Import")
-    check("It unpacks the installer and offers to run it", find("Install the game?", 60) is not None
+    check("It unpacks the installer and offers to install the game", find("Install the game?", 60) is not None
           and "Age of the Ring 2." in screen_text(), screen_text())
     tap("Cancel")
     shell(f"rm -rf {source} '/sdcard/AotR installer' /sdcard/Download/official.zip")
     return True
+
+
+def check_installed(name, log_text):
+    done = find("The game is installed", 300) is not None
+    log = shell(f"cat '{INSTALL_LOG}'", check=False)
+    shot("6_installed")
+    if not check(name, done and log_text in log, screen_text() + log[-1500:]):
+        return False
+    tap("OK")
+    check("The installed game is ready", find("Ready to play", 20) is not None
+          and setting("game_folder") == "/storage/emulated/0/Age of the Ring", setting("game_folder"))
+    check("The installer's registry values are kept with the game",
+          "StandalonePath" in shell(f"cat '{NEW_GAME}/aotr.reg' | tr -d '\\000'", check=False), shell(f"ls -la '{NEW_GAME}'", check=False))
+    return True
+
+
+def notifications():
+    return shell("dumpsys notification --noredact", check=False)
+
+
+def try_slow_installer():
+    """Watches an installation that takes a while: how far it is, stopping it, and doing something else meanwhile."""
+    source = "/sdcard/LoTRBFME"
+    shell(f"rm -rf '{NEW_GAME}' {source}; mkdir -p {source}")
+    adb("push", f"{options.slow}/.", source)
+    open_launcher()
+    tap("Choose the game folder")
+    choose("LoTRBFME/")
+    tap("Use this folder")
+    find("Install the game?", 60)
+    tap("Install")
+    check("It shows how far the installation is", wait_for(lambda: re.search(r"[1-9]\d*%: .* of 2", screen_text()), 60), screen_text())
+    shot("6_progress")
+    tap("Stop")
+    check("It asks before stopping", find("Stop the installation?", 10) is not None, screen_text())
+    tap("Stop")
+    check("Stopping deletes the files", wait_for(lambda: "No such file" in shell(f"ls '{NEW_GAME}'", check=False), 30), shell(f"ls -la '{NEW_GAME}'", check=False))
+
+    tap("Choose the game folder")
+    choose("LoTRBFME/")
+    tap("Use this folder")
+    find("Install the game?", 60)
+    started = time.time()
+    tap("Install")
+    wait_for(lambda: re.search(r"[1-9]\d*%: ", screen_text()), 60)
+    shell("input keyevent KEYCODE_HOME")
+    check("A notification shows the progress of the installation", re.search(r"Installing the game.*", notifications()), notifications()[-1500:])
+    check("The installation goes on in the background", wait_for(lambda: "The game is installed" in notifications(), 180), notifications()[-1500:])
+    print(f"      (took {time.time() - started:.0f} seconds)")
+    shell(f"am start -W -n {APP}/com.aotr.launcher.LauncherActivity")
+    check("The result is there when the player comes back", find("The game is installed", 30) is not None, screen_text())
+    tap("OK")
+    check("The notification goes away", "The game is installed" not in notifications(), notifications()[-1500:])
+    count = shell(f"find '{NEW_GAME}' -type f | wc -l").strip()
+    check("All files are there", count == "2007", count)
+    print("      " + shell(f"cat '{INSTALL_LOG}'").replace("\n", "\n      "))
+    shell(f"rm -rf {source}")
 
 
 def try_update():
@@ -430,6 +513,9 @@ def try_launcher():
     check("Without the mod's own launcher, there is no update row", find("Update the game", 1) is None)
 
     try_download(folder)
+
+    if options.slow:
+        try_slow_installer()
 
     # From here on, everything runs with the copy that the installer made
     installed = bool(options.installer) and try_installer()

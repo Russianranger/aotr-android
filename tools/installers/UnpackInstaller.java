@@ -28,17 +28,17 @@ public class UnpackInstaller {
 
         SetupUnpacker.Lzma lzma = SetupUnpacker.LZMA_IN_JAVA;
         if (new File(System.getProperty("java.library.path"), System.mapLibraryName("aotr")).isFile()) {
-            lzma = (packed, version2, properties, dictionarySize) -> new NativeLzma(packed, properties, dictionarySize);
+            lzma = NativeLzma::new;
             System.out.println("  with the decoder in C");
         }
         start = System.nanoTime();
         long[] last = {0};
-        SetupUnpacker.unpack(setup, plan, new File(args[1]), lzma, Runtime.getRuntime().availableProcessors(), (done) -> {
+        Object report = SetupUnpacker.unpack(setup, plan, new File(args[1]), lzma, Runtime.getRuntime().availableProcessors(), (done) -> {
             last[0] = done;
             return true;
         });
         double seconds = (System.nanoTime() - start) / 1e9;
-        System.out.printf("  unpacked in %.1f s, %.0f MB/s%n", seconds, plan.size / 1e6 / seconds);
+        System.out.printf("  unpacked in %.1f s, %.0f MB/s: %s%n", seconds, plan.size / 1e6 / seconds, report);
         if (last[0] != plan.size) throw new IllegalStateException("The progress ended at " + last[0]);
     }
 }

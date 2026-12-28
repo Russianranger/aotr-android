@@ -1,8 +1,19 @@
 ; A stand-in for the mod team's installer, for tools/try_launcher.py. It is made with the same tool,
 ; its parts have the same kind of names, and it puts made-up files where the real one puts the game.
-; The files folder has to be there first: see the installer job in .github/workflows/build.yml.
+; The folder with the files has to be there first: see the installer job in .github/workflows/build.yml.
 ;
 ; iscc made_up_installer.iss
+; iscc /Oslow_installer /DFiles=slow_files /DMethod=bzip/1 /DPart=60000000 made_up_installer.iss
+
+#ifndef Files
+#define Files "files"
+#endif
+#ifndef Method
+#define Method "none"
+#endif
+#ifndef Part
+#define Part "4000000"
+#endif
 
 [Setup]
 AppId=Age of the Ring Standalone
@@ -11,13 +22,13 @@ AppVersion=0.0.1
 DefaultDirName={sd}\AgeoftheRing
 OutputDir=installer
 OutputBaseFilename=AotR_Standalone_0.0.1_Installer
-Compression=none
+Compression={#Method}
 DiskSpanning=yes
 SlicesPerDisk=2
-DiskSliceSize=4000000
+DiskSliceSize={#Part}
 
 [Files]
-Source: "files\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; BeforeInstall: Wait
+Source: "{#Files}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; BeforeInstall: Wait
 
 [Icons]
 Name: "{autodesktop}\Age of the Ring Launcher"; Filename: "{app}\AotR_Launcher.exe"

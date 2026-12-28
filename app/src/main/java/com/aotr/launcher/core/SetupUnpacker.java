@@ -42,13 +42,36 @@ public final class SetupUnpacker {
         boolean update(long done);
     }
 
-    /** Unpacks LZMA, which takes nearly all of the time. A library in C does it several times faster than Java. */
+    /**
+     * Unpacks LZMA, which takes nearly all of the time. The properties say how it was packed, and how much
+     * memory it takes: one byte for version 2, or five for version 1.
+     */
     public interface Lzma {
-        InputStream open(InputStream packed, boolean version2, byte[] properties, int dictionarySize) throws IOException;
+        InputStream open(InputStream packed, byte[] properties) throws IOException;
     }
 
-    public static final Lzma LZMA_IN_JAVA = (packed, version2, properties, dictionarySize) ->
-        version2 ? new LZMA2InputStream(packed, dictionarySize) : new LZMAInputStream(packed, -1, properties[0], dictionarySize);
+    /** {@link NativeLzma} is faster. */
+    public static final Lzma LZMA_IN_JAVA = (packed, properties) -> {
+        int dictionary = (int)dictionarySize(properties);
+        return properties.length == 1 ? new LZMA2InputStream(packed, dictionary) : new LZMAInputStream(packed, -1, properties[0], dictionary);
+    };
+
+    /** How the work was divided, and how long the threads waited for each other. Shows what slows it down. */
+    static final class Report {
+        /** In nanoseconds, of all threads together. */
+        private final AtomicLong waitedForReading = new AtomicLong(), waitedForWriting = new AtomicLong(), waitedForUnpacking = new AtomicLong();
+        private final AtomicInteger blocks = new AtomicInteger();
+        private volatile long dictionary;
+        private int unpackers, writers;
+
+        @Override
+        public String toString() {
+            return String.format(Locale.ENGLISH, "%d blocks, dictionary of %d MB. %d to unpack, waited %d s for reading and %d s for writing. "
+                                 + "%d to write, waited %d s for unpacking", blocks.get(), dictionary >> 20,
+                                 unpackers, waitedForReading.get() / 1_000_000_000, waitedForWriting.get() / 1_000_000_000,
+                                 writers, waitedForUnpacking.get() / 1_000_000_000);
+        }
+    }
 
     /** Has to be a multiple of {@link CallFilter#BLOCK}. */
     private static final int PIECE = 1 << 20;
@@ -56,7 +79,7 @@ public final class SetupUnpacker {
     /** Reading ahead takes a thread and some memory, which only pays off for a long chunk. */
     private static final long LONG_CHUNK = 32 << 20;
     /** For the unpacked data that LZMA looks back at, of all threads together, in steps of 64 KB. */
-    private static final int DICTIONARY_MEMORY = 512 * 16;
+    private static final int DICTIONARY_MEMORY = 1024 * 16;
 
     /** Some of the contents of a file, on the way from the thread that unpacks it to the one that writes it. */
     private static final class Piece {
@@ -118,6 +141,7 @@ public final class SetupUnpacker {
     private final AtomicInteger nextChunk = new AtomicInteger(), busyUnpackers = new AtomicInteger();
     private final AtomicLong done = new AtomicLong();
     private final Semaphore dictionaryMemory = new Semaphore(DICTIONARY_MEMORY, true);
+    private final Report report = new Report();
     private volatile Throwable problem;
     private volatile boolean isStopped;
 
@@ -135,15 +159,24 @@ public final class SetupUnpacker {
         empty = new ArrayBlockingQueue<>(4 * writers + 2 * unpackers);
         while (empty.remainingCapacity() > 0) empty.add(new Piece());
         busyUnpackers.set(unpackers);
-        for (int i = 0; i < unpackers; i++) threads.add(new Thread(() -> run(this::unpackChunks), "Unpacker " + i));
+        report.unpackers = unpackers;
+        report.writers = writers;
+        for (int i = 0; i < unpackers; i++) {
+            Thread unpacker = new Thread(() -> run(this::unpackChunks), "Unpacker " + i);
+            // The others wait for this most of the time
+            unpacker.setPriority(Thread.MAX_PRIORITY);
+            threads.add(unpacker);
+        }
         for (BlockingQueue<Piece> writer : this.writers) threads.add(new Thread(() -> run(() -> write(writer)), "Writer"));
     }
 
     /** Unpacks everything in the plan into a folder. If this fails or is stopped, a part of the files is there. */
-    public static void unpack(InnoSetup setup, InstallPlan plan, File root, Lzma lzma, int processors, Progress progress) throws IOException {
+    public static Report unpack(InnoSetup setup, InstallPlan plan, File root, Lzma lzma, int processors, Progress progress) throws IOException {
         if (setup.compression == InnoSetup.Compression.ZSTD) throw new InnoSetup.UnknownFormat("Zstandard");
         for (InstallPlan.Chunk chunk : plan.chunks) if (chunk.start().isEncrypted) throw new InnoSetup.UnknownFormat("encrypted");
-        new SetupUnpacker(setup, plan, root, lzma, processors).run(progress);
+        SetupUnpacker unpacker = new SetupUnpacker(setup, plan, root, lzma, processors);
+        unpacker.run(progress);
+        return unpacker.report;
     }
 
     private void run(Progress progress) throws IOException {
@@ -206,42 +239,64 @@ public final class SetupUnpacker {
     }
 
     private void unpackChunk(InstallPlan.Chunk chunk) throws IOException, InterruptedException {
-        InputStream packed = slices.read(chunk.start());
-        if (chunk.start().chunkSize > LONG_CHUNK) packed = new ReadAhead(packed);
-        byte[] properties = readProperties(chunk, packed);
-        // Nothing looks back further than the start of the chunk
-        long dictionary = properties == null ? 0 : Math.max(1 << 16, Math.min(dictionarySize(properties), chunk.unpackedSize()));
-        int memory = (int)Math.min((dictionary + 0xffff) >> 16, Integer.MAX_VALUE);
-        if (memory > DICTIONARY_MEMORY) throw new InnoSetup.UnknownFormat("dictionary of " + dictionary);
-        dictionaryMemory.acquire(memory);
-        try (InputStream in = properties == null ? open(chunk, packed) : lzma.open(packed, properties.length == 1, properties, (int)dictionary)) {
-            long position = 0;
-            byte[] skipped = null;
-            for (InstallPlan.Item item : chunk.items) {
-                // Files that aren't needed
-                while (position < item.location.offset) {
-                    if (skipped == null) skipped = new byte[1 << 16];
-                    position += read(in, skipped, (int)Math.min(skipped.length, item.location.offset - position));
+        boolean isLong = chunk.start().chunkSize > LONG_CHUNK;
+        try (InputStream packed = isLong ? new ReadAhead(slices.read(chunk.start()), report.waitedForReading) : slices.read(chunk.start())) {
+            byte[] properties = readProperties(chunk, packed);
+            if (properties == null) {
+                try (InputStream in = open(chunk, packed)) {
+                    unpackFiles(chunk, in);
                 }
-                BlockingQueue<Piece> writer = writers.get(0);
-                for (BlockingQueue<Piece> other : writers) if (other.size() < writer.size()) writer = other;
-                Output output = new Output(item, writer);
-                long left = item.location.size;
-                do {
-                    Piece piece = empty.take();
-                    piece.length = read(in, piece.data, (int)Math.min(PIECE, left));
-                    left -= piece.length;
-                    piece.output = output;
-                    piece.isLast = left == 0;
-                    writer.put(piece);
-                }
-                while (left > 0);
-                position = item.location.offset + item.location.size;
+                return;
+            }
+            report.dictionary = Math.max(report.dictionary, dictionarySize(properties));
+            // Nothing looks back further than the start of the chunk
+            limitDictionary(properties, chunk.unpackedSize());
+            int memory = (int)(dictionarySize(properties) + 0xffff >> 16);
+            if (memory > DICTIONARY_MEMORY) throw new InnoSetup.UnknownFormat("dictionary of " + dictionarySize(properties));
+            dictionaryMemory.acquire(memory);
+            try (InputStream in = lzma.open(properties.length == 1 ? new BlockCounter(packed, report.blocks) : packed, properties)) {
+                unpackFiles(chunk, in);
+            }
+            finally {
+                dictionaryMemory.release(memory);
             }
         }
-        finally {
-            dictionaryMemory.release(memory);
+    }
+
+    private void unpackFiles(InstallPlan.Chunk chunk, InputStream in) throws IOException, InterruptedException {
+        long position = 0;
+        byte[] skipped = null;
+        for (InstallPlan.Item item : chunk.items) {
+            // Files that aren't needed
+            while (position < item.location.offset) {
+                if (skipped == null) skipped = new byte[1 << 16];
+                position += read(in, skipped, (int)Math.min(skipped.length, item.location.offset - position));
+            }
+            BlockingQueue<Piece> writer = writers.get(0);
+            for (BlockingQueue<Piece> other : writers) if (other.size() < writer.size()) writer = other;
+            Output output = new Output(item, writer);
+            long left = item.location.size;
+            do {
+                Piece piece = take(empty, report.waitedForWriting);
+                piece.length = read(in, piece.data, (int)Math.min(PIECE, left));
+                left -= piece.length;
+                piece.output = output;
+                piece.isLast = left == 0;
+                writer.put(piece);
+            }
+            while (left > 0);
+            position = item.location.offset + item.location.size;
         }
+    }
+
+    /** Takes the next one from a queue, and adds up how long that took. */
+    static <T> T take(BlockingQueue<T> queue, AtomicLong waited) throws InterruptedException {
+        T next = queue.poll();
+        if (next != null) return next;
+        long start = System.nanoTime();
+        next = queue.take();
+        waited.addAndGet(System.nanoTime() - start);
+        return next;
     }
 
     /** Fills the first bytes of the buffer, all of them. */
@@ -264,7 +319,15 @@ public final class SetupUnpacker {
         return properties;
     }
 
-    private static long dictionarySize(byte[] properties) {
+    /** Changes the properties so that they ask for less memory, if this much is enough. */
+    static void limitDictionary(byte[] properties, long enough) {
+        enough = Math.max(1 << 16, enough);
+        if (dictionarySize(properties) <= enough) return;
+        if (properties.length == 5) ByteBuffer.wrap(properties).order(ByteOrder.LITTLE_ENDIAN).putInt(1, (int)enough);
+        else while (dictionarySize(new byte[]{(byte)(properties[0] - 1)}) >= enough) properties[0]--;
+    }
+
+    static long dictionarySize(byte[] properties) {
         if (properties.length == 1) return (2L | properties[0] & 1) << (properties[0] / 2 + 11);
         return ByteBuffer.wrap(properties).order(ByteOrder.LITTLE_ENDIAN).getInt(1) & 0xffffffffL;
     }
@@ -273,7 +336,13 @@ public final class SetupUnpacker {
         if (!chunk.start().isCompressed) return packed;
         switch (setup.compression) {
             case ZLIB:
-                return new InflaterInputStream(packed, new Inflater(), 1 << 16);
+                return new InflaterInputStream(packed, new Inflater(), 1 << 16) {
+                    @Override
+                    public void close() throws IOException {
+                        super.close();
+                        inf.end();
+                    }
+                };
             case BZIP2:
                 return new BZip2CompressorInputStream(packed);
             default:
@@ -285,7 +354,7 @@ public final class SetupUnpacker {
         List<Output> open = new ArrayList<>();
         try {
             while (true) {
-                Piece piece = writer.take();
+                Piece piece = take(writer, report.waitedForUnpacking);
                 if (piece.output == null) return;
                 if (!open.contains(piece.output)) open.add(piece.output);
                 piece.output.write(piece);

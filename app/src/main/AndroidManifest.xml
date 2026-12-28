@@ -62,6 +62,11 @@
             android:exported="false"
             android:screenOrientation="sensor" />
 
+        <!-- Installs the game while the player does something else -->
+        <service
+            android:name="com.aotr.launcher.UnpackService"
+            android:exported="false" />
+
         <!-- Needed for keep the container alive when in background or the device is locked. -->
         <service
             android:name="com.winlator.services.ForegroundService"

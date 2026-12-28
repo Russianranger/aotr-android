@@ -1,6 +1,8 @@
 package com.aotr.launcher.core;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -105,6 +107,11 @@ public final class GameFolder {
     public static boolean isUnfinished(File[] files) {
         File data = find(files, UNINSTALL_DATA, false);
         return data != null && data.length() == 0;
+    }
+
+    /** Makes a folder count as unfinished until {@link #forgetUnfinished}, in the same way as the installer. */
+    static void markUnfinished(File folder) throws IOException {
+        new FileOutputStream(new File(folder, UNINSTALL_DATA)).close();
     }
 
     /** For when the files that are missing after an unfinished installation come from elsewhere. */

@@ -68,7 +68,7 @@ public final class LauncherActivity extends AppCompatActivity {
         AppUtils.hideSystemUI(this);
         settings = new LauncherSettings(this);
         download = new GameDownload(this, settings, getString(R.string.launcher_download_title));
-        installation = new GameInstall(this, settings);
+        installation = new GameInstall(this, settings, this::useFolder);
 
         statusView = findViewById(R.id.launcher_status);
         folderView = findViewById(R.id.launcher_folder);
@@ -105,7 +105,7 @@ public final class LauncherActivity extends AppCompatActivity {
         super.onResume();
         findViewById(R.id.launcher_second_screen).setVisibility(SecondScreen.find(this) != null ? View.VISIBLE : View.GONE);
         refreshDownload();
-        installation.finish(this::useFolder);
+        installation.resume();
 
         File folder = settings.getGameFolder();
         if (folder != null) background.execute(() -> {
@@ -117,6 +117,7 @@ public final class LauncherActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         handler.removeCallbacks(refreshDownload);
+        installation.pause();
         super.onPause();
     }
 

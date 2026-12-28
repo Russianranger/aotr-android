@@ -2,8 +2,10 @@ package com.aotr.launcher.core;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Reads from another stream in a thread of its own, so that slow storage and a busy reader don't wait for each other. */
 final class ReadAhead extends InputStream {
@@ -17,11 +19,14 @@ final class ReadAhead extends InputStream {
     }
 
     private final BlockingQueue<Piece> empty = new ArrayBlockingQueue<>(PIECES), full = new ArrayBlockingQueue<>(PIECES);
+    private final AtomicLong waited;
     private volatile boolean isClosed;
     private Piece current;
     private int next;
 
-    ReadAhead(InputStream in) {
+    /** Adds up in the second parameter how long the reader had to wait. */
+    ReadAhead(InputStream in, AtomicLong waited) {
+        this.waited = waited;
         for (int i = 0; i < PIECES; i++) empty.add(new Piece());
         new Thread(() -> {
             try (InputStream source = in) {
@@ -67,11 +72,11 @@ final class ReadAhead extends InputStream {
                 empty.add(current);
             }
             try {
-                current = full.take();
+                current = SetupUnpacker.take(full, waited);
             }
             catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new java.io.InterruptedIOException();
+                throw new InterruptedIOException();
             }
             next = 0;
         }

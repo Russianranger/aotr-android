@@ -122,6 +122,15 @@ public final class InstallPlan {
         }
     }
 
+    /** The space that the files take up on storage which hands it out in blocks of this many bytes. */
+    public long sizeInBlocks(long block) {
+        long total = 0;
+        for (Chunk chunk : chunks) for (Item item : chunk.items) {
+            total += (item.location.size + block - 1) / block * block * item.paths.size();
+        }
+        return total;
+    }
+
     /** Whether a file takes the place of an earlier one with the same name, by the same rules as Inno Setup. */
     private static boolean isReplaced(InnoSetup setup, InnoSetup.FileEntry earlier, InnoSetup.FileEntry later) {
         if (earlier == null) return !later.onlyIfThere;

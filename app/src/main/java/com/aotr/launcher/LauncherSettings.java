@@ -16,6 +16,7 @@ final class LauncherSettings {
     private static final String DOWNLOAD = "download";
     private static final String INSTALLER = "installer";
     private static final String INSTALL_TARGET = "install_target";
+    private static final String INSTALL_IN_WINDOWS = "install_in_windows";
 
     private final SharedPreferences preferences;
 
@@ -74,11 +75,21 @@ final class LauncherSettings {
         return getFile(INSTALL_TARGET);
     }
 
-    void setInstallation(File installer, File target) {
+    /** Whether that installer runs in Windows. Otherwise the app unpacks it. */
+    boolean isInstallingInWindows() {
+        return preferences.getBoolean(INSTALL_IN_WINDOWS, false);
+    }
+
+    void setInstallation(File installer, File target, boolean inWindows) {
         preferences.edit()
-            .putString(INSTALLER, installer == null ? null : installer.getPath())
-            .putString(INSTALL_TARGET, target == null ? null : target.getPath())
+            .putString(INSTALLER, installer.getPath())
+            .putString(INSTALL_TARGET, target.getPath())
+            .putBoolean(INSTALL_IN_WINDOWS, inWindows)
             .apply();
+    }
+
+    void forgetInstallation() {
+        preferences.edit().remove(INSTALLER).remove(INSTALL_TARGET).remove(INSTALL_IN_WINDOWS).apply();
     }
 
     private File getFile(String name) {

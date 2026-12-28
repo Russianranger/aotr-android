@@ -396,7 +396,7 @@ public final class InnoSetup {
             this.file = file;
             long start = file.getFilePointer();
             byte[] header = new byte[13];
-            file.readFully(header);
+            file.readFully(header, 0, (int)Math.min(header.length, file.length() - start));
             ByteBuffer values = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
             // The size has 4 bytes in older versions and 8 in newer ones. The checksum shows which it is
             for (int bytes = 4; ; bytes += 4) {

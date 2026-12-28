@@ -96,17 +96,31 @@ jobs:
           echo mod > files/aotr/mod.big
           head -c 14000000 /dev/zero > files/bfme2/art.big
           echo "MZ made up" | tee files/AotR_Launcher.exe files/rotwk/game.dat > files/rotwk/lotrbfme2ep1.exe
+          # A second set that takes a while to unpack
+          cp -r files slow_files
+          mkdir slow_files/aotr/data
+          for i in $(seq 2000); do echo "number $i" > slow_files/aotr/data/file$i.ini; done
+          head -c 200000000 /dev/urandom > slow_files/bfme2/art.big
 
       - name: Build it with Inno Setup
         run: |
           iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
           [ -f "$iscc" ] || choco install innosetup -y --no-progress
           "$iscc" made_up_installer.iss
+          "$iscc" //Oslow_installer //DFiles=slow_files //DMethod=bzip/1 //DPart=60000000 made_up_installer.iss
 
       - uses: actions/upload-artifact@v6
         with:
           name: made-up-installer
           path: tools/made_up_game/installer
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: slow-installer
+          path: tools/made_up_game/slow_installer
+          compression-level: 0
+          retention-days: 7
           if-no-files-found: error
 
   try:
@@ -129,6 +143,11 @@ jobs:
           name: made-up-installer
           path: installer
 
+      - uses: actions/download-artifact@v7
+        with:
+          name: slow-installer
+          path: slow_installer
+
       - name: Start Android
         run: tools/start_android.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
 
@@ -147,7 +166,7 @@ jobs:
       - name: Try the launcher
         run: |
           if [ -f published.apk ]; then update="--published published.apk"; fi
-          python3 tools/try_launcher.py apk/*.apk --starter starter.exe --installer installer --screens screens $update 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+          python3 tools/try_launcher.py apk/*.apk --starter starter.exe --installer installer --slow slow_installer --screens screens $update 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
 
       - name: Show the result on the run page
         if: always()

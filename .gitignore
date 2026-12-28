@@ -8,7 +8,9 @@ try.log
 emulator.log
 screens/
 installer/
+slow_installer/
 tools/made_up_game/files/
+tools/made_up_game/slow_files/
 
 # Working folders of tools/try_installers.py and tools/installers/compile.sh
 /classes/

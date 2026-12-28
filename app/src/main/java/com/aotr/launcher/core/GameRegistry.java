@@ -20,6 +20,8 @@ public final class GameRegistry {
     /** Where the original games keep their values, each under its own name. */
     static final String ORIGINALS = "Software\\Wow6432Node\\Electronic Arts\\Electronic Arts\\";
     private static final String HIVE = "HKEY_LOCAL_MACHINE\\";
+    /** An optional file next to the game's three folders, with the values from an installation. */
+    public static final String EXPORT = "aotr.reg";
 
     private GameRegistry() {}
 
@@ -72,6 +74,34 @@ public final class GameRegistry {
             RegistryValue.text(BATTLE_2, "UserDataLeafName", OptionsIni.FOLDER),
             RegistryValue.number(BATTLE_2, "Version", 0x00010006)
         );
+    }
+
+    /** Writes values the way Windows exports them, for {@link #fromExport}. */
+    static String export(List<RegistryValue> values) {
+        StringBuilder text = new StringBuilder("Windows Registry Editor Version 5.00\r\n");
+        String key = null;
+        for (RegistryValue value : values) {
+            if (!value.key.equals(key)) text.append("\r\n[").append(HIVE).append(value.key).append("]\r\n");
+            key = value.key;
+            text.append(value.name == null ? "@" : quote(value.name)).append('=');
+            switch (value.type) {
+                case TEXT:
+                    text.append(quote(value.data));
+                    break;
+                case NUMBER:
+                    text.append("dword:").append(value.data);
+                    break;
+                case BINARY:
+                    text.append("hex:").append(value.data.replaceAll("(..)(?!$)", "$1,"));
+                    break;
+            }
+            text.append("\r\n");
+        }
+        return text.toString();
+    }
+
+    private static String quote(String text) {
+        return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 
     /**

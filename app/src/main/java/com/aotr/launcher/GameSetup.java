@@ -43,8 +43,6 @@ final class GameSetup {
     private static final String OWN_CONTAINER = "aotrLauncher";
     private static final String SETTINGS_VERSION = "2";
     private static final String REGISTRY_STATE = "aotrRegistry";
-    /** An optional registry export from a working install, next to the game's three folders. */
-    static final String REGISTRY_EXPORT = "aotr.reg";
     private static final String APP_DATA = "AppData/Roaming/" + OptionsIni.FOLDER;
     private static final String APP_DATA_WINDOWS = "C:\\users\\" + RootFS.USER + "\\" + APP_DATA.replace('/', '\\');
 
@@ -163,7 +161,7 @@ final class GameSetup {
     }
 
     private static void writeRegistry(Container container, File gameRoot) {
-        List<RegistryValue> values = GameRegistry.forGame(FileUtils.read(new File(gameRoot, REGISTRY_EXPORT)), APP_DATA_WINDOWS);
+        List<RegistryValue> values = GameRegistry.forGame(FileUtils.read(new File(gameRoot, GameRegistry.EXPORT)), APP_DATA_WINDOWS);
         String state = Integer.toHexString(values.toString().hashCode());
         if (state.equals(container.getExtra(REGISTRY_STATE))) return;
 

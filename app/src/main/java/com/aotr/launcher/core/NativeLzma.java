@@ -15,22 +15,11 @@ public final class NativeLzma extends InputStream {
     private int next, length;
     private long unpacker;
 
-    /** Fits {@link SetupUnpacker.Lzma}. The properties are what comes before the packed data: one byte in version 2, five in version 1. */
-    public NativeLzma(InputStream packed, byte[] properties, int dictionarySize) throws IOException {
+    /** Fits {@link SetupUnpacker.Lzma}. */
+    public NativeLzma(InputStream packed, byte[] properties) throws IOException {
         this.packed = packed;
-        unpacker = create(withDictionary(properties, dictionarySize));
+        unpacker = create(properties);
         if (unpacker == 0) throw new IOException("Not enough memory to unpack");
-    }
-
-    /** The decoder takes as much memory as the properties say, so this puts in what is really needed. */
-    static byte[] withDictionary(byte[] properties, int size) {
-        byte[] result = properties.clone();
-        if (properties.length == 1) {
-            result[0] = 0;
-            while (((2L | result[0] & 1) << (result[0] / 2 + 11)) < size) result[0]++;
-        }
-        else for (int i = 0; i < 4; i++) result[1 + i] = (byte)(size >> 8 * i);
-        return result;
     }
 
     @Override
