@@ -3,7 +3,6 @@ package com.aotr.launcher.core;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayDeque;
-import java.util.Collection;
 import java.util.Deque;
 import java.util.Locale;
 
@@ -44,19 +43,6 @@ public final class CaseMarkers {
             if (!isMarked) mark(folder);
         }
         return true;
-    }
-
-    /** Creates these folders and marks them, for files that a Windows program is going to put there. */
-    public static void create(File root, Collection<String> paths) {
-        root.mkdirs();
-        if (!canMark(root)) return;
-        for (String path : paths) {
-            for (int end = path.indexOf('/'); ; end = path.indexOf('/', end + 1)) {
-                File folder = new File(root, end == -1 ? path : path.substring(0, end));
-                if (folder.mkdir()) mark(folder);
-                if (end == -1) break;
-            }
-        }
     }
 
     /** Marks the folder itself, and finds the marker again under another spelling. If that fails, it takes it away. */

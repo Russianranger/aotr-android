@@ -48,6 +48,18 @@ static void read_registry(const char *title, const char *key, const char *name) 
     else say(title, data);
 }
 
+/* The serial number is made up, but it stays out of the log anyway. */
+static void read_serial(const char *title, const char *key) {
+    char first[64] = "", second[64] = "", name[256];
+    DWORD size = sizeof(first) - 1;
+    snprintf(name, sizeof(name), "SOFTWARE\\AotR\\Standalone\\%s\\ergc", key);
+    RegGetValueA(HKEY_LOCAL_MACHINE, name, NULL, RRF_RT_REG_SZ, NULL, first, &size);
+    size = sizeof(second) - 1;
+    snprintf(name, sizeof(name), "SOFTWARE\\Electronic Arts\\Electronic Arts\\%s\\ergc", key);
+    RegGetValueA(HKEY_LOCAL_MACHINE, name, NULL, RRF_RT_REG_SZ, NULL, second, &size);
+    say(title, strlen(first) == 20 && strcmp(first, second) == 0 ? "20 letters, the same in both places" : "wrong");
+}
+
 static void read_settings(void) {
     char path[MAX_PATH], line[256], found[256] = "missing";
     FILE *file;
@@ -270,6 +282,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     read_registry("Engine InstallPath", engine, "InstallPath");
     read_registry("Engine Version", engine, "Version");
     read_registry("Original InstallPath", original, "InstallPath");
+    read_registry("Second game", "SOFTWARE\\AotR\\Standalone\\The Battle for Middle-earth II\\lotrbfme2.exe", "Path");
+    read_serial("Serial number", "The Lord of the Rings, The Rise of the Witch-king");
+    read_serial("Second serial number", "The Battle for Middle-earth II");
     read_settings();
     say_number("Screen width", GetSystemMetrics(SM_CXSCREEN));
     say_number("Screen height", GetSystemMetrics(SM_CYSCREEN));

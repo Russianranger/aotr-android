@@ -46,15 +46,6 @@ public class CaseMarkersTest {
         // On a Mac or in Windows the storage does ignore it
         if (new File(folder.getRoot(), "AOTR").exists()) return;
         assertFalse(CaseMarkers.add(folder.getRoot()));
-        CaseMarkers.create(folder.getRoot(), Arrays.asList("aotr/data"));
         assertEquals("[aotr]", Arrays.toString(folder.getRoot().list()));
-    }
-
-    @Test
-    public void createsFoldersForAnInstaller() throws IOException {
-        ignoreCase();
-        folder.newFolder("rotwk");
-        CaseMarkers.create(folder.getRoot(), Arrays.asList("aotr/data/sounds", "aotr/data/ini", "bfme2"));
-        for (String path : Arrays.asList("", "aotr", "aotr/data", "aotr/data/sounds", "aotr/data/ini", "bfme2")) assertTrue(path, isMarked(path));
     }
 }

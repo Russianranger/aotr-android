@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -107,7 +109,9 @@ public final class Unpacking {
             return !isStopped;
         });
         done = plan.size;
-        if (!plan.registry.isEmpty()) create(new File(target, GameRegistry.EXPORT), GameRegistry.export(plan.registry).getBytes(StandardCharsets.UTF_8));
+        List<RegistryValue> registry = new ArrayList<>(plan.registry);
+        registry.add(GameRegistry.version(setup.appVersion));
+        create(new File(target, GameRegistry.EXPORT), GameRegistry.export(registry).getBytes(StandardCharsets.UTF_8));
         GameFolder.forgetUnfinished(target);
         return State.DONE;
     }

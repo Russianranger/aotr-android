@@ -6,12 +6,25 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.nio.charset.StandardCharsets;
+
 public class OptionsIniTest {
     @Test
     public void writesWhatTheGameReads() {
-        String text = OptionsIni.defaults(1280, 720).toString();
+        String text = OptionsIni.defaults(null, 1280, 720).toString();
         assertTrue(text.contains("Resolution = 1280 720\r\n"));
         assertTrue(text.contains("HasSeenLogoMovies = yes\r\n"));
+    }
+
+    @Test
+    public void startsFromTheInstallersFile() {
+        byte[] file = "ScrollFactor = 75\r\nUnitDecals = yes\r\nModelLOD = UltraHigh\r\nResolution = 1920 1080\r\n".getBytes(StandardCharsets.US_ASCII);
+        OptionsIni options = OptionsIni.defaults(file, 1280, 720);
+        assertEquals("75", options.get("ScrollFactor"));
+        assertEquals("yes", options.get("UnitDecals"));
+        assertEquals("Medium", options.get("ModelLOD"));
+        assertEquals("1280 720", options.get("Resolution"));
+        assertEquals("yes", options.get("HasSeenLogoMovies"));
     }
 
     @Test
@@ -23,7 +36,7 @@ public class OptionsIniTest {
 
     @Test
     public void readsBackItsOwnFile() {
-        String text = OptionsIni.defaults(1280, 720).toString();
+        String text = OptionsIni.defaults(null, 1280, 720).toString();
         assertEquals(text, OptionsIni.parse(text).toString());
         assertNull(OptionsIni.parse("").get("Resolution"));
     }

@@ -1,5 +1,6 @@
 package com.aotr.launcher.core;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -14,34 +15,37 @@ public final class OptionsIni {
 
     private final Map<String, String> values = new LinkedHashMap<>();
 
-    /** Settings that favor a steady frame rate over looks, for a first start on a handheld. */
-    public static OptionsIni defaults(int width, int height) {
-        OptionsIni options = new OptionsIni();
-        options.set("AllHealthBars", "no");
-        options.set("AlternateMouseSetup", "no");
-        options.set("AmbientVolume", "60");
+    /**
+     * Settings that favor a steady frame rate over looks, for a first start on a handheld. Everything that has
+     * nothing to do with that comes from the file in the mod's installer. The file is null if there isn't one.
+     */
+    public static OptionsIni defaults(byte[] fromInstaller, int width, int height) {
+        OptionsIni options = fromInstaller == null ? new OptionsIni() : parse(new String(fromInstaller, StandardCharsets.ISO_8859_1));
+        options.values.putIfAbsent("AllHealthBars", "no");
+        options.values.putIfAbsent("AlternateMouseSetup", "no");
+        options.values.putIfAbsent("AmbientVolume", "60");
         options.set("AnimationLOD", "Low");
-        options.set("AudioLOD", "High");
-        options.set("Brightness", "50");
+        options.values.putIfAbsent("AudioLOD", "High");
+        options.values.putIfAbsent("Brightness", "50");
         options.set("DecalLOD", "Low");
         options.set("EffectsLOD", "Low");
-        options.set("FlashTutorial", "0");
-        options.set("HasSeenLogoMovies", "yes");
+        options.values.putIfAbsent("FlashTutorial", "0");
+        options.values.putIfAbsent("HasSeenLogoMovies", "yes");
         options.set("IdealStaticGameLOD", "Medium");
-        options.set("IsThreadedLoad", "yes");
+        options.values.putIfAbsent("IsThreadedLoad", "yes");
         options.set("ModelLOD", "Medium");
-        options.set("MovieVolume", "80");
-        options.set("MusicVolume", "60");
-        options.set("SFXVolume", "80");
-        options.set("ScrollFactor", "50");
+        options.values.putIfAbsent("MovieVolume", "80");
+        options.values.putIfAbsent("MusicVolume", "60");
+        options.values.putIfAbsent("SFXVolume", "80");
+        options.values.putIfAbsent("ScrollFactor", "50");
         options.set("ShaderLOD", "Medium");
         options.set("ShadowLOD", "Low");
         options.set("StaticGameLOD", "Custom");
         options.set("TerrainLOD", "Medium");
         options.set("TextureQualityLOD", "Medium");
-        options.set("TimesInGame", "1");
-        options.set("UseEAX3", "no");
-        options.set("VoiceVolume", "80");
+        options.values.putIfAbsent("TimesInGame", "1");
+        options.values.putIfAbsent("UseEAX3", "no");
+        options.values.putIfAbsent("VoiceVolume", "80");
         options.set("WaterLOD", "Low");
         options.setResolution(width, height);
         return options;

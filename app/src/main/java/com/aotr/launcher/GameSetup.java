@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.aotr.launcher.core.CaseMarkers;
 import com.aotr.launcher.core.GameDrive;
 import com.aotr.launcher.core.GameRegistry;
+import com.aotr.launcher.core.InstallPlan;
 import com.aotr.launcher.core.InstallScript;
 import com.aotr.launcher.core.OptionsIni;
 import com.aotr.launcher.core.RegistryValue;
@@ -29,6 +30,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
@@ -45,6 +47,7 @@ final class GameSetup {
     private static final String OWN_CONTAINER = "aotrLauncher";
     private static final String SETTINGS_VERSION = "2";
     private static final String REGISTRY_STATE = "aotrRegistry";
+    private static final String REGISTRY_INSTALLATION = "aotrInstallation";
     private static final String APP_DATA = "AppData/Roaming/" + OptionsIni.FOLDER;
     private static final String APP_DATA_WINDOWS = "C:\\users\\" + RootFS.USER + "\\" + APP_DATA.replace('/', '\\');
 
@@ -75,7 +78,7 @@ final class GameSetup {
             applyFpsSetting(container);
             writeRegistry(container, gameRoot);
             container.saveData();
-            writeOptions(container);
+            writeSettings(container, gameRoot);
             return writeShortcut(container, title, program, arguments);
         });
     }
@@ -83,6 +86,8 @@ final class GameSetup {
     /** The same for the mod's installer. The target is a folder that doesn't exist yet. */
     void prepareInstall(File installer, File target, Callback<Intent> onPrepared) {
         configure(onPrepared, (container) -> {
+            // LauncherApp marks the folders while the installer creates them
+            trustMarkers(activity);
             String drives = GameDrive.withGame(container.getDrives(), target.getParentFile());
             container.setDrives(GameDrive.with(drives, InstallScript.SOURCE_DRIVE, installer.getParentFile()));
             // The installer replaces some of our registry values, so the next start has to write them again
@@ -100,6 +105,18 @@ final class GameSetup {
     /** Makes sure that the markers from CaseMarkers have their full effect. Needs the Windows layer. */
     static boolean trustMarkers(Context context) {
         return WinePatch.apply(new File(RootFS.find(context).getRootDir(), WinePatch.LIBRARY));
+    }
+
+    /**
+     * An installer that ran in Windows put its settings file where the game looks for it. That is meant for a PC,
+     * so this moves it to where the next start takes it from, together with the settings for a handheld.
+     */
+    static void moveSettings(Context context, File gameRoot) {
+        Container container = findContainer(new ContainerManager(context));
+        File options = container == null ? null : new File(container.getUserDir(), APP_DATA + "/" + OptionsIni.FILE);
+        File folder = new File(gameRoot, InstallPlan.APP_DATA);
+        if (options == null || !options.isFile() || !folder.isDirectory() && !folder.mkdirs()) return;
+        if (FileUtils.copy(options, new File(folder, OptionsIni.FILE))) options.delete();
     }
 
     /** Where the last run of the installer left its results. */
@@ -171,8 +188,13 @@ final class GameSetup {
 
     private static void writeRegistry(Container container, File gameRoot) {
         List<RegistryValue> values = GameRegistry.forGame(FileUtils.read(new File(gameRoot, GameRegistry.EXPORT)), APP_DATA_WINDOWS);
+        // The mod's launcher changes the version when it updates the game. After that, ours only counts for another installation
+        String installation = gameRoot.getPath();
+        for (RegistryValue value : values) if (GameRegistry.isVersion(value)) installation += " " + value.data;
+        boolean isKnown = installation.equals(container.getExtra(REGISTRY_INSTALLATION));
+        if (isKnown) values.removeIf(GameRegistry::isVersion);
         String state = Integer.toHexString(values.toString().hashCode());
-        if (state.equals(container.getExtra(REGISTRY_STATE))) return;
+        if (isKnown && state.equals(container.getExtra(REGISTRY_STATE))) return;
 
         try (WineRegistryEditor editor = new WineRegistryEditor(new File(container.getRootDir(), ".wine/system.reg"))) {
             for (RegistryValue value : values) {
@@ -188,17 +210,41 @@ final class GameSetup {
                         break;
                 }
             }
+            for (String[] keys : GameRegistry.SERIAL_KEYS) {
+                String serial = editor.getStringValue(keys[0], null, "");
+                if (serial.isEmpty()) serial = GameRegistry.makeUpSerial(new SecureRandom());
+                for (String key : keys) editor.setStringValue(key, null, serial);
+            }
         }
+        container.putExtra(REGISTRY_INSTALLATION, installation);
         container.putExtra(REGISTRY_STATE, state);
     }
 
-    /** Only for the first start: after that the file belongs to the game and the player. */
-    private static void writeOptions(Container container) {
-        File file = new File(container.getUserDir(), APP_DATA + "/" + OptionsIni.FILE);
-        if (file.isFile()) return;
-        file.getParentFile().mkdirs();
-        String[] size = Container.DEFAULT_SCREEN_SIZE.split("x");
-        FileUtils.writeString(file, OptionsIni.defaults(Integer.parseInt(size[0]), Integer.parseInt(size[1])).toString());
+    /** Puts the settings files that the installer brought along where Windows looks for them, unless there are some already. */
+    private static void writeSettings(Container container, File gameRoot) {
+        File folder = new File(container.getUserDir(), APP_DATA);
+        File fromInstaller = new File(gameRoot, InstallPlan.APP_DATA);
+        // For the first start only: after that the file belongs to the game and the player
+        File options = new File(folder, OptionsIni.FILE);
+        if (!options.isFile()) {
+            folder.mkdirs();
+            String[] size = Container.DEFAULT_SCREEN_SIZE.split("x");
+            byte[] base = FileUtils.read(new File(fromInstaller, OptionsIni.FILE));
+            FileUtils.writeString(options, OptionsIni.defaults(base, Integer.parseInt(size[0]), Integer.parseInt(size[1])).toString());
+        }
+        copyMissing(fromInstaller, folder);
+    }
+
+    private static void copyMissing(File from, File to) {
+        File[] files = from.listFiles();
+        if (files != null) for (File file : files) {
+            File target = new File(to, file.getName());
+            if (file.isDirectory()) copyMissing(file, target);
+            else if (!target.exists() && !file.getName().startsWith(".")) {
+                to.mkdirs();
+                FileUtils.copy(file, target);
+            }
+        }
     }
 
     private File writeShortcut(Container container, String title, String program, String arguments) {

@@ -8,6 +8,7 @@ import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Random;
 
 public class GameRegistryTest {
     private static final String APP_DATA = "C:\\users\\xuser\\AppData\\Roaming\\Age of the Ring";
@@ -85,7 +86,7 @@ public class GameRegistryTest {
         assertEquals("From the export", "10.0", find(values, KEY, "Version").data);
         assertEquals("G:\\rotwk\\", find(values, GameRegistry.WITCH_KING, "InstallPath").data);
         assertEquals("From the defaults", "Age of the Ring", find(values, GameRegistry.WITCH_KING, "UserDataLeafName").data);
-        assertEquals("G:\\bfme2\\", find(values, GameRegistry.BATTLE_2, "InstallPath").data);
+        assertEquals("G:\\bfme2", find(values, GameRegistry.BATTLE_2, "InstallPath").data);
 
         int paths = 0;
         for (RegistryValue value : values) if (value.key.equalsIgnoreCase(GameRegistry.WITCH_KING) && "InstallPath".equals(value.name)) paths++;
@@ -107,7 +108,16 @@ public class GameRegistryTest {
         List<RegistryValue> values = GameRegistry.defaults(APP_DATA);
         assertEquals("G:\\aotr", find(values, GameRegistry.AOTR, "InstallPath").data);
         assertEquals("Age of the Ring", find(values, GameRegistry.WITCH_KING, "UserDataLeafName").data);
+        assertEquals("G:\\bfme2\\lotrbfme2.exe", find(values, GameRegistry.BATTLE_2 + "\\lotrbfme2.exe", null).data);
         assertNotNull(find(values, GameRegistry.BATTLE_2, "InstallPath"));
         for (RegistryValue value : values) assertTrue(value.key, value.key.startsWith(KEY));
+    }
+
+    @Test
+    public void makesUpSerialsLikeTheInstaller() {
+        String serial = GameRegistry.makeUpSerial(new Random(1));
+        assertTrue(serial, serial.matches("[A-Z0-9]{20}"));
+        assertEquals("Software\\Wow6432Node\\AotR\\Standalone\\The Lord of the Rings, The Rise of the Witch-king\\ergc", GameRegistry.SERIAL_KEYS[0][0]);
+        assertEquals("Software\\Wow6432Node\\Electronic Arts\\Electronic Arts\\The Battle for Middle-earth II\\ergc", GameRegistry.SERIAL_KEYS[1][1]);
     }
 }

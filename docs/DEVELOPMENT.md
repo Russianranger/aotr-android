@@ -59,7 +59,7 @@ The app unpacks the installer itself, without Windows:
 
 On our Arm test machine, unpacking 15,000 files from an installer of 298 MB takes 6 seconds with 7-Zip's decoder, 8 without its part for Arm processors, and 18 in Java.
 
-A folder with an empty `unins000.dat` holds an unfinished installation. The launcher doesn't take it for a copy of the game, and deletes it when the installation starts again. Both ways of installing use this file.
+Until an installation is done, its folder holds a file named `.aotr-unfinished`. The launcher doesn't take such a folder for a copy of the game, and deletes it when the installation starts again. The same goes for a folder with an empty `unins000.dat`, which an interrupted installer leaves behind.
 
 ### If the app can't read an installer
 
@@ -76,13 +76,40 @@ To add a new version of Inno Setup:
 
 The mod has many thousands of files in some folders. That made Windows programs very slow here, and the installer most of all.
 
-Windows ignores upper and lower case in names. If a program asks for a file that isn't there, Wine reads the whole folder, to see if it is there under another spelling. Android's shared storage goes through a slow extra layer (FUSE), which makes that expensive. Creating a file the way the installer does takes four or five such searches.
+Windows ignores upper and lower case in names. If a program asks for a file that isn't there, Wine reads the whole folder, to see if it is there under another spelling. Android's shared storage goes through a slow extra layer (FUSE), which makes that expensive. Creating a file the way the installer does takes several such searches.
 
 $TABLE$
 
-Android's shared storage ignores upper and lower case by itself, so those searches never find anything. Wine only knows that about folders that hold a file named `.ciopfs`, which comes from another file system with the same habit. `CaseMarkers` puts an empty file with that name in each of the game's folders before the first start, and again after an update. It first checks that the storage really works this way.
+Android's shared storage ignores upper and lower case by itself, so these searches never find anything. Wine only knows that about folders that hold a file named `.ciopfs`, which comes from another file system with the same habit. So before a start:
 
-Nothing else depends on these files. Deleting them only makes the game slower to find its own.
+- `CaseMarkers` puts an empty file with that name in each of the game's folders. It first checks that the storage really works this way. It does this once, and again after an update.
+- `WinePatch` changes two decisions in Wine's `ntdll.so`. By itself, Wine still reads marked folders for names of up to eight letters, and when a program lists a single file.
+
+Winlator doesn't publish the source of its Wine, so `WinePatch` changes the finished library. It leaves any other version of the library alone. In [Wine's source](https://github.com/wine-mirror/wine/blob/wine-10.10/dlls/ntdll/unix/file.c), the changes look like this:
+
+```diff
+ static NTSTATUS find_file_in_dir( ... )
+     is_name_8_dot_3 = is_legal_8dot3_name( name, length );
+-#ifndef VFAT_IOCTL_READDIR_BOTH
+     is_name_8_dot_3 = is_name_8_dot_3 && length >= 8 && name[4] == '~';
+-#endif
+     ...
+-#ifdef VFAT_IOCTL_READDIR_BOTH
+-    /* asks a FAT disk for its short names, which Android doesn't allow */
+-#endif
+
+ static NTSTATUS read_directory_data_stat( ... )
+-    if (!get_dir_case_sensitivity( AT_FDCWD, "." )) return STATUS_NO_SUCH_FILE;
+-    if (stat( unix_name, &st ) == -1) return STATUS_NO_SUCH_FILE;
++    if (stat( unix_name, &st ) == -1)
++    {
++        /* this makes the caller read the whole folder */
++        if (get_dir_case_sensitivity( AT_FDCWD, "." ) || unix_name[4] == '~') return STATUS_NO_SUCH_FILE;
++        return STATUS_SUCCESS;  /* with an empty list */
++    }
+```
+
+Nothing else depends on the markers. Without them, everything works as before, only slower. If a new version of Winlator brings another `ntdll.so`, the try-out fails at "Windows quickly finds out that a file isn't there".
 
 To measure this again, run [Measure on Android](https://github.com/Russianranger/aotr-android/actions/workflows/measure.yml) with the id of a build's run.
 
@@ -159,7 +186,7 @@ Nothing is published by itself. `.github/workflows/publish.yml` puts one build o
 
 | Check | What it covers | How |
 | --- | --- | --- |
-| Unit tests | Folder check, search, ZIP, unpacking an installer, registry, settings file, drives, start command and keyboard table | `./gradlew testDebugUnitTest` |
+| Unit tests | Folder check, search, ZIP, unpacking an installer, folder markers, registry, settings file, drives, start command and keyboard table | `./gradlew testDebugUnitTest` |
 | Real installers | Unpacking installers from 15 versions of Inno Setup, compared with what they do in Windows | Runs when that code changes. `.github/workflows/installers.yml` |
 | Try-out on Android 13 | The whole app up to and including Windows programs, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
 | SD card on Android 14 | Finding the installer on an SD card, choosing between the card and the device, and installing to the card | Runs after every build, on an emulator. `tools/try_card.py` |

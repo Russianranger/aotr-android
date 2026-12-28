@@ -45,7 +45,6 @@ public class InstallPlanTest {
         assertEquals(4, plan.files);
         assertEquals(15, plan.size);
         assertEquals("[aotr/Maps]", plan.folders.toString());
-        assertEquals("[aotr/Maps, aotr]", plan.listFolders().toString());
         assertEquals(4 * 4096, plan.sizeInBlocks(4096));
         assertEquals("[Files that aren't chosen by default: 3, such as {app}\\extras.big, {app}\\rare.txt, {app}\\german.txt, "
                      + "Files with a condition we can't check: 1, such as IsSomething, Programs it runs: 1, such as {app}\\redist\\setup.exe]",
@@ -57,11 +56,15 @@ public class InstallPlanTest {
         InstallPlan plan = plan(installer()
             .add("{tmp}\\helper.dll", "1", MadeUpInstaller.NOT_COPIED)
             .add("{userappdata}\\Options.ini", "1")
+            .add("{userappdata}\\Age of the Ring\\Options.ini", "1")
+            .add("{code:getAOTRRoamingDir}\\Launcher Files\\settings.ini", "1")
+            .add("{code:getAOTRRoamingDir}\\..\\other.ini", "1")
             .add("{app}\\{code:Folder}\\file.txt", "1")
             .add("{app}\\..\\file.txt", "1")
             .add("{app}\\with {{braces}.txt", "1"));
-        assertEquals("[with {braces}.txt 1]", describe(plan));
-        assertTrue(plan.notes.get(0), plan.notes.get(0).startsWith("Files for other places: 3, such as {userappdata}\\Options.ini"));
+        // The game's settings wait inside its folder for the first start
+        assertEquals("[.aotr-appdata/Options.ini 1, .aotr-appdata/Launcher Files/settings.ini 1, with {braces}.txt 1]", describe(plan));
+        assertTrue(plan.notes.get(0), plan.notes.get(0).startsWith("Files for other places: 4, such as {userappdata}\\Options.ini"));
     }
 
     @Test

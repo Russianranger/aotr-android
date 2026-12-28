@@ -21,6 +21,10 @@ import java.util.function.Predicate;
 public final class InstallPlan {
     /** The constant for the folder the game goes to. */
     private static final String GAME = "{app}";
+    /** The folder for the game's settings and saves in Windows. The installer's own program works out the first one. */
+    private static final String[] SETTINGS = {"{code:getAOTRRoamingDir}", "{userappdata}\\" + OptionsIni.FOLDER};
+    /** Where files for that folder wait, inside the game's folder, until there is a Windows to put them in. */
+    public static final String APP_DATA = ".aotr-appdata";
     private static final int MOST_EXAMPLES = 5;
 
     /** The contents of a file, and the paths inside the game's folder where they go. Usually just one. */
@@ -74,7 +78,7 @@ public final class InstallPlan {
                 continue;
             }
             if (!file.conditions.check.isEmpty()) note("Files with a condition we can't check", file.conditions.check);
-            String path = inGame(file.target);
+            String path = locate(file.target);
             if (path == null) {
                 note("Files for other places", file.target);
                 continue;
@@ -122,16 +126,6 @@ public final class InstallPlan {
         }
     }
 
-    /** All folders that the files are in. */
-    public Set<String> listFolders() {
-        Set<String> result = new LinkedHashSet<>(folders);
-        for (Chunk chunk : chunks) for (Item item : chunk.items) for (String path : item.paths) {
-            int slash = path.lastIndexOf('/');
-            if (slash != -1) result.add(path.substring(0, slash));
-        }
-        return result;
-    }
-
     /** The space that the files take up on storage which hands it out in blocks of this many bytes. */
     public long sizeInBlocks(long block) {
         long total = 0;
@@ -168,6 +162,16 @@ public final class InstallPlan {
         return (conditions) -> Condition.isMet(conditions.components, (name) -> chosen.contains("component " + name))
             && Condition.isMet(conditions.tasks, (name) -> chosen.contains("task " + name))
             && Condition.isMet(conditions.languages, (name) -> chosen.contains("language " + name));
+    }
+
+    /** Where a file goes, inside the game's folder. Null if it belongs somewhere else. */
+    private static String locate(String target) {
+        for (String folder : SETTINGS) {
+            if (!target.regionMatches(true, 0, folder + "\\", 0, folder.length() + 1)) continue;
+            String path = inGame(GAME + target.substring(folder.length()));
+            return path == null ? null : APP_DATA + "/" + path;
+        }
+        return inGame(target);
     }
 
     /** Turns {app}\aotr\data into aotr/data. Null if it is somewhere else, or not known here. */

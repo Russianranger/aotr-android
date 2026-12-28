@@ -92,7 +92,9 @@ jobs:
 
       - name: Make files to install
         run: |
-          mkdir -p files/aotr files/bfme2 files/rotwk
+          mkdir -p files/aotr files/bfme2 files/rotwk "files/settings/Launcher Files/config"
+          printf 'MadeUpSetting = 7\r\nResolution = 1920 1080\r\n' > files/settings/Options.ini
+          echo "made=up" > "files/settings/Launcher Files/config/aotr_settings.ini"
           echo mod > files/aotr/mod.big
           head -c 14000000 /dev/zero > files/bfme2/art.big
           echo "MZ made up" | tee files/AotR_Launcher.exe files/rotwk/game.dat > files/rotwk/lotrbfme2ep1.exe

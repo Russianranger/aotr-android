@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * The registry values the mod's installer writes on a PC. A copied game folder doesn't bring them
@@ -20,14 +21,18 @@ public final class GameRegistry {
     /** Where the original games keep their values, each under its own name. */
     static final String ORIGINALS = "Software\\Wow6432Node\\Electronic Arts\\Electronic Arts\\";
     private static final String HIVE = "HKEY_LOCAL_MACHINE\\";
+    private static final String BATTLE_2_STARTER = "lotrbfme2.exe";
+    private static final String VERSION = "Version";
+    private static final String SERIAL = "\\ergc";
+    private static final String SERIAL_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     /** An optional file next to the game's three folders, with the values from an installation. */
     public static final String EXPORT = "aotr.reg";
 
     private GameRegistry() {}
 
     /**
-     * Everything to write before a start: our own reconstruction, corrected by an export from a
-     * working install if there is one.
+     * Everything to write before a start: what the installer writes, corrected by an export from an
+     * installation if there is one.
      */
     public static List<RegistryValue> forGame(byte[] export, String appDataFolder) {
         Map<String, RegistryValue> values = new LinkedHashMap<>();
@@ -37,9 +42,11 @@ public final class GameRegistry {
         // The mod's own launcher is said to fill in the original games' keys while it runs. We start
         // the game without it, so they get the same values. Nothing else in our container uses them.
         for (RegistryValue value : new ArrayList<>(values.values())) {
-            if (value.key.regionMatches(true, 0, STANDALONE, 0, STANDALONE.length())) {
-                put(values, value.withKey(ORIGINALS + value.key.substring(STANDALONE.length())));
-            }
+            if (!value.key.regionMatches(true, 0, STANDALONE, 0, STANDALONE.length())) continue;
+            RegistryValue original = value.withKey(ORIGINALS + value.key.substring(STANDALONE.length()));
+            // There, this path ends with a backslash
+            if ("InstallPath".equalsIgnoreCase(value.name)) original = original.withText(trimSlash(value.data) + "\\");
+            put(values, original);
         }
         return new ArrayList<>(values.values());
     }
@@ -49,31 +56,53 @@ public final class GameRegistry {
         values.put((value.key + "\n" + value.name).toLowerCase(Locale.ENGLISH), value);
     }
 
-    /**
-     * Our best reconstruction. StandalonePath, InstallPath, AppDataPath and UserDataLeafName are
-     * read by other tools for the mod. The rest, and the whole key for the second game, follow the
-     * original games' keys and still have to be compared with a real install.
-     */
+    /** The same values as the installer of version 9.2.0 writes, for our drive. */
     public static List<RegistryValue> defaults(String appDataFolder) {
         return Arrays.asList(
             RegistryValue.text(AOTR, "StandalonePath", GameDrive.path()),
             RegistryValue.text(AOTR, "InstallPath", GameDrive.path(GameFolder.MOD)),
             RegistryValue.text(AOTR, "AppDataPath", appDataFolder),
 
-            RegistryValue.text(WITCH_KING, "InstallPath", GameDrive.path(GameFolder.ENGINE, "")),
-            RegistryValue.text(WITCH_KING, "Language", "english"),
+            RegistryValue.text(WITCH_KING, "InstallPath", GameDrive.path(GameFolder.ENGINE)),
+            RegistryValue.text(WITCH_KING, "Language", "English"),
             RegistryValue.number(WITCH_KING, "MapPackVersion", 0x00010000),
             RegistryValue.number(WITCH_KING, "UseLocalUserMaps", 0),
             RegistryValue.text(WITCH_KING, "UserDataLeafName", OptionsIni.FOLDER),
-            RegistryValue.number(WITCH_KING, "Version", 0x00020001),
+            RegistryValue.number(WITCH_KING, "Version", 0x00010003),
 
-            RegistryValue.text(BATTLE_2, "InstallPath", GameDrive.path(GameFolder.BASE_GAME, "")),
+            RegistryValue.text(BATTLE_2, "InstallPath", GameDrive.path(GameFolder.BASE_GAME)),
             RegistryValue.text(BATTLE_2, "Language", "english"),
             RegistryValue.number(BATTLE_2, "MapPackVersion", 0x00010000),
             RegistryValue.number(BATTLE_2, "UseLocalUserMaps", 0),
-            RegistryValue.text(BATTLE_2, "UserDataLeafName", OptionsIni.FOLDER),
-            RegistryValue.number(BATTLE_2, "Version", 0x00010006)
+            RegistryValue.text(BATTLE_2, "UserDataLeafName", "My Battle for Middle-earth(tm) II Files"),
+            RegistryValue.number(BATTLE_2, "Version", 0x00010003),
+            RegistryValue.text(BATTLE_2 + "\\" + BATTLE_2_STARTER, null, GameDrive.path(GameFolder.BASE_GAME, BATTLE_2_STARTER)),
+            RegistryValue.text(BATTLE_2 + "\\" + BATTLE_2_STARTER, "Path", GameDrive.path(GameFolder.BASE_GAME))
         );
+    }
+
+    /** The version of the mod. Its own launcher changes this value when it updates the game. */
+    public static RegistryValue version(String version) {
+        return RegistryValue.text(AOTR, VERSION, version);
+    }
+
+    public static boolean isVersion(RegistryValue value) {
+        return value.key.equalsIgnoreCase(AOTR) && VERSION.equalsIgnoreCase(value.name);
+    }
+
+    /**
+     * Where the games keep a serial number. The mod's installer makes up a random one for each of them, so we
+     * do the same if there is none. The two keys in each row belong together and need the same number.
+     */
+    public static final String[][] SERIAL_KEYS = {
+        {WITCH_KING + SERIAL, ORIGINALS + WITCH_KING.substring(STANDALONE.length()) + SERIAL},
+        {BATTLE_2 + SERIAL, ORIGINALS + BATTLE_2.substring(STANDALONE.length()) + SERIAL}
+    };
+
+    public static String makeUpSerial(Random random) {
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < 20; i++) result.append(SERIAL_LETTERS.charAt(random.nextInt(SERIAL_LETTERS.length())));
+        return result.toString();
     }
 
     /** Writes values the way Windows exports them, for {@link #fromExport}. */

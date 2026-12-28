@@ -28,7 +28,8 @@ SlicesPerDisk=2
 DiskSliceSize={#Part}
 
 [Files]
-Source: "{#Files}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; BeforeInstall: Wait
+Source: "{#Files}\*"; Excludes: "\settings"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; BeforeInstall: Wait
+Source: "{#Files}\settings\*"; DestDir: "{code:getAOTRRoamingDir}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 Name: "{autodesktop}\Age of the Ring Launcher"; Filename: "{app}\AotR_Launcher.exe"
@@ -42,6 +43,12 @@ Root: HKLM32; Subkey: "SOFTWARE\AotR\Standalone\The Lord of the Rings, The Rise 
 Root: HKLM32; Subkey: "SOFTWARE\AotR\Standalone\The Lord of the Rings, The Rise of the Witch-king"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}\rotwk\"
 
 [Code]
+{ The real installer has a function with this name for the folder with the game's settings }
+function getAOTRRoamingDir(Param: String): String;
+begin
+  Result := ExpandConstant('{userappdata}\Age of the Ring');
+end;
+
 { The real installer is busy for a long time. This gives the try-out a moment to look and to interrupt. }
 procedure Wait;
 begin

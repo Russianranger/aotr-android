@@ -17,7 +17,6 @@ import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.aotr.launcher.core.CaseMarkers;
 import com.aotr.launcher.core.GameDrive;
 import com.aotr.launcher.core.GameFinder;
 import com.aotr.launcher.core.GameFolder;
@@ -147,7 +146,7 @@ final class GameInstall {
             .setView(content)
             .setPositiveButton(R.string.launcher_install_start, (dialog, which) -> {
                 File target = chooseFolder(places.get(choices.getCheckedRadioButtonId() - 1));
-                if (inWindows) startWindows(installer.program, target, plan);
+                if (inWindows) startWindows(installer.program, target);
                 else startUnpacking(new Unpacking(setup, plan, target));
             })
             .setNegativeButton(R.string.cancel, null)
@@ -285,8 +284,7 @@ final class GameInstall {
 
     // Running the installer in Windows
 
-    /** The plan is null if we can't read the installer. */
-    private void startWindows(File program, File target, InstallPlan plan) {
+    private void startWindows(File program, File target) {
         RootFSInstaller.installIfNeeded(activity, (installed) -> {
             // Winlator already shows a message if it couldn't install
             if (!installed || activity.isFinishing()) return;
@@ -301,8 +299,6 @@ final class GameInstall {
                     // The installer will run into the same problem, and say so
                     Log.w(TAG, "Couldn't create " + target, e);
                 }
-                // The installer looks for each file several times before it creates it
-                if (plan != null && GameSetup.trustMarkers(activity)) CaseMarkers.create(target, plan.listFolders());
                 activity.runOnUiThread(() -> new GameSetup(activity, settings).prepareInstall(program, target, (intent) -> {
                     preparing.close();
                     if (intent == null) {
@@ -327,8 +323,11 @@ final class GameInstall {
             // The installer should use the folder it was given, but drive C is worth a look too
             File found = result.succeeded ? GameFinder.find(Arrays.asList(target, results.getParentFile())) : null;
             File game = found != null && GameFolder.inspect(found).isReady() ? found : null;
-            // With its registry values next to it, this copy also works after the app was reinstalled
-            if (game != null) FileUtils.copy(new File(results, InstallScript.REGISTRY), new File(game, GameRegistry.EXPORT));
+            if (game != null) {
+                // With its registry values next to it, this copy also works after the app was reinstalled
+                FileUtils.copy(new File(results, InstallScript.REGISTRY), new File(game, GameRegistry.EXPORT));
+                GameSetup.moveSettings(activity, game);
+            }
 
             long size = new GameInstaller(program).size;
             activity.runOnUiThread(() -> {

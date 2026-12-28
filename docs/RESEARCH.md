@@ -10,7 +10,7 @@ What we know about running Age of the Ring on Android, with sources. Last update
 
 | Goal | Outlook | Main catch |
 | --- | --- | --- |
-| Install from URL, ZIP or folder | Yes | The official download is a Windows installer in a ZIP, which has to run on the device |
+| Install from URL, ZIP or folder | Yes | The official download is a Windows installer in a ZIP. Running it takes hours, so the app unpacks it |
 | Controller play | Yes | The game has no controller support and its menus only take a mouse |
 | 30 FPS minimum | Yes in normal play | Dense battles drop, as they do on gaming PCs |
 | Offline switch | Yes | Covers the single-player modes; online play should wait |
@@ -23,7 +23,7 @@ Age of the Ring is a whole game in one download. Since version 9 it [needs no or
 | Part | What it is |
 | --- | --- |
 | Download | [ageofthering.net/download](https://ageofthering.net/download) forwards to the current ZIP. Version 10.1.0 was [20,464,834,546 bytes][aa116] |
-| Installer | An [Inno Setup][aa61] program inside that ZIP, with numbered `.bin` files next to it. Version 9.2.0 has ten of them, 14 GB together. It [runs silently under Wine][lutrisscript], in 15 to 20 minutes on a PC |
+| Installer | An [Inno Setup][aa61] program inside that ZIP, with numbered `.bin` files next to it. Version 9.2.0 has ten of them, 14 GB together. It [runs silently under Wine][lutrisscript], in 15 to 20 minutes on a PC. On a Thor it wasn't done [after five hours](DEVICE_TESTS.md) |
 | Folders | `aotr` (the mod), `rotwk` and `bfme2` (the base games), side by side |
 | Program | `rotwk\game.dat`, a 32-bit Direct3D 9 game with version resource [2.1.2614.37001][aa143] |
 | Files | [More than 56,500 loose files][fps], mostly sounds, models and textures |

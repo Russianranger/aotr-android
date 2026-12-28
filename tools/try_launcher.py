@@ -403,6 +403,8 @@ def try_slow_installer():
     source = "/sdcard/LoTRBFME"
     shell(f"rm -rf '{NEW_GAME}' {source}; mkdir -p {source}")
     adb("push", f"{options.slow}/.", source)
+    # Android ignores taps on its own questions while something else covers a part of the screen
+    shell("settings delete global overlay_display_devices")
     open_launcher()
     tap("Choose the game folder")
     choose("LoTRBFME/")
@@ -435,7 +437,7 @@ def try_slow_installer():
     tap("OK")
     check("The notification goes away", "The game is installed" not in notifications(), notifications()[-1500:])
     count = shell(f"find '{NEW_GAME}' -type f | wc -l").strip()
-    check("All files are there", count == "2007", count)
+    check("All files are there", count == "2009", count)
     print("      " + shell(f"cat '{INSTALL_LOG}'").replace("\n", "\n      "))
     shell(f"rm -rf {source}")
 
@@ -578,7 +580,10 @@ def try_launcher():
     else:
         check("Folders aren't marked if upper and lower case matter", not marked, marked)
     settings = app_file(USER + "/AppData/Roaming/Age of the Ring/Options.ini") or ""
-    check("The settings file is written", "Resolution = 1280 720" in settings, settings[:200])
+    check("The settings file is written", "Resolution = 1280 720" in settings and "ModelLOD = Medium" in settings, settings[:900])
+    if installed:
+        check("It keeps the installer's other settings", "MadeUpSetting = 7" in settings, settings[:900])
+        check("The settings of the mod's launcher are there", "made=up" in (app_file(f"{USER}/AppData/Roaming/Age of the Ring/Launcher Files/config/aotr_settings.ini") or ""))
     registry = app_file(HOME + "/.wine/system.reg") or ""
     key = registry[registry.find("[Software\\\\Wow6432Node\\\\AotR]"):][:600] if "Wow6432Node\\\\AotR]" in registry else ""
     check("The registry values are written", '"StandalonePath"="G:\\\\"' in key and '"InstallPath"="G:\\\\aotr"' in key, key)
@@ -712,6 +717,9 @@ def try_session(installed):
     # The stand-in for the installer writes another version than our own reconstruction
     expect("Engine Version", str(0x20009 if installed else 0x20001))
     expect("Original InstallPath", "G:\\rotwk\\")
+    expect("Second game", "G:\\bfme2")
+    expect("Serial number", "20 letters, the same in both places")
+    expect("Second serial number", "20 letters, the same in both places")
     expect("Settings file", "Resolution = 1280 720")
     expect("Screen width", "1280")
     expect("Finding a server", "fails")
