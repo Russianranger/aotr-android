@@ -12,6 +12,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 | Import a ZIP | Built | Unpacks a tiny made-up copy. Not tried with a real one |
 | Install from a link | Built | Downloads and unpacks the same tiny copy. The link has to lead to a ZIP of the installed game or of the mod's installer |
 | Official Windows installer | Built | Runs a made-up installer of the same kind from start to finish. Also from a ZIP, after an interruption, and with a part that is cut short. Finds it on an SD card, and offers the card as a place for the game. The real one was about halfway done on a Thor at the last report, and slow |
+| Updating the game | Built | A row opens the mod's own launcher. A stand-in for it opens, has a network, and leads back to our launcher. [A test program made with the same tools](DEVELOPMENT.md#how-the-game-gets-updated) runs too. Not tried with the real one |
 | Controller play | Built | Menus, pointer, clicks, view, zoom, army groups and leaving the game all work with a made-up gamepad |
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
 | Second screen | Built | Touchpad and buttons work on a simulated one |
@@ -23,12 +24,13 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 ## Next: the first run on a Thor
 
-The first real test starts from version 9.2.0 of the mod's installer on an SD card: a program and ten `.bin` files, 14 GB together.
+The first real test starts from version 9.2.0 of the mod's installer on an SD card: a program and ten `.bin` files, 14 GB together. The newest version is 10.1.1.
 
 1. Install the newest test build from the [Releases page](https://github.com/Russianranger/aotr-android/releases), in the Thor's browser.
 2. Open it and choose **Find my copy of the game**, then **Install**. Write down how long it takes, how much space the game takes, and what the installer asks, if anything.
 3. Press **Play**.
-4. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if it fails.
+4. Choose **Update the game**. Write down whether the mod's launcher opens, how much it downloads, and whether the game still starts afterwards.
+5. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if it fails.
 
 If the installation fails: the installer's log is `Documents/AotR Android/install-log.txt`.
 
@@ -43,7 +45,7 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 
 ## Then, in this order
 
-1. Fix what the first run shows.
+1. Fix what the first run shows. If installing takes hours, consider unpacking the installer in Android itself, without Windows. That is more work and could break with a new version of the installer, but it would be much faster.
 2. **Saves outside the app.** They sit inside the container now, so uninstalling the app deletes them.
 3. **Dense battles.** Measure first, then try the two speed-up plugins in [RESEARCH.md](RESEARCH.md#performance).
 4. **Better controls.** A command wheel, and selecting without a pointer.
@@ -65,7 +67,7 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 | The installer's questions are not suppressed | With a problem halfway, the player can choose to try again. Suppressed, it would undo everything |
 | The game starts directly | The mod's own launcher is a 64-bit Python app that may not run in Wine |
 | Our own file browser | Works with a controller, opens every folder, and gives the real paths that Windows programs need |
-| The launcher never contacts the mod team's server | Their terms don't cover it. The player pastes a link. Ask them before changing this |
+| The launcher never contacts the mod team's server | Their terms don't cover it. For the first download the player pastes a link, and updates come through the mod's own launcher. Ask the mod team before changing this |
 | Targets Android API 28 | Newer targets can't run programs from the app's own folder. It rules out Google Play |
 | Public key for development builds | Lets each build install over the last. The release key must stay out of the repository |
 | The [keyboard mistake](DEVELOPMENT.md#starts-that-failed) isn't reported to Winlator | The owner said not to, on 27 December 2026. It is still in Winlator's newest source (`94a5a4e`), so expect to bring our fix along with each new Winlator version |

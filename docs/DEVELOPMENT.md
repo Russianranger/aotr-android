@@ -55,6 +55,16 @@ The installer runs with `/SP- /SILENT /NORESTART /DIR=... /LOG=...`, so it shows
 
 An installation that was interrupted leaves an empty `unins000.dat` behind. The launcher doesn't take such a folder for a copy of the game, and deletes it when the installation starts again.
 
+## How the game gets updated
+
+The launcher doesn't look for new versions of the mod. **Update the game** opens the mod's own launcher instead, `AotR_Launcher.exe`, in a session like the one for the game. The row only shows up if that program is in the game folder, which is where the installer puts it. It turns the offline switch off first.
+
+Nothing in our app contacts the mod team's server. Their launcher does that, as it would on a PC.
+
+We don't have that launcher, so the try-out opens a stand-in for it. On 27 December 2026 we also ran a test program made with the same tools, Python 3.12 and Qt 6.7, in the app on our Android test machine. Its window opened within 6 seconds, and it reached a website over HTTPS. Watch out for newer versions: from 6.10 on, Qt needs a Windows file that Winlator's Wine doesn't have (`icuuc.dll`).
+
+A newer installer works too. It puts the game in a new folder next to the old one, and the launcher switches to it. Saves and settings stay, because they are in the container and not in the game folder.
+
 ## Starts that failed
 
 Up to test build 47, a start now and then ended in a black screen that didn't react to anything. The cause was a mistake in Winlator's screen server.
@@ -119,7 +129,7 @@ Nothing is published by itself. `.github/workflows/publish.yml` puts one build o
 | Check | What it covers | How |
 | --- | --- | --- |
 | Unit tests | Folder check, search, ZIP, installer check and result, registry, settings file, drives, start command and keyboard table | `./gradlew testDebugUnitTest` |
-| Try-out on Android 13 | The whole app up to and including a Windows program, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
+| Try-out on Android 13 | The whole app up to and including Windows programs, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
 | SD card on Android 14 | Finding the installer on an SD card, and choosing between the card and the device | Runs after every build, on an emulator. `tools/try_card.py` |
 | Real device | The game itself, graphics, frame rate, the real controller and second screen | By hand; write results in [DEVICE_TESTS.md](DEVICE_TESTS.md) |
 

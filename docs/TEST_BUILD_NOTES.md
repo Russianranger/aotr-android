@@ -6,7 +6,7 @@ Update "What's new" before publishing. tools/publish_test_build.py fills in the 
 
 An early test version of an unofficial Android launcher for [Age of the Ring](https://ageofthering.net). It contains no game files.
 
-**It has not run with the real game or on a real device yet.** It passes its automated checks on Android 13, which use a small stand-in for the game.
+**We don't know yet how the real game runs in it.** The mod's own installer runs in it on an Ayn Thor. Everything else is only covered by automated checks on Android 13, which use a small stand-in for the game.
 
 ## Installing
 
@@ -25,7 +25,9 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 ## What's new
 
-**No more black screen at the start.** Now and then, the game or the installer never showed anything. Windows programs got only half of a list of keys, which could crash them as they opened their first window. [More about it](https://github.com/$repo/blob/main/docs/DEVELOPMENT.md#starts-that-failed)
+**You can update the game from the launcher.** **Update the game** opens the mod's own launcher, which finds and downloads new versions. We could only try it with a stand-in, so please tell us whether the real one opens and updates.
+
+**Since build 48, no more black screen at the start.** Now and then, the game or the installer never showed anything. Windows programs got only half of a list of keys, which could crash them as they opened their first window. [More about it](https://github.com/$repo/blob/main/docs/DEVELOPMENT.md#starts-that-failed)
 
 **Since build 47, the launcher can run the mod's own Windows installer.** Put it anywhere on the device or its SD card, and choose **Find my copy of the game**.
 
@@ -33,8 +35,6 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 - You choose where the game goes. It needs more space than the installer: plan for twice as much
 - If the installation gets interrupted, the launcher offers to start it again
 - It also takes the installer in a ZIP, which is how the mod team offers it. The launcher unpacks it first
-
-Only tested with a made-up installer of the same kind so far, not with the real one.
 
 ## Good to know
 
