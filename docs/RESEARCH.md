@@ -10,7 +10,7 @@ What we know about running Age of the Ring on Android, with sources. Last update
 
 | Goal | Outlook | Main catch |
 | --- | --- | --- |
-| Install from URL, ZIP or folder | Yes | The official ZIP holds a 20 GB Windows installer, not ready-to-run files |
+| Install from URL, ZIP or folder | Yes | The official download is a Windows installer in a ZIP, which has to run on the device |
 | Controller play | Yes | The game has no controller support and its menus only take a mouse |
 | 30 FPS minimum | Yes in normal play | Dense battles drop, as they do on gaming PCs |
 | Offline switch | Yes | Covers the single-player modes; online play should wait |
@@ -23,7 +23,7 @@ Age of the Ring is a whole game in one download. Since version 9 it [needs no or
 | Part | What it is |
 | --- | --- |
 | Download | [ageofthering.net/download](https://ageofthering.net/download) forwards to the current ZIP. Version 10.1.0 was [20,464,834,546 bytes][aa116] |
-| Installer | An [Inno Setup][aa61] program inside that ZIP |
+| Installer | An [Inno Setup][aa61] program inside that ZIP, with numbered `.bin` files next to it. Version 9.2.0 has ten of them, 14 GB together. It [runs silently under Wine][lutrisscript], in 15 to 20 minutes on a PC |
 | Folders | `aotr` (the mod), `rotwk` and `bfme2` (the base games), side by side |
 | Program | `rotwk\game.dat`, a 32-bit Direct3D 9 game with version resource [2.1.2614.37001][aa143] |
 | Files | [More than 56,500 loose files][fps], mostly sounds, models and textures |
@@ -35,13 +35,16 @@ The start command, run from the `rotwk` folder ([source][fpsstart]):
 lotrbfme2ep1.exe -mod "<install folder>\aotr"
 ```
 
+The mod's own launcher [used the same command][aa142] from August 2025 to January 2026, so it holds for version 9 too. There is a second `lotrbfme2ep1.exe` in `aotr`, which [Lutris][lutrisscript] points to. The mod's launcher doesn't use it.
+
 Things the launcher has to handle:
 
 - **`Options.ini` must exist before the first start.** Without it the game runs a 2005 speed test that [can crash on modern processors][fps].
 - **Registry keys** live under `HKLM\SOFTWARE\WOW6432Node\AotR`. Two tools read [`StandalonePath` and `InstallPath`][aareg] there, and [`UserDataLeafName`][fpsreg] under `AotR\Standalone\The Lord of the Rings, The Rise of the Witch-king`. We don't have a full list of what the installer writes.
+- **The original games' keys** are under [`SOFTWARE\Electronic Arts\Electronic Arts`][vs49688]. Another launcher's author says that the mod's launcher [fills them in while it runs][beaconreg]. We write the same values to both places.
 - **The official launcher** is a [64-bit PyQt6 app][aa62] that [may not work under Wine](https://lutris.net/games/the-age-of-the-ring/), so we start the game directly.
 - **Updates.** The ZIP is 10.1.0; the step to 10.1.1 comes through the official launcher. We have no documented update feed.
-- **Unsettled:** the [60 FPS pack][fpsstart] starts the game directly, but [another project's notes][aa634] say it only started reliably with the official launcher open.
+- **Unsettled:** the [60 FPS pack][fpsstart] and a [submod's guide][realms] start the game directly, but [another project's notes][aa634] say it only started reliably with the official launcher open.
 
 ## Why Winlator
 
@@ -108,17 +111,22 @@ This is a summary of public information, not legal advice.
 [aa61]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L61
 [aa62]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L62
 [aa116]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L116
+[aa142]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L142
 [aa143]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L143
 [aa634]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L634
 [aa1313]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L1313
 [aareg]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/tools/installer/setup.cpp#L752
 [accelgames]: https://github.com/OhadBaehr/bfme2-accelerator/blob/main/src/launcher.cpp#L51
+[beaconreg]: https://github.com/Dragongamer9/beacon/blob/b6c87e1fa9dc88c7832f1d007e2448f13e112134/crates/beacon-core/src/lib.rs#L774
 [fps]: https://github.com/cengizmandros/AotR-60FPS-Ultra-Pack
 [fpsreg]: https://github.com/cengizmandros/AotR-60FPS-Ultra-Pack/blob/5c554bb07cff549168aa93a5a550fd251d97c579/src/AotR_60FPS.cs#L734
 [fpsstart]: https://github.com/cengizmandros/AotR-60FPS-Ultra-Pack/blob/5c554bb07cff549168aa93a5a550fd251d97c579/src/AotR_60FPS.cs#L1212
 [gnnotices]: https://github.com/utkarshdalal/GameNative/blob/bc02ebd0c445cce8c9f1563de0880629c1f074af/THIRD_PARTY_NOTICES
+[lutrisscript]: https://lutris.net/games/install/39285/view
 [macperf]: https://github.com/maxr0ssi/bfme-mac/blob/6d45017af616ceb8e78610af0cdd38f2c48a8470/docs/PERFORMANCE.md
 [obcompat]: https://github.com/Open-BFME/openbfme-godot/blob/0d3da7e7826446f8acfcbfe7357714a6d659090e/docs/MOD-COMPAT.md?plain=1#L43
 [obmods]: https://github.com/Open-BFME/openbfme-godot/blob/0d3da7e7826446f8acfcbfe7357714a6d659090e/docs/MODS.md?plain=1#L163
+[realms]: https://www.moddb.com/mods/age-of-the-rings-realms-in-exile/downloads/realms-in-exile-087
+[vs49688]: https://github.com/vs49688/lotrbfme-launchers
 [wlmanifest]: https://github.com/brunodev85/winlator-app/blob/94a5a4ee02a775705d421fa45f05110baf4bcf0d/app/src/main/AndroidManifest.xml#L38
 [wowtrim]: https://github.com/jaredgei/wow-forever-android/blob/2751f9345a7e993053cc8d4c6b8db00634322f10/tools/trim_proton_i386.py

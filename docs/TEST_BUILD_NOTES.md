@@ -10,27 +10,34 @@ An early test version of an unofficial Android launcher for [Age of the Ring](ht
 
 ## Installing
 
-You need Android 8 or newer on a 64-bit Arm processor, and a copy of the mod that is already installed: the folder that holds `aotr`, `bfme2` and `rotwk`.
+You need Android 8 or newer on a 64-bit Arm processor, and your own copy of the mod.
 
-1. Copy that folder to the device or its SD card.
+1. Copy one of these to the device or its SD card:
+   - the mod's Windows installer, with all the `.bin` files that come with it, or the ZIP that holds them
+   - a folder where the mod is already installed, the one that holds `aotr`, `bfme2` and `rotwk`
 2. Open this page in the device's browser and tap the download above. Keep the file if the browser warns that this type can be harmful: it says so for every app.
 3. Open the file. The first time, Android asks you to allow installs from your browser.
 4. Android may warn that the app was made for an older version. That is on purpose, because newer versions don't let an app run Windows programs this way. Look for **More details**, then **Install anyway**.
-5. Open **AotR Android** and choose **Find my copy of the game**, then **Play**. The first start takes longer, because it sets up Windows support.
+5. Open **AotR Android** and choose **Find my copy of the game**. If it finds the installer, it offers to run it. Expect that to take longer than the 20 minutes it needs on a PC, and keep the app on the screen: the installation pauses when you switch away.
+6. Press **Play**.
 
 A newer test build installs over an older one and keeps your saves. **Uninstalling the app deletes them.**
 
 ## What's new
 
-This is the first test build.
+**The launcher can run the mod's own Windows installer.** Put it anywhere on the device or its SD card, and choose **Find my copy of the game**.
 
-- Finds an installed copy by itself, or lets you pick its folder. It can also unpack a ZIP of one, from the device or from a link
-- Controller layout, with the pointer on the left stick
-- Switches for offline play, an FPS counter, and a touchpad on the second screen
+- It checks that no part of the installer is missing or cut short before it starts
+- You choose where the game goes. It needs more space than the installer: plan for twice as much
+- If the installation gets interrupted, the launcher offers to start it again
+- It also takes the installer in a ZIP, which is how the mod team offers it. The launcher unpacks it first
+
+Only tested with a made-up installer of the same kind so far, not with the real one.
 
 ## Good to know
 
-- The mod's own Windows installer doesn't work in the launcher yet. Install the mod on a PC or in Winlator first, then copy the folder.
+- If the installer shows a question or an error, answer it with the left stick and A.
+- If something goes wrong while installing, `Documents/AotR Android/install-log.txt` says what the installer did.
 - Expect less than 30 FPS in dense battles.
 - Only install test builds from this page. They are signed with a public key, so anyone could make an app that installs over this one.
 - [What to write down after a test](https://github.com/$repo/blob/main/docs/DEVICE_TESTS.md)

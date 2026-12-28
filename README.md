@@ -16,11 +16,14 @@ An unofficial Android launcher for [Age of the Ring](https://ageofthering.net), 
 
 ## Trying it
 
-You need an Android device with a 64-bit Arm processor and Android 8 or newer, and a copy of the mod that is already installed: the folder that holds `aotr`, `bfme2` and `rotwk`.
+You need an Android device with a 64-bit Arm processor and Android 8 or newer, and your own copy of the mod.
 
-1. Copy that folder to the device or its SD card.
+1. Copy one of these to the device or its SD card:
+   - the mod's Windows installer, with all the `.bin` files that come with it, or the ZIP that holds them
+   - a folder where the mod is already installed, the one that holds `aotr`, `bfme2` and `rotwk`
 2. Open the [Releases page](https://github.com/Russianranger/aotr-android/releases) in the device's browser, download the newest test build, and open the file to install it. The text there explains the warnings you may see.
-3. Open **AotR Android**, choose **Find my copy of the game**, then **Play**. The first start takes longer, because it sets up Windows support.
+3. Open **AotR Android** and choose **Find my copy of the game**. If it finds the installer, it offers to run it.
+4. Press **Play**. The first start or installation takes longer, because it sets up Windows support.
 
 A newer test build installs over an older one and keeps your saves. Uninstalling the app deletes them.
 

@@ -32,13 +32,28 @@ Settings that the player changes in Winlator's own screens are kept. The launche
 
 ### Using the registry of a working install
 
-`GameRegistry.defaults` is our best reconstruction. If the game folder holds a file named `aotr.reg`, the launcher uses that instead and points its paths at drive `G:`. To make one, run this in Windows or in Winlator:
+`GameRegistry.defaults` is our best reconstruction. If the game folder holds a file named `aotr.reg`, its values replace ours, with their paths pointed at drive `G:`. The launcher makes this file itself after an installation. For a copied folder, run this where the mod was installed, in Windows or in Winlator:
 
 ```
 regedit /E D:\aotr.reg "HKEY_LOCAL_MACHINE\Software\Wow6432Node\AotR"
 ```
 
-It can contain the player's CD key, so never commit one.
+It can contain a serial number, so never commit one.
+
+The same values also go under the original games' own keys (`Electronic Arts\Electronic Arts\...`), in case the game looks there. [Why](RESEARCH.md#the-mod).
+
+## What happens when you install
+
+`GameInstaller` recognizes the mod's installer by its name. It also checks that every part is there with its full size, which each part states in its first bytes. Then `GameInstall`:
+
+1. asks where the game should go, and picks a new folder there
+2. starts a Windows session like the one for the game, but with that place as drive `G:`, the installer's folder as drive `I:`, and the script from `InstallScript` instead of the game
+3. lets that script run the installer, export the mod's registry keys, write down the exit code, and end the session
+4. reads the result after the app has restarted, and keeps the exported keys as `aotr.reg` in the game folder
+
+The installer runs with `/SP- /SILENT /NORESTART /DIR=... /LOG=...`, so it shows its progress and asks nothing by itself. Its log is copied to `Documents/AotR Android/install-log.txt`.
+
+An installation that was interrupted leaves an empty `unins000.dat` behind. The launcher doesn't take such a folder for a copy of the game, and deletes it when the installation starts again.
 
 ## Starts that hang
 
@@ -96,11 +111,11 @@ Nothing is published by itself. `.github/workflows/publish.yml` puts one build o
 
 | Check | What it covers | How |
 | --- | --- | --- |
-| Unit tests | Folder check, search, ZIP, registry, settings file, drive and start command | `./gradlew testDebugUnitTest` |
+| Unit tests | Folder check, search, ZIP, installer check and result, registry, settings file, drives and start command | `./gradlew testDebugUnitTest` |
 | Try-out on Android 13 | The whole app up to and including a Windows program, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
 | Real device | The game itself, graphics, frame rate, the real controller and second screen | By hand; write results in [DEVICE_TESTS.md](DEVICE_TESTS.md) |
 
-The try-out uses a made-up copy of the game. Its program (`tools/made_up_game`) writes down what it was given: the command, registry values, settings, network and key presses. Like the real game, it is a starter that launches `game.dat`. It also updates from the test build on the Releases page, because one that doesn't install over it would cost testers their saves. The results are on the run's page, with screenshots under Artifacts.
+The try-out uses a made-up copy of the game, and a made-up installer for it that is built with the same tool as the real one. Its program (`tools/made_up_game`) writes down what it was given: the command, registry values, settings, network and key presses. Like the real game, it is a starter that launches `game.dat`. It also updates from the test build on the Releases page, because one that doesn't install over it would cost testers their saves. The results are on the run's page, with screenshots under Artifacts.
 
 It can't tell us anything about the real game, the Thor's graphics chip or the frame rate.
 
