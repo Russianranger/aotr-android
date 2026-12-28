@@ -19,6 +19,7 @@ import try_launcher as device
 from try_launcher import APP, GAME, HOME, adb, app_file, check, current_screen, find, one_start, open_launcher, options, shell, shot, tap, wait_for
 
 LOG = "/sdcard/Documents/AotR Android/logs.txt"
+NOISE = "KEYBOARD_MapDeadKeysym|DetectLayout|:module:(map_image|load_dll|get_load_order|build_module|LdrGet|FindRes|LoadRes)"
 
 device.parser.add_argument("--times", type=int, default=40, help="how many starts")
 device.parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
@@ -72,8 +73,9 @@ def own_log():
     text = shell(f"cat '{LOG}'", check=False)
     thread = re.search(r'^(\w+):err:environ:init_peb starting L"G:', text, re.M)
     lines = [line[len(thread[1]) + 1:] for line in text.splitlines() if line.startswith(thread[1] + ":")] if thread else []
+    lines = [line for line in lines if not re.search(NOISE, line)]
     first = next((i for i, line in enumerate(lines) if "load_desktop_driver" in line), 0)
-    return [line[:200] for line in lines[first:first + 110]]
+    return [line[:200] for line in lines[first:first + 60]]
 
 
 def look_closer(title):
@@ -88,7 +90,8 @@ def look_closer(title):
     command = """for p in $(ps -A -o PID,ARGS | grep -E "wine|[.]exe|game.dat" | grep -v grep | awk '{print $1}'); do
         echo "$p $(tr '\\0' ' ' < /proc/$p/cmdline | tail -c 60)"
         for t in /proc/$p/task/*; do echo "  $(cat $t/comm) $(awk '{print $3}' $t/stat) $(cat $t/wchan) $(cut -c1-50 $t/syscall)"; done
-    done"""
+        case "$(tr '\\0' ' ' < /proc/$p/cmdline)" in *rotwk*-mod*) grep -E "win32u.so|winex11.so|x86_64-unix/ntdll.so|libX11|libxcb.so" /proc/$p/maps | cut -c1-40,74-200;; esac
+    done | grep -v -E "wine_(rpc|sech|nsi|thread)|winedevice|services.exe" """
     answer = subprocess.run(["sudo", "docker", "exec", "android", "sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     print(answer.stdout.decode(errors="replace"), flush=True)
 
