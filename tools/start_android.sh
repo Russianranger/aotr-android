@@ -19,8 +19,12 @@ sudo modprobe uinput || echo "No uinput: a made-up gamepad won't be possible"
 
 # The shared storage of real devices ignores upper and lower case. An ordinary folder here doesn't, so
 # Android's media folder goes on a small disk that does. The file only takes up as much as is written to it.
+# The "2" is a setting that mkfs has no name for yet: don't go through the whole folder if a name isn't
+# there. Linux does that since 2025, to find files from before a change in how it ignores case. Android
+# devices with an older kernel, such as the Thor, shouldn't.
 storage=()
-if truncate -s 24G /tmp/storage.img && mkfs.ext4 -q -O casefold -E encoding=utf8 /tmp/storage.img \
+if truncate -s 24G /tmp/storage.img && mkfs.ext4 -q -O casefold,^metadata_csum -E encoding=utf8 /tmp/storage.img \
+        && printf '\2' | dd of=/tmp/storage.img bs=1 seek=$((1024 + 0x27E)) conv=notrunc status=none \
         && sudo mkdir -p /mnt/storage && sudo mount -o loop /tmp/storage.img /mnt/storage \
         && sudo mkdir -p /mnt/storage/media && sudo chattr +F /mnt/storage/media; then
     storage=(-v /mnt/storage/media:/data/media)
@@ -67,4 +71,4 @@ done
 adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-echo "Ready: Android $(adb shell getprop ro.build.version.release) for $(adb shell getprop ro.product.cpu.abilist)"
+echo "Ready: Android $(adb shell getprop ro.build.version.release) for $(adb shell getprop ro.product.cpu.abilist), Linux $(uname -r)"
