@@ -12,6 +12,10 @@ on:
       installers:
         description: Id of a run of "Unpack installers". Measures an installation of the large installer it built
         type: string
+      minutes:
+        description: How long the same installer may take in Windows after that. 0 leaves Windows out
+        type: string
+        default: '40'
 
 permissions:
   contents: read
@@ -55,7 +59,7 @@ jobs:
 
       - name: Measure an installation
         if: inputs.installers
-        run: python3 tools/measure_install.py apk/*.apk --installer large_installer 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+        run: python3 tools/measure_install.py apk/*.apk --installer large_installer --minutes ${{ inputs.minutes }} 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
 
       - name: Show the result on the run page
         if: always()
