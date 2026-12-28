@@ -1,17 +1,21 @@
 # Handoff
 
-Read this first when picking the project up. Last updated 27 December 2026.
+Read this first when picking the project up. Last updated 28 December 2026.
 
 ## Current state
 
-There is a first version of the app, and test builds are on the [Releases page](https://github.com/Russianranger/aotr-android/releases). **The mod's real installer runs in it on a Thor since 27 December 2026.** We don't have the result yet, and the game itself hasn't run in it.
+There is a first version of the app, and test builds are on the [Releases page](https://github.com/Russianranger/aotr-android/releases).
+
+**Installing was far too slow, and that is fixed since test build 60.** On a Thor, the mod's installer ran in Windows for more than five hours and got about two thirds through. The app now unpacks the installer itself, which takes minutes on our test machine. That hasn't been tried with the real 14 GB yet, and the game itself hasn't run in the app.
 
 | Goal | State | Proven so far |
 | --- | --- | --- |
 | Use an existing folder | Built | Finds a copy by itself, or lets you pick one |
 | Import a ZIP | Built | Unpacks a tiny made-up copy. Not tried with a real one |
 | Install from a link | Built | Downloads and unpacks the same tiny copy. The link has to lead to a ZIP of the installed game or of the mod's installer |
-| Official Windows installer | Built | Runs a made-up installer of the same kind from start to finish. Also from a ZIP, after an interruption, and with a part that is cut short. Finds it on an SD card, and offers the card as a place for the game. The real one was about halfway done on a Thor at the last report, and slow |
+| Official Windows installer | Built | The app [unpacks it](DEVELOPMENT.md#what-happens-when-you-install), without Windows. Files, times and registry values come out the same as in Windows, for 15 versions of Inno Setup. As many files as the mod has, but smaller ones, took about two minutes on our Android test machine. Also tried: in the background, after an interruption, with missing and damaged parts, from a ZIP, and onto an SD card. The app can read the lists in the real installer of version 9.2.0. Its 14 GB of files weren't available for a test |
+| The same installer in Windows | Built | Only the way out if the app can't unpack it. As many files as the mod has took 15 minutes on the same machine |
+| Finding files quickly in Windows | Built | [Two changes](DEVELOPMENT.md#why-windows-is-slow-with-big-folders) that should also help the game itself. Only measured with a test program |
 | Updating the game | Built | A row opens the mod's own launcher. A stand-in for it opens, has a network, and leads back to our launcher. [A test program made with the same tools](DEVELOPMENT.md#how-the-game-gets-updated) runs too. Not tried with the real one |
 | Controller play | Built | Menus, pointer, clicks, view, zoom, army groups and leaving the game all work with a made-up gamepad |
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
@@ -24,28 +28,30 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 ## Next: the first run on a Thor
 
-The first real test starts from version 9.2.0 of the mod's installer on an SD card: a program and ten `.bin` files, 14 GB together. The newest version is 10.1.1.
+It starts from version 9.2.0 of the mod's installer on an SD card: a program and ten `.bin` files, 14 GB together. The newest version is 10.1.1.
 
-1. Install the newest test build from the [Releases page](https://github.com/Russianranger/aotr-android/releases), in the Thor's browser.
-2. Open it and choose **Find my copy of the game**, then **Install**. Write down how long it takes, how much space the game takes, and what the installer asks, if anything.
-3. Press **Play**.
-4. Choose **Update the game**. Write down whether the mod's launcher opens, how much it downloads, and whether the game still starts afterwards.
-5. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if it fails.
+1. Install the newest test build from the [Releases page](https://github.com/Russianranger/aotr-android/releases) over the old one, in the Thor's browser.
+2. Open it. If it says that the game isn't installed yet, choose **Install again**. It deletes what the old installation left behind. Otherwise choose **Find my copy of the game**, then **Install**.
+3. Write down how long it takes, and keep `Documents/AotR Android/install-log.txt`.
+4. Press **Play**. Write down whether the game starts, and its FPS.
+5. Choose **Update the game**. Write down whether the mod's launcher opens, how much it downloads, and whether the game still starts afterwards.
+6. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if it fails.
 
-If the installation fails: the installer's log is `Documents/AotR Android/install-log.txt`.
+If the installation fails, that log says why. **Use Windows** is a way around it, but a slow one.
 
 If the game doesn't start: open **Winlator settings**, then Settings, and turn on **Enable Wine debug** and **Save logs to file**. Start the game again. The log is `Documents/AotR Android/logs.txt`. Check it for personal details before sharing it.
 
 ## Open questions
 
-1. **Which registry values does the game need?** Ours are partly reconstructed. After an installation, `aotr.reg` in the game folder holds what the real installer wrote. Compare it with `GameRegistry.defaults` and correct those. The file can contain a serial number, so never commit it.
-2. **Does the game start without the mod's own launcher?** One tool does it this way, and another project says it wasn't reliable. See [RESEARCH.md](RESEARCH.md#the-mod).
-3. **Which Winlator settings gave 30 FPS on the Thor?** Graphics driver, DX wrapper, Box64 preset, screen size and environment variables.
-4. **Does the Thor's controller show up as a normal gamepad,** and does the lower screen show up as a second display?
+1. **Does the game start without the mod's own launcher?** One tool does it this way, and another project says it wasn't reliable. See [RESEARCH.md](RESEARCH.md#the-mod).
+2. **Which Winlator settings gave 30 FPS on the Thor?** Graphics driver, DX wrapper, Box64 preset, screen size and environment variables.
+3. **Does the Thor's controller show up as a normal gamepad,** and does the lower screen show up as a second display?
 
 ## Then, in this order
 
-1. Fix what the first run shows. If installing takes hours, consider unpacking the installer in Android itself, without Windows. That is more work and could break with a new version of the installer, but it would be much faster.
+1. Fix what the first run shows. If installing is still slow, the last line of the log says where the time goes:
+   - More than one block means that several processor cores could unpack at the same time. We use one for each installer that is packed in one piece, like the mod's.
+   - A lot of time for creating files means that Android's shared storage is the slow part.
 2. **Saves outside the app.** They sit inside the container now, so uninstalling the app deletes them.
 3. **Dense battles.** Measure first, then try the two speed-up plugins in [RESEARCH.md](RESEARCH.md#performance).
 4. **Better controls.** A command wheel, and selecting without a pointer.
@@ -63,8 +69,9 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 | LGPL-2.1 for everything | Same as Winlator. So no code from GPL projects such as GameNative or WoW Forever, only ideas |
 | App id `com.aotr.app` | Has to be as long as `com.winlator`. It also lets both apps sit side by side |
 | Windows layer fetched during the build | 155 MB of binaries don't belong in the repository |
-| The mod's installer runs in Windows; we don't unpack it ourselves | It knows its own format and writes the right registry values. Unpacking it in Android would be faster, but could break with each new version |
-| The installer's questions are not suppressed | With a problem halfway, the player can choose to try again. Suppressed, it would undo everything |
+| The app unpacks the mod's installer. Windows is only the way out | In Windows it takes many times as long, and it stops when the player leaves the app. Our code follows Inno Setup's source and compares every file with the checksum in the installer, so an unknown format leads to Windows and not to a broken game |
+| We change two places in Wine's `ntdll.so` | Without that, Wine still reads whole folders for most missing files. The change only goes into the exact version of the library it was made for |
+| In Windows, the installer's questions are not suppressed | With a problem halfway, the player can choose to try again. Suppressed, it would undo everything |
 | The game starts directly | The mod's own launcher is a 64-bit Python app that may not run in Wine |
 | Our own file browser | Works with a controller, opens every folder, and gives the real paths that Windows programs need |
 | The launcher never contacts the mod team's server | Their terms don't cover it. For the first download the player pastes a link, and updates come through the mod's own launcher. Ask the mod team before changing this |
@@ -80,3 +87,9 @@ If the game doesn't start: open **Winlator settings**, then Settings, and turn o
 - Publishing a test build does work from there: `gh workflow run publish.yml --ref main -f build=33`. The result is also a note on the run. See [how it works](DEVELOPMENT.md#publishing-a-test-build).
 - Screenshots of the try-out can be read from the notes too. Ask for up to three by name: `gh workflow run build.yml --ref main -f screens="6_install 6_installing"`. `tools/print_screen.py` explains the format.
 - The core classes and their tests need no Android. They compile and run with plain Java and JUnit.
+- The same goes for reading an installer. This prints what the app would do with it, and unpacks it if you add a folder. The program alone is enough for the first part, without its `.bin` files. Never commit any of them.
+
+  ```
+  tools/installers/compile.sh
+  java -cp "classes:libs/*" UnpackInstaller <installer.exe> [folder]
+  ```

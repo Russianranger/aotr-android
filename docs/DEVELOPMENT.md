@@ -23,7 +23,7 @@ The Windows layer is 155 MB of ready-made archives from Winlator. `tools/prepare
 3. `GameSetup` prepares the container, which is a small Windows installation of its own:
    - the game folder becomes drive `G:`, wherever it really is, and its folders get [markers that make it faster](#why-windows-is-slow-with-big-folders)
    - the registry gets the values the mod's installer would write (`GameRegistry`)
-   - `Options.ini` is written if there is none yet
+   - the installer's settings files are copied from `.aotr-appdata` in the game folder, and `Options.ini` gets settings that suit a handheld. Neither replaces a file that is already there
    - the start command and the controller layout are saved as a Winlator shortcut
 4. Winlator's `XServerDisplayActivity` opens and runs `G:\rotwk\lotrbfme2ep1.exe -mod G:\aotr`.
 5. `LauncherApp` opens the touchpad on the second screen, if there is one.
@@ -33,13 +33,13 @@ Settings that the player changes in Winlator's own screens are kept. The launche
 
 ### Using the registry of a working install
 
-`GameRegistry.defaults` is our best reconstruction. If the game folder holds a file named `aotr.reg`, its values replace ours, with their paths pointed at drive `G:`. The launcher makes this file itself after an installation. For a copied folder, run this where the mod was installed, in Windows or in Winlator:
+`GameRegistry.defaults` holds [the values that the installer of version 9.2.0 writes](RESEARCH.md#what-the-installer-does). If the game folder holds a file named `aotr.reg`, its values replace ours, with their paths pointed at drive `G:`. The launcher makes this file itself after an installation. For a copied folder, run this where the mod was installed, in Windows or in Winlator:
 
 ```
 regedit /E D:\aotr.reg "HKEY_LOCAL_MACHINE\Software\Wow6432Node\AotR"
 ```
 
-It can contain a serial number, so never commit one.
+It can contain a serial number, so never commit one. The mod's installer makes up random ones. If there is none, so do we.
 
 The same values also go under the original games' own keys (`Electronic Arts\Electronic Arts\...`), in case the game looks there. [Why](RESEARCH.md#the-mod).
 
@@ -53,11 +53,23 @@ The app unpacks the installer itself, without Windows:
 2. `InstallPlan` works out what goes where, with the choices the installer suggests by itself.
 3. `UnpackService` runs `Unpacking` in the background, with a notification. The player can stop it, or use other apps.
 4. `SetupUnpacker` unpacks the files, compares each one with the checksum in the installer, and writes it. LZMA, the usual way of packing, goes through 7-Zip's decoder in C (`NativeLzma`, `app/src/main/cpp/aotr`).
-5. The registry values go into `aotr.reg` in the game folder, from where every start picks them up.
+5. The registry values go into `aotr.reg` in the game folder, from where every start picks them up. Files for the game's settings folder in Windows wait in `.aotr-appdata`.
 
 `Documents/AotR Android/install-log.txt` says how it went. It also lists what the installer would do on a PC and we don't: files for other places, conditions we can't check, and programs it runs at the end.
 
-On our Arm test machine, unpacking 15,000 files from an installer of 298 MB takes 6 seconds with 7-Zip's decoder, 8 without its part for Arm processors, and 18 in Java.
+An installer with as many files and folders as the mod's, but smaller files (0.69 GB from 0.25 GB), takes this long to unpack:
+
+| Where | How | Time |
+| --- | --- | --- |
+| Android 13 in a container | As in the app | About 2 min, nearly all of it for creating the files |
+| | The installer itself in Windows, with [the changes below](#why-windows-is-slow-with-big-folders) | 15 min |
+| Linux on the same kind of Arm machine | As in the app | 6 s |
+| | Without the decoder's part in Arm assembly | 8 s |
+| | With the decoder in Java | 14 s |
+
+LZMA doesn't decide much here, because there is so little of it. For 14.8 GB, expect about five minutes more at the speed we measured with larger files, about 50 MB of packed data per second.
+
+Large numbers can bring out other mistakes than small ones. So on 28 December 2026 we also unpacked an installer with one piece of 4.9 GB, spread over four parts, and a file of 4.4 GB in it. Every file was right.
 
 Until an installation is done, its folder holds a file named `.aotr-unfinished`. The launcher doesn't take such a folder for a copy of the game, and deletes it when the installation starts again. The same goes for a folder with an empty `unins000.dat`, which an interrupted installer leaves behind.
 
@@ -65,7 +77,7 @@ Until an installation is done, its folder holds a file named `.aotr-unfinished`.
 
 The format isn't documented, and changes with most versions of Inno Setup, the program that makes these installers. `InnoSetup` follows the definitions in Inno Setup's source, from version 6.0 to 7.1. It reads a newer version like the newest one it knows, and turns the installer down if that doesn't add up.
 
-Then the installer runs in Windows, in a session like the one for the game. The place for the game is drive `G:`, and the installer's folder is drive `I:`. The script from `InstallScript` runs the installer, exports the mod's registry keys, writes down the exit code, and ends the session. This takes hours, so the launcher also offers it if unpacking fails.
+Then the installer runs in Windows, in a session like the one for the game. The place for the game is drive `G:`, and the installer's folder is drive `I:`. The script from `InstallScript` runs the installer, exports the mod's registry keys, writes down the exit code, and ends the session. That takes much longer, so the launcher only offers it if unpacking fails.
 
 To add a new version of Inno Setup:
 
@@ -78,7 +90,16 @@ The mod has many thousands of files in some folders. That made Windows programs 
 
 Windows ignores upper and lower case in names. If a program asks for a file that isn't there, Wine reads the whole folder, to see if it is there under another spelling. Android's shared storage goes through a slow extra layer (FUSE), which makes that expensive. Creating a file the way the installer does takes several such searches.
 
-$TABLE$
+Measured with a test program on our Android test machine:
+
+| What it does | In a folder with | Before | Now |
+| --- | --- | --- | --- |
+| Asks for a file that isn't there | 4,000 files | 38 ms | 0.2 ms |
+| Creates a file, the way the installer does | Up to 2,000 files | 40 ms | 4 ms |
+| | 2,000 to 4,000 files | 111 ms | 4 ms |
+| | 10,000 to 12,000 files | 446 ms | 4 ms |
+
+The mod has 25,841 files in one folder.
 
 Android's shared storage ignores upper and lower case by itself, so these searches never find anything. Wine only knows that about folders that hold a file named `.ciopfs`, which comes from another file system with the same habit. So before a start:
 
@@ -111,7 +132,9 @@ Winlator doesn't publish the source of its Wine, so `WinePatch` changes the fini
 
 Nothing else depends on the markers. Without them, everything works as before, only slower. If a new version of Winlator brings another `ntdll.so`, the try-out fails at "Windows quickly finds out that a file isn't there".
 
-To measure this again, run [Measure on Android](https://github.com/Russianranger/aotr-android/actions/workflows/measure.yml) with the id of a build's run.
+To measure this again, run [Measure on Android](https://github.com/Russianranger/aotr-android/actions/workflows/measure.yml) with the id of a build's run. If you add the id of a run of "Unpack installers", it measures a whole installation instead.
+
+One thing can still make big folders slow, and we can't change it: since 2025, Linux itself goes through the whole folder for a missing name on storage that ignores case. [That change](https://android.googlesource.com/kernel/common/+/cb850525fc3ec39bb5c10bda183b74bcff43ad1a) is in some Android kernels too. With it, creating a file in a folder of 12,000 took 30 ms instead of 4.
 
 ## How the game gets updated
 
