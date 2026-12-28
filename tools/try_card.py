@@ -10,16 +10,19 @@ installation is in try_launcher.py. Like that one, it erases the app's data and 
 import re
 
 import try_launcher as device
-from try_launcher import NEW_GAME, APP, adb, app_file, check, find, first_line, nodes, open_launcher, options, screen_text, shell, shot, tap, wait_for
+from try_launcher import NEW_GAME, APP, adb, app_file, check, choose, find, open_launcher, options, press, screen_text, shell, shot, tap, wait_for
 
 
-def tap_row(text):
-    """Taps something on the screen that starts with the text."""
-    row = next(first_line(node) for node in nodes() if node.get("text", "").startswith(text))
-    tap(row)
+class Buttons:
+    """Presses the buttons for moving around one by one. That is enough here, and simpler than the made-up gamepad."""
+    KEYS = {"UP": "DPAD_UP", "DOWN": "DPAD_DOWN", "LEFT": "DPAD_LEFT", "RIGHT": "DPAD_RIGHT", "A": "DPAD_CENTER"}
+
+    def press(self, name):
+        shell(f"input keyevent KEYCODE_{self.KEYS[name]}")
 
 
 def try_card():
+    device.gamepad = Buttons()
     volume = re.search(r"^public\S* mounted (\S+)", shell("sm list-volumes"), re.M)
     if not check("The device has an SD card", volume, shell("sm list-volumes")):
         return
@@ -40,15 +43,17 @@ def try_card():
     check("The card is offered as a place for the game too", "SD card" in screen_text(), screen_text())
     check("The device itself is the first choice", "/storage/emulated/0/Age of the Ring." in screen_text(), screen_text())
     shot("card_1_install")
-    tap_row("SD card")
-    check("The card can be chosen", f"{card}/Age of the Ring." in screen_text(), screen_text())
+    choose("SD card")
+    check("The D-pad can choose the card", f"{card}/Age of the Ring." in screen_text(), screen_text())
+    press("UP", "A")
+    check("The D-pad can choose the device again", "/storage/emulated/0/Age of the Ring." in screen_text(), screen_text())
     check("Checking the card leaves nothing behind", shell(f"ls -A '{card}'") == before, shell(f"ls -A '{card}'"))
     tap("Cancel")
 
     # The same by hand, through the file browser
     tap("Choose the game folder")
-    tap_row("SD card")
-    tap("LoTRBFME/")
+    choose("SD card")
+    choose("LoTRBFME/")
     shot("card_2_browser")
     tap("Use this folder")
     check("It can be picked by hand as well", find("Install the game?", 30) is not None, screen_text())
