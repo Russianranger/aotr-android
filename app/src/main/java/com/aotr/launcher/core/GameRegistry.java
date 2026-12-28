@@ -136,7 +136,8 @@ public final class GameRegistry {
         for (String line : joined.split("\r?\n")) {
             line = line.trim();
             if (line.startsWith("[") && line.endsWith("]")) {
-                key = ownKey(line.substring(1, line.length() - 1));
+                key = line.substring(1, line.length() - 1);
+                key = key.regionMatches(true, 0, HIVE, 0, HIVE.length()) ? ownKey(key.substring(HIVE.length())) : null;
             }
             else if (key != null) {
                 RegistryValue value = parseValue(key, line);
@@ -146,10 +147,8 @@ public final class GameRegistry {
         return values;
     }
 
-    /** Turns an exported key into Wine's spelling, or returns null if it isn't one of the mod's. */
-    private static String ownKey(String exported) {
-        if (!exported.regionMatches(true, 0, HIVE, 0, HIVE.length())) return null;
-        String key = exported.substring(HIVE.length());
+    /** Turns a key into Wine's spelling, or returns null if it isn't one of the mod's. */
+    static String ownKey(String key) {
         for (String start : new String[]{"SOFTWARE\\WOW6432Node\\AotR", "SOFTWARE\\AotR"}) {
             if (isInside(key, start)) return AOTR + key.substring(start.length());
         }

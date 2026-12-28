@@ -1,0 +1,93 @@
+name: Unpack installers
+
+# Checks the app's unpacker against real installers made with many versions of Inno Setup. See "Unpacking
+# the installer" in docs/DEVELOPMENT.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/src/main/java/com/aotr/launcher/core/**
+      - app/src/main/cpp/aotr/**
+      - tools/installers/**
+      - tools/try_installers.py
+      - .github/workflows/installers.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  versions:
+    name: Compare with Windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile the unpacker
+        run: tools/installers/compile.sh
+
+      - name: Try installers
+        run: |
+          python tools/try_installers.py --classes "classes;libs/*" --large large_installer \
+              6.0.5 6.1.2 6.2.2 6.3.3 6.4.1 6.4.2 6.4.3 6.5.1 6.5.4 6.6.0 6.6.1 6.7.0 6.7.4 7.0.2 7.1.1 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
+
+      - name: Show the result on the run page
+        if: always()
+        run: touch try.log; python tools/show_result.py try.log "Installers"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: large-installer
+          path: large_installer
+          compression-level: 0
+          retention-days: 14
+
+  speed:
+    name: Measure on an Arm computer
+    needs: versions
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: large-installer
+          path: large_installer
+
+      - name: Unpack with the decoder in Java, in C, and with its fast part for Arm
+        run: |
+          tools/installers/compile.sh
+          cd app/src/main/cpp/aotr
+          include="-I$JAVA_HOME/include -I$JAVA_HOME/include/linux"
+          mkdir -p /tmp/c /tmp/arm
+          gcc -O2 -shared -fPIC $include -o /tmp/c/libaotr.so unpacker.c lzma/LzmaDec.c lzma/Lzma2Dec.c
+          gcc -O2 -shared -fPIC $include -DZ7_LZMA_DEC_OPT -o /tmp/arm/libaotr.so unpacker.c lzma/LzmaDec.c lzma/Lzma2Dec.c lzma/LzmaDecOpt.S
+          cd - > /dev/null
+          for library in /tmp/none /tmp/c /tmp/arm; do
+              echo "      $library:"
+              java -Djava.library.path=$library -cp "classes:libs/*" UnpackInstaller large_installer/*.exe unpacked$library 2>&1 | sed 's/^/      /'
+          done | tee try.log
+          diff -r unpacked/tmp/none unpacked/tmp/arm && echo "PASS  Both decoders give the same files" | tee -a try.log
+
+      - name: Show the result on the run page
+        if: always()
+        run: touch try.log; python3 tools/show_result.py try.log "Speed"

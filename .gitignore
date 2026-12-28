@@ -9,6 +9,18 @@ emulator.log
 screens/
 installer/
 tools/made_up_game/files/
+
+# Working folders of tools/try_installers.py and tools/installers/compile.sh
+/classes/
+/libs/
+/inno/
+/made/
+/output/
+/installed/
+/unpacked/
+/large/
+/large_installer/
+
 *.aab
 local.properties
 captures/
