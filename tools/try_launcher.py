@@ -808,6 +808,9 @@ def run(steps):
         steps()
     except Exception as error:  # Report it like any other failure, with the log below
         check("The try-out runs to the end", False, error)
+        shot("0_problem")
+        print("      What Android did last:\n" + shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; "
+              f"logcat -d -b events | grep -E 'wm_|am_' | grep {APP} | tail -25 | cut -c1-200", check=False))
     crash = shell("logcat -d -b crash", check=False).strip()
     check("Nothing crashed", APP not in crash, crash[-3000:])
     shot("12_end")

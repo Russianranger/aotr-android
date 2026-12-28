@@ -54,7 +54,8 @@ final class GameInstall {
     private static final int SPACE_FACTOR = 2;
     /** Left free after installing, for saved games and the system itself. */
     private static final long SPACE_TO_SPARE = 1L << 30;
-    private static final long REFRESH_MS = 1000;
+    /** Not more often, because Android's test tools can only read a screen that stays the same for a second. */
+    private static final long REFRESH_MS = 2000;
 
     private final AppCompatActivity activity;
     private final LauncherSettings settings;
