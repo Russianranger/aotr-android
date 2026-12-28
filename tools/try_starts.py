@@ -19,8 +19,6 @@ import try_launcher as device
 from try_launcher import APP, GAME, HOME, adb, app_file, check, current_screen, find, one_start, open_launcher, options, shell, shot, tap, wait_for
 
 LOG = "/sdcard/Documents/AotR Android/logs.txt"
-LOG_LINES = 70
-BORING = ["fixme:", "No such file"]
 
 device.parser.add_argument("--times", type=int, default=40, help="how many starts")
 device.parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
@@ -69,6 +67,15 @@ def apply_settings():
     print(f"      preset {container.get('box64Preset')}, {container['envVars']}", flush=True)
 
 
+def own_log():
+    """What Wine logged about the first program itself, from the moment it loads the screen driver."""
+    text = shell(f"cat '{LOG}'", check=False)
+    thread = re.search(r'^(\w+):err:environ:init_peb starting L"G:', text, re.M)
+    lines = [line[len(thread[1]) + 1:] for line in text.splitlines() if line.startswith(thread[1] + ":")] if thread else []
+    first = next((i for i, line in enumerate(lines) if "load_desktop_driver" in line), 0)
+    return [line[:200] for line in lines[first:first + 110]]
+
+
 def look_closer(title):
     """What the Windows programs of a start are doing. Only works in the container that start_android.sh uses."""
     print(f"      {title}: " + ", ".join(f"{name} {value}" for name, value in device.seen_by_windows()[-6:]))
@@ -77,8 +84,7 @@ def look_closer(title):
     shell(f"rm -f {GAME}/look.txt; printf '\\x02\\x{len(program):02x}\\x00\\x00\\x00{program.replace(chr(92), chr(92) * 2)}\\x00\\x00\\x00\\x00' | nc -u -q 1 -w 2 127.0.0.1 7946", check=False)
     wait_for(lambda: "Done" in shell(f"cat {GAME}/look.txt", check=False), 25)
     print(shell(f"cat {GAME}/look.txt", check=False), flush=True)
-    log = [line for line in shell(f"cat '{LOG}'", check=False).splitlines() if not re.search("|".join(BORING), line)]
-    print("\n".join(line[:220] for line in log[:LOG_LINES]), flush=True)
+    print("\n".join(own_log()), flush=True)
     command = """for p in $(ps -A -o PID,ARGS | grep -E "wine|[.]exe|game.dat" | grep -v grep | awk '{print $1}'); do
         echo "$p $(tr '\\0' ' ' < /proc/$p/cmdline | tail -c 60)"
         for t in /proc/$p/task/*; do echo "  $(cat $t/comm) $(awk '{print $3}' $t/stat) $(cat $t/wchan) $(cut -c1-50 $t/syscall)"; done
