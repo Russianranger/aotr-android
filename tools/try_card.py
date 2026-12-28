@@ -4,13 +4,14 @@
   tools/start_emulator.sh
   python3 tools/try_card.py app.apk --installer folder --screens folder
 
-It stops where Windows would start, because the emulator can't run Windows programs. The rest of an
-installation is in try_launcher.py. Like that one, it erases the app's data and its game folders.
+It stops before the Windows layer gets installed, because the app crashes in the emulator there: it
+only imitates an Arm processor. The rest of an installation is in try_launcher.py. Like that one, this
+erases the app's data and its game folders.
 """
 import re
 
 import try_launcher as device
-from try_launcher import NEW_GAME, APP, adb, app_file, check, choose, find, open_launcher, options, press, screen_text, shell, shot, tap, wait_for
+from try_launcher import NEW_GAME, APP, adb, check, choose, find, open_launcher, options, press, screen_text, shell, shot, tap
 
 
 class Buttons:
@@ -57,13 +58,6 @@ def try_card():
     shot("card_2_browser")
     tap("Use this folder")
     check("It can be picked by hand as well", find("Install the game?", 30) is not None, screen_text())
-
-    # The Windows layer gets installed, and Windows is told where the installer is
-    tap("Install")
-    config = wait_for(lambda: next((t for t in [app_file(device.HOME + "/.container") or ""] if '"drives"' in t), None), 600) or ""
-    drives = config.replace("\\/", "/")
-    shell(f"am force-stop {APP}")
-    check("Windows gets the card's folder as drive I", f"I:{source}" in drives and "G:/storage/emulated/0" in drives, drives[:600])
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Starts an Android 14 emulator with an SD card and a screen like the Ayn Thor's main one, and waits
-# until it is ready. For try_card.py: it can't run Windows programs, but unlike the container that
-# start_android.sh uses, it can have an SD card.
+# until it is ready. For try_card.py: it can't run Windows programs, but it has an SD card, unlike
+# the container that start_android.sh starts.
 # Needs ANDROID_HOME, and a Linux machine with hardware virtualization.
 set -euo pipefail
 
