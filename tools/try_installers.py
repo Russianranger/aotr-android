@@ -66,7 +66,7 @@ def make_files(root):
 
 
 def build_large(version, files, output):
-    """An installer shaped like the mod's: many small files in one folder, and a few large ones. For measuring."""
+    """An installer with as many files and folders as the mod's, and as many in one folder. They are smaller. For measuring."""
     source = (file for folder in ("dotnet", "Git", "Android", "PowerShell", "Microsoft SQL Server", "Java", "nodejs")
               for file in sorted((Path(os.environ["ProgramFiles"]) / folder).rglob("*")) if file.is_file() and file.stat().st_size > 20000)
     random.seed(2)
@@ -79,10 +79,10 @@ def build_large(version, files, output):
         del data[:size]
         return part
 
-    for name, count, sizes in (("aotr/data/audio/sounds/sound_{:05d}.wav", 12000, (4000, 60000)), ("aotr/data/ini/unit_{:05d}.ini", 3000, (500, 8000)),
+    for name, count, sizes in (("aotr/data/audio/sounds/sound_{0:05d}.wav", 25841, (2000, 20000)), ("aotr/data/part_{1:02d}/folder_{2:04d}/unit_{0:05d}.ini", 25692, (500, 4000)),
                                ("bfme2/art_{:d}.big", 2, (150_000_000, 200_000_000))):
         for i in range(count):
-            file = files / name.format(i)
+            file = files / name.format(i, i % 3580 // 100, i % 3580)
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(take(random.randint(*sizes)))
     for name in ("AotR_Launcher.exe", "rotwk/game.dat", "rotwk/lotrbfme2ep1.exe"):

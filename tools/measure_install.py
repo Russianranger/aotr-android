@@ -41,11 +41,13 @@ def measure():
     offer("without Windows")
     started = time.time()
     tap("Install")
-    check("The app installs it", find("The game is installed", 900) is not None, screen_text())
+    check("The app installs it", find("The game is installed", 1800) is not None, screen_text())
     print(f"COUNT the app itself: {time.time() - started:.0f} seconds for {count_files()} files")
     print("      " + shell(f"cat '{INSTALL_LOG}'").replace("\n", "\n      "))
     tap("OK")
 
+    if not options.minutes:
+        return
     # The app only offers Windows after its own way failed, so damage a part of the installer for a moment
     part = f"{SOURCE}/" + next(file.name for file in Path(options.installer).iterdir() if file.name.endswith("-1b.bin"))
     shell(f"rm -rf '{NEW_GAME}'; cp {part} /sdcard/kept.bin")

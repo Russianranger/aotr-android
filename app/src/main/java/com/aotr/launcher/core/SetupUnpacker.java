@@ -60,6 +60,7 @@ public final class SetupUnpacker {
     static final class Report {
         /** In nanoseconds, of all threads together. */
         private final AtomicLong waitedForReading = new AtomicLong(), waitedForWriting = new AtomicLong(), waitedForUnpacking = new AtomicLong();
+        private final AtomicLong creating = new AtomicLong(), checking = new AtomicLong(), writing = new AtomicLong(), closing = new AtomicLong();
         private final AtomicInteger blocks = new AtomicInteger();
         private volatile long dictionary;
         private int unpackers, writers;
@@ -67,9 +68,20 @@ public final class SetupUnpacker {
         @Override
         public String toString() {
             return String.format(Locale.ENGLISH, "%d blocks, dictionary of %d MB. %d to unpack, waited %d s for reading and %d s for writing. "
-                                 + "%d to write, waited %d s for unpacking", blocks.get(), dictionary >> 20,
-                                 unpackers, waitedForReading.get() / 1_000_000_000, waitedForWriting.get() / 1_000_000_000,
-                                 writers, waitedForUnpacking.get() / 1_000_000_000);
+                                 + "%d to write, waited %d s for unpacking, %d s creating files, %d s checking, %d s writing, %d s closing",
+                                 blocks.get(), dictionary >> 20, unpackers, seconds(waitedForReading), seconds(waitedForWriting),
+                                 writers, seconds(waitedForUnpacking), seconds(creating), seconds(checking), seconds(writing), seconds(closing));
+        }
+
+        private static long seconds(AtomicLong nanos) {
+            return nanos.get() / 1_000_000_000;
+        }
+
+        /** Adds the time since then. Returns the time now. */
+        private static long add(AtomicLong nanos, long since) {
+            long now = System.nanoTime();
+            nanos.addAndGet(now - since);
+            return now;
         }
     }
 
@@ -104,6 +116,7 @@ public final class SetupUnpacker {
         }
 
         void write(Piece piece) throws IOException {
+            long time = System.nanoTime();
             if (digest == null) {
                 digest = createDigest(item.location.hash.length);
                 for (String path : item.paths) {
@@ -111,16 +124,22 @@ public final class SetupUnpacker {
                     targets.add(target);
                     streams.add(new FileOutputStream(target));
                 }
+                time = Report.add(report.creating, time);
             }
             if (item.location.callsAreAbsolute) CallFilter.undo(piece.data, piece.length, (int)written);
             digest.update(piece.data, 0, piece.length);
+            if (piece.isLast && !Arrays.equals(digest.digest(), item.location.hash)) {
+                throw new IOException("The installer is damaged: " + item.paths.get(0));
+            }
+            time = Report.add(report.checking, time);
             for (OutputStream stream : streams) stream.write(piece.data, 0, piece.length);
             written += piece.length;
+            time = Report.add(report.writing, time);
             if (!piece.isLast) return;
 
             close();
-            if (!Arrays.equals(digest.digest(), item.location.hash)) throw new IOException("The installer is damaged: " + item.paths.get(0));
             for (File target : targets) target.setLastModified(item.location.timeInMillis());
+            Report.add(report.closing, time);
         }
 
         void close() throws IOException {

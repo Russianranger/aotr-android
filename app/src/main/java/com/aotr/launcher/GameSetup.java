@@ -71,7 +71,9 @@ final class GameSetup {
 
     private void prepare(File gameRoot, String title, String program, String arguments, boolean addsFolders, Callback<Intent> onPrepared) {
         configure(onPrepared, (container) -> {
-            if (!gameRoot.equals(settings.getMarkedFolder()) && trustMarkers(activity)) CaseMarkers.add(gameRoot);
+            // Each time, because a new version of Winlator would replace the library
+            boolean isTrusted = trustMarkers(activity);
+            if (isTrusted && !gameRoot.equals(settings.getMarkedFolder())) CaseMarkers.add(gameRoot);
             settings.setMarkedFolder(addsFolders ? null : gameRoot);
             String drives = GameDrive.with(container.getDrives(), InstallScript.SOURCE_DRIVE, null);
             container.setDrives(GameDrive.withGame(drives, gameRoot));

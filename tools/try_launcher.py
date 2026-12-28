@@ -322,7 +322,8 @@ def try_installer():
     shot("6_damaged")
     damage(f"{source}/{part.name}", back=True)
 
-    # The way through Windows, which gets interrupted
+    # The way through Windows, which gets interrupted. The files from before that don't count
+    shell(f"rm -rf '{NEW_GAME}/aotr'")
     tap("Use Windows")
     check("It offers to install in Windows instead", find("It has to run in Windows", 60) is not None, screen_text())
     started = time.time()
