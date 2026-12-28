@@ -130,6 +130,39 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
     return DefWindowProcA(window, message, w, l);
 }
 
+/* Writes down every window and whether its program still answers. For starts that hang: see try_starts.py. */
+static BOOL CALLBACK describe_window(HWND window, LPARAM unused) {
+    char type[40] = "", title[40] = "";
+    RECT area = {0};
+    DWORD process = 0, thread = GetWindowThreadProcessId(window, &process);
+    GUITHREADINFO state = {sizeof(state)};
+    DWORD_PTR answer;
+    LRESULT answers;
+    GetClassNameA(window, type, sizeof(type));
+    GetWindowTextA(window, title, sizeof(title));
+    GetWindowRect(window, &area);
+    GetGUIThreadInfo(thread, &state);
+    answers = SendMessageTimeoutA(window, WM_NULL, 0, 0, SMTO_BLOCK, 1500, &answer);
+    if (!title[0] && !IsWindowVisible(window)) return TRUE;
+    fprintf(out, "%x: %s '%s' process %lx style %lx/%lx visible %d at %ld %ld %ld %ld, answers %d, needs drawing %d, active %x focus %x\n",
+            (unsigned)(UINT_PTR)window, type, title, process, GetWindowLongA(window, GWL_STYLE), GetWindowLongA(window, GWL_EXSTYLE),
+            IsWindowVisible(window), area.left, area.top, area.right, area.bottom, answers != 0,
+            GetUpdateRect(window, NULL, FALSE), (unsigned)(UINT_PTR)state.hwndActive, (unsigned)(UINT_PTR)state.hwndFocus);
+    fflush(out);
+    return TRUE;
+}
+
+static int describe_windows(void) {
+    out = fopen("G:\\look.txt", "w");
+    if (!out) return 1;
+    fprintf(out, "Foreground %x\n", (unsigned)(UINT_PTR)GetForegroundWindow());
+    describe_window(GetDesktopWindow(), 0);
+    EnumWindows(describe_window, 0);
+    fprintf(out, "Done\n");
+    fclose(out);
+    return 0;
+}
+
 static int start_game(const char *arguments) {
     STARTUPINFOA start = {sizeof(start)};
     PROCESS_INFORMATION process;
@@ -147,7 +180,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     MSG message;
 
     GetModuleFileNameA(NULL, folder, sizeof(folder));
-    if (!strstr(folder, "game.dat")) return start_game(arguments);
+    if (strstr(folder, "look.exe")) return describe_windows();
+    if (!strstr(folder, "game.dat") && GetFileAttributesA("G:\\direct.txt") == INVALID_FILE_ATTRIBUTES) return start_game(arguments);
 
     out = fopen("G:\\seen.txt", "w");
     if (!out) return 1;

@@ -19,7 +19,8 @@ from try_launcher import APP, GAME, HOME, adb, app_file, check, current_screen, 
 
 device.parser.add_argument("--times", type=int, default=40, help="how many starts")
 device.parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
-                           help="a variable for the Windows layer, or preset=ID for another Box64 preset")
+                           help="a variable for the Windows layer, or preset=ID for another Box64 preset, "
+                                "screen=1 for a second screen, direct=1 to leave out game.dat")
 
 
 def apply_settings():
@@ -30,6 +31,12 @@ def apply_settings():
         name, value = setting.split("=", 1)
         if name == "preset":
             container["box64Preset"] = value
+            continue
+        if name == "screen":
+            shell("settings put global overlay_display_devices 1240x1080/420")
+            continue
+        if name == "direct":
+            shell(f"echo yes > {GAME}/direct.txt")
             continue
         kept = [item for item in container["envVars"].split(" ") if not item.startswith(name + "=")]
         container["envVars"] = " ".join(kept + [setting])
@@ -43,6 +50,11 @@ def apply_settings():
 def look_closer(title):
     """What the Windows programs of a start are doing. Only works in the container that start_android.sh uses."""
     print(f"      {title}: " + ", ".join(f"{name} {value}" for name, value in device.seen_by_windows()[-6:]))
+    # Winlator's helper in the Windows session starts programs on request
+    program = "G:\\look.exe"
+    shell(f"rm -f {GAME}/look.txt; printf '\\x02\\x{len(program):02x}\\x00\\x00\\x00{program.replace(chr(92), chr(92) * 2)}\\x00\\x00\\x00\\x00' | nc -u -q 1 -w 2 127.0.0.1 7946", check=False)
+    wait_for(lambda: "Done" in shell(f"cat {GAME}/look.txt", check=False), 25)
+    print(shell(f"cat {GAME}/look.txt", check=False), flush=True)
     command = """for p in $(ps -A -o PID,ARGS | grep -E "wine|[.]exe|game.dat" | grep -v grep | awk '{print $1}'); do
         echo "$p $(tr '\\0' ' ' < /proc/$p/cmdline | tail -c 60)"
         for t in /proc/$p/task/*; do echo "  $(cat $t/comm) $(awk '{print $3}' $t/stat) $(cat $t/wchan) $(cut -c1-50 $t/syscall)"; done
@@ -58,6 +70,7 @@ def try_starts():
     shell(f"echo mod > {GAME}/aotr/mod.big; echo art > {GAME}/bfme2/art.big")
     for name in ("rotwk/game.dat", "rotwk/lotrbfme2ep1.exe"):
         adb("push", options.starter, f"{GAME}/{name}")
+    adb("push", options.starter, f"{GAME}/look.exe")
     shell("settings put secure immersive_mode_confirmations confirmed")
     adb("install", options.apk)
     open_launcher()
