@@ -529,8 +529,9 @@ def one_start():
     open_launcher()
     find("Ready to play", 30)
     tap("Play")
-    if not wait_for(lambda: "Window" in dict(seen_by_windows()), 120):
-        return "didn't open"
+    opened = wait_for(lambda: dict(seen_by_windows()).get("Window"), 120)
+    if opened != "open":
+        return "no window" if opened else "didn't start"
     time.sleep(3)
     for answer in ("ok", "slow", "slow", "slow"):
         press("Y")

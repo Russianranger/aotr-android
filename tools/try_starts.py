@@ -8,6 +8,7 @@ that works. For finding settings that make starts hang: see "Starts that hang" i
 Like try_launcher.py, it erases the app's data and its game folder.
 """
 import json
+import re
 import subprocess
 import tempfile
 import time
@@ -17,10 +18,31 @@ from pathlib import Path
 import try_launcher as device
 from try_launcher import APP, GAME, HOME, adb, app_file, check, current_screen, find, one_start, open_launcher, options, shell, shot, tap, wait_for
 
+LOG = "/sdcard/Documents/AotR Android/logs.txt"
+LOG_LINES = 70
+BORING = ["fixme:", "No such file"]
+
 device.parser.add_argument("--times", type=int, default=40, help="how many starts")
 device.parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                            help="a variable for the Windows layer, or preset=ID for another Box64 preset, "
-                                "screen=1 for a second screen, direct=1 to leave out game.dat")
+                                "screen=1 for a second screen, direct=1 to leave out game.dat, "
+                                "log=driver,x11drv to print these parts of Wine's log when a start fails")
+
+
+def set_preferences(**values):
+    """Changes Winlator's own settings."""
+    path = f"shared_prefs/{APP}_preferences.xml"
+    lines = [line for line in (app_file(path) or "<map>\n</map>").splitlines() if not any(f'name="{name}"' in line for name in values)]
+    added = [f'<boolean name="{name}" value="{str(value).lower()}" />' if isinstance(value, bool) else f'<string name="{name}">{value}</string>'
+             for name, value in values.items()]
+    write_app_file(path, "\n".join(lines).replace("<map />", "<map>\n</map>").replace("</map>", "\n".join(added) + "\n</map>"))
+
+
+def write_app_file(path, text):
+    file = Path(tempfile.mkdtemp()) / "file"
+    file.write_text(text)
+    adb("push", str(file), "/data/local/tmp/file")
+    shell(f"chmod 644 /data/local/tmp/file; run-as {APP} cp /data/local/tmp/file {path}")
 
 
 def apply_settings():
@@ -38,12 +60,12 @@ def apply_settings():
         if name == "direct":
             shell(f"echo yes > {GAME}/direct.txt")
             continue
+        if name == "log":
+            set_preferences(enable_wine_debug=True, save_logs_to_file=True, wine_debug_channels=value)
+            continue
         kept = [item for item in container["envVars"].split(" ") if not item.startswith(name + "=")]
         container["envVars"] = " ".join(kept + [setting])
-    file = Path(tempfile.mkdtemp()) / "container"
-    file.write_text(json.dumps(container))
-    adb("push", str(file), "/data/local/tmp/container")
-    shell(f"chmod 644 /data/local/tmp/container; run-as {APP} cp /data/local/tmp/container {path}")
+    write_app_file(path, json.dumps(container))
     print(f"      preset {container.get('box64Preset')}, {container['envVars']}", flush=True)
 
 
@@ -55,6 +77,8 @@ def look_closer(title):
     shell(f"rm -f {GAME}/look.txt; printf '\\x02\\x{len(program):02x}\\x00\\x00\\x00{program.replace(chr(92), chr(92) * 2)}\\x00\\x00\\x00\\x00' | nc -u -q 1 -w 2 127.0.0.1 7946", check=False)
     wait_for(lambda: "Done" in shell(f"cat {GAME}/look.txt", check=False), 25)
     print(shell(f"cat {GAME}/look.txt", check=False), flush=True)
+    log = [line for line in shell(f"cat '{LOG}'", check=False).splitlines() if not re.search("|".join(BORING), line)]
+    print("\n".join(line[:220] for line in log[:LOG_LINES]), flush=True)
     command = """for p in $(ps -A -o PID,ARGS | grep -E "wine|[.]exe|game.dat" | grep -v grep | awk '{print $1}'); do
         echo "$p $(tr '\\0' ' ' < /proc/$p/cmdline | tail -c 60)"
         for t in /proc/$p/task/*; do echo "  $(cat $t/comm) $(awk '{print $3}' $t/stat) $(cat $t/wchan) $(cut -c1-50 $t/syscall)"; done

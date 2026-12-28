@@ -171,6 +171,11 @@ static int start_game(const char *arguments) {
     return CreateProcessA("G:\\rotwk\\game.dat", command, NULL, NULL, FALSE, 0, NULL, NULL, &start, &process) ? 0 : 1;
 }
 
+static HWND open_window(HINSTANCE instance) {
+    return CreateWindowExA(0, "MadeUpGame", "Age of the Ring", WS_POPUP | WS_VISIBLE, 0, 0,
+                           GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, instance, NULL);
+}
+
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int show) {
     const char *engine = "SOFTWARE\\AotR\\Standalone\\The Lord of the Rings, The Rise of the Witch-king";
     const char *original = "SOFTWARE\\Electronic Arts\\Electronic Arts\\The Lord of the Rings, The Rise of the Witch-king";
@@ -178,6 +183,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     WNDCLASSA type = {0};
     HWND window;
     MSG message;
+    int tries;
 
     GetModuleFileNameA(NULL, folder, sizeof(folder));
     if (strstr(folder, "look.exe")) return describe_windows();
@@ -207,12 +213,22 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     type.hCursor = LoadCursor(NULL, IDC_ARROW);
     type.hbrBackground = CreateSolidBrush(RGB(18, 40, 60));
     RegisterClassA(&type);
-    window = CreateWindowExA(0, "MadeUpGame", "Age of the Ring", WS_POPUP | WS_VISIBLE, 0, 0,
-                             GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, instance, NULL);
+    window = open_window(instance);
+    if (!window) {
+        /* The real game would give up. This looks for the reason */
+        say_number("Window error", GetLastError());
+        say("Screen driver", GetModuleHandleA("winex11.drv") ? "loaded" : "missing");
+        for (tries = 1; !window && tries < 5; tries++) {
+            Sleep(1000);
+            window = open_window(instance);
+        }
+        say_number(window ? "Window after more tries" : "No window after more tries", tries);
+        say("Window", "failed");
+    }
     SetForegroundWindow(window);
     SetFocus(window);
     SetTimer(window, 1, 1000, NULL);
-    say("Window", window ? "open" : "failed");
+    if (window) say("Window", "open");
     while (GetMessageA(&message, NULL, 0, 0) > 0) {
         TranslateMessage(&message);
         DispatchMessageA(&message);
