@@ -57,10 +57,10 @@
     <string name="launcher_update_title">Look for an update?</string>
     <string name="launcher_update_confirm">This opens the mod\'s own launcher. It compares your copy with the newest version and downloads what has changed, which can be many gigabytes.
 \n
-\nKeep this app on the screen until it is done, because the download pauses when you switch away, and plug the device in.
+\nKeep this app on the screen and the device plugged in. The download pauses when you switch away.
 \n
 \nTo come back here, close the mod\'s launcher, or press Select and choose Exit.</string>
-    <string name="launcher_update_offline">Play offline gets turned off, because an update needs the network.</string>
+    <string name="launcher_update_offline">Play offline gets turned off for this.</string>
     <string name="launcher_update_start">Open</string>
 
     <string name="launcher_find_none_title">No copy found</string>

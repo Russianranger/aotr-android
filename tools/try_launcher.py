@@ -575,7 +575,9 @@ def try_updating():
     check("The mod's launcher has a network", seen.get("Finding a server") == "works" and setting("offline") == "false", seen)
     time.sleep(3)
     shot("14_updater")
-    gamepad.tilt(0, 0.6, 0.4)
+    # The pointer starts in the corner, and the window doesn't fill the screen
+    gamepad.tilt(0, 1)
+    gamepad.tilt(1, 1, 0.6)
     press("A")
     check("The launcher comes back when it closes", find("Ready to play", 60) is not None and "LauncherActivity" in current_screen(), current_screen())
     check("A click closed the mod's launcher", dict(seen_by_windows("updater.txt")).get("End") == "closed normally", seen_by_windows("updater.txt"))

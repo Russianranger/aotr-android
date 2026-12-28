@@ -27,11 +27,21 @@ hw.sdCard=yes
 disk.dataPartition.size=8G
 INI
 
-nohup "$ANDROID_HOME/emulator/emulator" -avd thor -no-window -no-audio -no-boot-anim -no-snapshot \
-    -no-metrics -gpu swiftshader_indirect > emulator.log 2>&1 &
-
 ADB="$ANDROID_HOME/platform-tools/adb"
-timeout 300 "$ADB" wait-for-device
+# Now and then it doesn't come up the first time
+for try in 1 2; do
+    nohup "$ANDROID_HOME/emulator/emulator" -avd thor -no-window -no-audio -no-boot-anim -no-snapshot \
+        -no-metrics -gpu swiftshader_indirect > emulator.log 2>&1 &
+    EMULATOR=$!
+    timeout 180 "$ADB" wait-for-device && READY=1 && break
+    echo "The emulator didn't come up (try $try):"
+    tail -15 emulator.log
+    kill -9 "$EMULATOR" 2>/dev/null || true
+    pkill -9 -f qemu-system || true
+    rm -f "$ANDROID_AVD_HOME"/thor.avd/*.lock
+    sleep 5
+done
+[ -n "${READY:-}" ] || exit 1
 for _ in $(seq 1 100); do
     [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
     sleep 3
