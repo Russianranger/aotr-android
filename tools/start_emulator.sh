@@ -1,11 +1,12 @@
 #!/bin/bash
-# Starts an Android 13 emulator with an SD card and a screen like the Ayn Thor's main one, and waits
+# Starts an Android 14 emulator with an SD card and a screen like the Ayn Thor's main one, and waits
 # until it is ready. For try_card.py: it can't run Windows programs, but unlike the container that
 # start_android.sh uses, it can have an SD card.
 # Needs ANDROID_HOME, and a Linux machine with hardware virtualization.
 set -euo pipefail
 
-IMAGE="system-images;android-33;google_apis;x86_64"
+# Not every image can run Arm apps on a PC. The ones for Android 13 can't.
+IMAGE="system-images;android-34;google_apis_playstore;x86_64"
 TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
 yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
 "$TOOLS/sdkmanager" "emulator" "platform-tools" "$IMAGE" > /dev/null

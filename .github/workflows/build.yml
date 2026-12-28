@@ -203,7 +203,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Start an Android 13 emulator
+      - name: Start an Android 14 emulator
         run: tools/start_emulator.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
 
       - name: Try the SD card
