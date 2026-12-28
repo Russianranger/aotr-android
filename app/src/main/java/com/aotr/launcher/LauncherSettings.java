@@ -17,6 +17,7 @@ final class LauncherSettings {
     private static final String INSTALLER = "installer";
     private static final String INSTALL_TARGET = "install_target";
     private static final String INSTALL_IN_WINDOWS = "install_in_windows";
+    private static final String MARKED_FOLDER = "marked_folder";
 
     private final SharedPreferences preferences;
 
@@ -90,6 +91,15 @@ final class LauncherSettings {
 
     void forgetInstallation() {
         preferences.edit().remove(INSTALLER).remove(INSTALL_TARGET).remove(INSTALL_IN_WINDOWS).apply();
+    }
+
+    /** The game folder that has its markers, see CaseMarkers. Null if it could have got new folders since. */
+    File getMarkedFolder() {
+        return getFile(MARKED_FOLDER);
+    }
+
+    void setMarkedFolder(File folder) {
+        preferences.edit().putString(MARKED_FOLDER, folder == null ? null : folder.getPath()).apply();
     }
 
     private File getFile(String name) {

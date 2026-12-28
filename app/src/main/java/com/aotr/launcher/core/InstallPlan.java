@@ -122,6 +122,16 @@ public final class InstallPlan {
         }
     }
 
+    /** All folders that the files are in. */
+    public Set<String> listFolders() {
+        Set<String> result = new LinkedHashSet<>(folders);
+        for (Chunk chunk : chunks) for (Item item : chunk.items) for (String path : item.paths) {
+            int slash = path.lastIndexOf('/');
+            if (slash != -1) result.add(path.substring(0, slash));
+        }
+        return result;
+    }
+
     /** The space that the files take up on storage which hands it out in blocks of this many bytes. */
     public long sizeInBlocks(long block) {
         long total = 0;

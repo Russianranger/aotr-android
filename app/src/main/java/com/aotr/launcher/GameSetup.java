@@ -5,6 +5,7 @@ import android.content.Intent;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.aotr.launcher.core.CaseMarkers;
 import com.aotr.launcher.core.GameDrive;
 import com.aotr.launcher.core.GameRegistry;
 import com.aotr.launcher.core.InstallScript;
@@ -56,16 +57,18 @@ final class GameSetup {
 
     /** Hands over the request that starts the game, or null if the setup failed. Needs the Windows layer. */
     void prepare(File gameRoot, Callback<Intent> onPrepared) {
-        prepare(gameRoot, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS, onPrepared);
+        prepare(gameRoot, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS, false, onPrepared);
     }
 
     /** The same for the mod's own launcher, which updates the game. */
     void prepareUpdate(File gameRoot, Callback<Intent> onPrepared) {
-        prepare(gameRoot, UPDATE_TITLE, StartCommand.UPDATER, "", onPrepared);
+        prepare(gameRoot, UPDATE_TITLE, StartCommand.UPDATER, "", true, onPrepared);
     }
 
-    private void prepare(File gameRoot, String title, String program, String arguments, Callback<Intent> onPrepared) {
+    private void prepare(File gameRoot, String title, String program, String arguments, boolean addsFolders, Callback<Intent> onPrepared) {
         configure(onPrepared, (container) -> {
+            if (!gameRoot.equals(settings.getMarkedFolder())) CaseMarkers.add(gameRoot);
+            settings.setMarkedFolder(addsFolders ? null : gameRoot);
             String drives = GameDrive.with(container.getDrives(), InstallScript.SOURCE_DRIVE, null);
             container.setDrives(GameDrive.withGame(drives, gameRoot));
             applyFpsSetting(container);

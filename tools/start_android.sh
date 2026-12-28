@@ -17,7 +17,18 @@ if ! sudo modprobe binder_linux devices=binder,hwbinder,vndbinder; then
 fi
 sudo modprobe uinput || echo "No uinput: a made-up gamepad won't be possible"
 
-sudo docker run -d --name android --privileged -p 5555:5555 redroid/redroid:13.0.0_64only-latest \
+# The shared storage of real devices ignores upper and lower case. An ordinary folder here doesn't, so
+# Android's media folder goes on a small disk that does. The file only takes up as much as is written to it.
+storage=()
+if truncate -s 24G /tmp/storage.img && mkfs.ext4 -q -O casefold -E encoding=utf8 /tmp/storage.img \
+        && sudo mkdir -p /mnt/storage && sudo mount -o loop /tmp/storage.img /mnt/storage \
+        && sudo mkdir -p /mnt/storage/media && sudo chattr +F /mnt/storage/media; then
+    storage=(-v /mnt/storage/media:/data/media)
+else
+    echo "Shared storage tells upper and lower case apart here, unlike on real devices"
+fi
+
+sudo docker run -d --name android --privileged -p 5555:5555 "${storage[@]}" redroid/redroid:13.0.0_64only-latest \
     androidboot.redroid_width=1920 androidboot.redroid_height=1080 androidboot.redroid_dpi=420 \
     androidboot.redroid_gpu_mode=guest androidboot.use_memfd=1 > /dev/null 2>&1
 

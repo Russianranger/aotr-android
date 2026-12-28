@@ -100,7 +100,11 @@ jobs:
           cp -r files slow_files
           mkdir slow_files/aotr/data
           for i in $(seq 2000); do echo "number $i" > slow_files/aotr/data/file$i.ini; done
-          head -c 200000000 /dev/urandom > slow_files/bfme2/art.big
+          python -c "
+          import random, sys
+          block = bytes(random.choices(b'ab', k=1 << 20))
+          for _ in range(600): sys.stdout.buffer.write(block)
+          " > slow_files/bfme2/art.big
 
       - name: Build it with Inno Setup
         run: |
@@ -108,7 +112,7 @@ jobs:
           [ -f "$iscc" ] || choco install innosetup -y --no-progress
           "$iscc" made_up_installer.iss
           # Without the variable, the shell takes the options for paths
-          MSYS_NO_PATHCONV=1 "$iscc" /Oslow_installer /DFiles=slow_files /DMethod=bzip/1 /DPart=60000000 made_up_installer.iss
+          MSYS_NO_PATHCONV=1 "$iscc" /Oslow_installer /DFiles=slow_files /DMethod=bzip/9 /DPart=60000000 made_up_installer.iss
 
       - uses: actions/upload-artifact@v6
         with:

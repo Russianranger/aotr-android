@@ -3,7 +3,7 @@
 ; The folder with the files has to be there first: see the installer job in .github/workflows/build.yml.
 ;
 ; iscc made_up_installer.iss
-; iscc /Oslow_installer /DFiles=slow_files /DMethod=bzip/1 /DPart=60000000 made_up_installer.iss
+; iscc /Oslow_installer /DFiles=slow_files /DMethod=bzip/9 /DPart=60000000 made_up_installer.iss
 
 #ifndef Files
 #define Files "files"

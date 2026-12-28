@@ -273,6 +273,11 @@ def try_download(folder):
     server.shutdown()
 
 
+def ignores_case():
+    """Whether the shared storage takes AOTR and aotr for the same name, like on a real device."""
+    return "aotr" in shell("touch /sdcard/aotr-case; ls /sdcard/AOTR-CASE 2>/dev/null; rm /sdcard/aotr-case", check=False).lower()
+
+
 def screen_text():
     return "\n".join(n["text"] for n in nodes() if n.get("text"))
 
@@ -399,7 +404,7 @@ def try_slow_installer():
     tap("Use this folder")
     find("Install the game?", 60)
     tap("Install")
-    check("It shows how far the installation is", wait_for(lambda: re.search(r"[1-9]\d*%: .* of 2", screen_text()), 60), screen_text())
+    check("It shows how far the installation is", wait_for(lambda: re.search(r"[1-9]\d*%: .* of \d", screen_text()), 60), screen_text())
     shot("6_progress")
     tap("Stop")
     check("It asks before stopping", find("Stop the installation?", 10) is not None, screen_text())
@@ -540,6 +545,8 @@ def try_launcher():
     open_launcher()
     find("Ready to play", 30)
 
+    # A folder with many files, like the real game has
+    shell(f"mkdir -p {GAME}/aotr/data; cd {GAME}/aotr/data && for i in $(seq 3000); do echo $i > Sound$i.wav; done")
     # Start: installs the Windows layer, creates the container and prepares the game
     shell("logcat -c", check=False)
     tap("Play")
@@ -557,6 +564,11 @@ def try_launcher():
     check("Wine's esync is on", "WINEESYNC=1" in container, container[:700])
     drives = json.loads(container or "{}").get("drives", "")
     check("The game folder is drive G, without the installer's drive", drives.endswith("G:/storage/emulated/0/Games/AotR") and "I:" not in drives, drives)
+    marked = [folder for folder in ("", "/aotr", "/aotr/data", "/rotwk") if ".ciopfs" in shell(f"ls -A {GAME}{folder}").split()]
+    if ignores_case():
+        check("The game's folders are marked", len(marked) == 4, marked)
+    else:
+        check("Folders aren't marked if upper and lower case matter", not marked, marked)
     settings = app_file(USER + "/AppData/Roaming/Age of the Ring/Options.ini") or ""
     check("The settings file is written", "Resolution = 1280 720" in settings, settings[:200])
     registry = app_file(HOME + "/.wine/system.reg") or ""
@@ -683,6 +695,10 @@ def try_session(installed):
     expect("Command", '"G:\\rotwk\\game.dat" -mod G:\\aotr')
     expect("Folder", "G:\\rotwk")
     expect("Mod folder", "found")
+    expect("Name with other capitals", "found")
+    delay = int(seen.get("Microseconds to miss a file", 10 ** 6))
+    print(f"      (took {delay / 1000:.1f} ms to find out that a file isn't there, among 3,000)")
+    check("Windows quickly finds out that a file isn't there", delay < 8000 or not ignores_case(), delay)
     expect("InstallPath", "G:\\aotr")
     expect("UserDataLeafName", "Age of the Ring")
     # The stand-in for the installer writes another version than our own reconstruction

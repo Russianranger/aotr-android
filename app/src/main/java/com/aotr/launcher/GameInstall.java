@@ -17,6 +17,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.aotr.launcher.core.CaseMarkers;
 import com.aotr.launcher.core.GameDrive;
 import com.aotr.launcher.core.GameFinder;
 import com.aotr.launcher.core.GameFolder;
@@ -53,7 +54,7 @@ final class GameInstall {
     private static final int SPACE_FACTOR = 2;
     /** Left free after installing, for saved games and the system itself. */
     private static final long SPACE_TO_SPARE = 1L << 30;
-    private static final long REFRESH_MS = 500;
+    private static final long REFRESH_MS = 1000;
 
     private final AppCompatActivity activity;
     private final LauncherSettings settings;
@@ -80,8 +81,9 @@ final class GameInstall {
             GameInstaller installer = new GameInstaller(program);
             List<File> places = new ArrayList<>();
             for (File place : Storage.getPlaces(activity)) if (Storage.canWrite(place)) places.add(place);
-            InnoSetup setup = inWindows || !installer.badParts.isEmpty() ? null : read(program);
+            InnoSetup setup = installer.badParts.isEmpty() ? read(program) : null;
             InstallPlan plan = setup == null ? null : new InstallPlan(setup);
+            boolean needsWindows = inWindows || plan == null || !plan.missing.isEmpty();
             activity.runOnUiThread(() -> {
                 checking.close();
                 if (activity.isFinishing()) return;
@@ -93,7 +95,7 @@ final class GameInstall {
                     Messages.show(activity, R.string.launcher_folder_problem_title,
                                   activity.getText(places.isEmpty() ? R.string.launcher_storage : R.string.launcher_status_bad_path));
                 }
-                else confirm(installer, setup, plan != null && plan.missing.isEmpty() ? plan : null, places);
+                else confirm(installer, setup, plan, needsWindows, places);
             });
         });
     }
@@ -109,11 +111,11 @@ final class GameInstall {
         }
     }
 
-    private void confirm(GameInstaller installer, InnoSetup setup, InstallPlan plan, List<File> places) {
+    private void confirm(GameInstaller installer, InnoSetup setup, InstallPlan plan, boolean inWindows, List<File> places) {
         View content = activity.getLayoutInflater().inflate(R.layout.launcher_install, null);
         long roughSize = plan == null ? installer.size * SPACE_FACTOR : plan.size;
         ((TextView)content.findViewById(R.id.launcher_install_text)).setText(
-            activity.getString(plan == null ? R.string.launcher_install_confirm_windows : R.string.launcher_install_confirm,
+            activity.getString(inWindows ? R.string.launcher_install_confirm_windows : R.string.launcher_install_confirm,
                                installer.program.getName(), size(installer.size), size(roughSize)));
         TextView note = content.findViewById(R.id.launcher_install_note);
         RadioGroup choices = content.findViewById(R.id.launcher_install_places);
@@ -144,7 +146,7 @@ final class GameInstall {
             .setView(content)
             .setPositiveButton(R.string.launcher_install_start, (dialog, which) -> {
                 File target = chooseFolder(places.get(choices.getCheckedRadioButtonId() - 1));
-                if (plan == null) startWindows(installer.program, target);
+                if (inWindows) startWindows(installer.program, target, plan);
                 else startUnpacking(new Unpacking(setup, plan, target));
             })
             .setNegativeButton(R.string.cancel, null)
@@ -282,7 +284,8 @@ final class GameInstall {
 
     // Running the installer in Windows
 
-    private void startWindows(File program, File target) {
+    /** The plan is null if we can't read the installer. */
+    private void startWindows(File program, File target, InstallPlan plan) {
         RootFSInstaller.installIfNeeded(activity, (installed) -> {
             // Winlator already shows a message if it couldn't install
             if (!installed || activity.isFinishing()) return;
@@ -290,6 +293,8 @@ final class GameInstall {
             preparing.show(R.string.launcher_install_preparing);
             Executors.newSingleThreadExecutor().execute(() -> {
                 FileUtils.delete(target);
+                // The installer looks for each file several times before it creates it
+                if (plan != null) CaseMarkers.create(target, plan.listFolders());
                 activity.runOnUiThread(() -> new GameSetup(activity, settings).prepareInstall(program, target, (intent) -> {
                     preparing.close();
                     if (intent == null) {

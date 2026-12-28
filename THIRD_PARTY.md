@@ -16,9 +16,12 @@ The app's own source, including everything taken from Winlator, is in this repos
 | [GNU C Library 2.39](https://www.gnu.org/software/libc/), with [patches from Termux Pacman](https://github.com/termux-pacman/glibc-packages) | The base of the small Linux system under Wine | LGPL-2.1 or later |
 | GStreamer, FFmpeg, PulseAudio, FluidSynth, GLib, GnuTLS, FreeType, X11 and other libraries | Sound, video, text and windows | Each under its own open license, mostly LGPL or MIT |
 | [7-Zip](https://www.7-zip.org) | Opens archives inside Windows | LGPL-2.1 or later, with a restriction on the unRAR code |
+| LZMA decoder from [7-Zip 26.06](https://github.com/ip7z/7zip), in `app/src/main/cpp/aotr/lzma` | Unpacks the mod's installer | Public domain |
 | SONiVOX sound font | Plays MIDI music | Apache-2.0 |
 | AndroidX, Material Components, Apache Commons Compress | Android screens and ZIP support | Apache-2.0 |
 | [zstd-jni](https://github.com/luben/zstd-jni), [XZ for Java](https://tukaani.org/xz/java.html) | Unpacking | BSD-2-Clause, 0BSD |
+
+The code that reads the mod's installer is our own. It follows the definitions in the source of [Inno Setup](https://github.com/jrsoftware/issrc), the program that made the installer, but contains none of it.
 
 We found no public copy of the changes Winlator made to Wine.
 

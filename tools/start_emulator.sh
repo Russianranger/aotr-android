@@ -30,6 +30,9 @@ INI
 ADB="$ANDROID_HOME/platform-tools/adb"
 # Now and then it doesn't come up the first time
 for try in 1 2; do
+    # The emulator only trusts the key that is there when it starts, which this creates
+    "$ADB" kill-server 2>/dev/null || true
+    "$ADB" start-server
     nohup "$ANDROID_HOME/emulator/emulator" -avd thor -no-window -no-audio -no-boot-anim -no-snapshot \
         -no-metrics -gpu swiftshader_indirect > emulator.log 2>&1 &
     EMULATOR=$!

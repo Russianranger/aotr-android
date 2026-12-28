@@ -45,6 +45,8 @@ public class InstallPlanTest {
         assertEquals(4, plan.files);
         assertEquals(15, plan.size);
         assertEquals("[aotr/Maps]", plan.folders.toString());
+        assertEquals("[aotr/Maps, aotr]", plan.listFolders().toString());
+        assertEquals(4 * 4096, plan.sizeInBlocks(4096));
         assertEquals("[Files that aren't chosen by default: 3, such as {app}\\extras.big, {app}\\rare.txt, {app}\\german.txt, "
                      + "Files with a condition we can't check: 1, such as IsSomething, Programs it runs: 1, such as {app}\\redist\\setup.exe]",
                      plan.notes.toString());
