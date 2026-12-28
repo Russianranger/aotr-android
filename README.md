@@ -4,7 +4,7 @@ An unofficial Android launcher for [Age of the Ring](https://ageofthering.net), 
 
 **Status: early development.** The mod installs and starts with it on an Ayn Thor. We haven't measured its frame rate there yet. See [docs/HANDOFF.md](docs/HANDOFF.md) for what works and what comes next.
 
-![The launcher's start screen, with a Play button and switches for offline play, the FPS counter and the second screen](docs/images/launcher.webp)
+![The launcher's start screen, with a Play button, a button for the logs, and switches for offline play, the FPS counter and the second screen](docs/images/launcher.webp)
 
 ## Goals
 
