@@ -26,6 +26,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.aotr.launcher.core.GameDrive;
 import com.aotr.launcher.core.GameFinder;
 import com.aotr.launcher.core.GameFolder;
+import com.aotr.launcher.core.GameInstaller;
 import com.winlator.MainActivity;
 import com.winlator.R;
 import com.winlator.core.AppUtils;
@@ -47,6 +48,7 @@ public final class LauncherActivity extends AppCompatActivity {
     private final Runnable refreshDownload = this::refreshDownload;
     private LauncherSettings settings;
     private GameDownload download;
+    private GameInstall installation;
     /** The result of the last check, or null while no folder is chosen. */
     private GameFolder game;
     private Runnable onStorageAllowed;
@@ -63,6 +65,7 @@ public final class LauncherActivity extends AppCompatActivity {
         AppUtils.hideSystemUI(this);
         settings = new LauncherSettings(this);
         download = new GameDownload(this, settings, getString(R.string.launcher_download_title));
+        installation = new GameInstall(this, settings);
 
         statusView = findViewById(R.id.launcher_status);
         folderView = findViewById(R.id.launcher_folder);
@@ -97,6 +100,7 @@ public final class LauncherActivity extends AppCompatActivity {
         super.onResume();
         findViewById(R.id.launcher_second_screen).setVisibility(SecondScreen.find(this) != null ? View.VISIBLE : View.GONE);
         refreshDownload();
+        installation.finish(this::useFolder);
 
         File folder = settings.getGameFolder();
         if (folder != null) background.execute(() -> {
@@ -151,7 +155,8 @@ public final class LauncherActivity extends AppCompatActivity {
         switch (status) {
             case READY: return R.string.launcher_status_ready;
             case NOT_A_FOLDER: return R.string.launcher_status_unreadable;
-            case ONLY_INSTALLER: return R.string.launcher_installer;
+            case ONLY_INSTALLER: return R.string.launcher_status_installer;
+            case UNFINISHED: return R.string.launcher_status_unfinished;
             case MISSING_ENGINE: return R.string.launcher_status_missing_engine;
             case MISSING_MOD: return R.string.launcher_status_missing_mod;
             case MISSING_BASE_GAME: return R.string.launcher_status_missing_base_game;
@@ -184,6 +189,10 @@ public final class LauncherActivity extends AppCompatActivity {
                     settings.setGameFolder(found.root);
                     showGame(found);
                 }
+                else if (found.installer != null) {
+                    if (GameInstaller.isZip(found.installer)) importZip(found.installer);
+                    else installation.start(found.installer);
+                }
                 else {
                     int problem = found.isReady() ? R.string.launcher_status_bad_path : describe(found.status);
                     Messages.show(this, R.string.launcher_folder_problem_title, getText(problem));
@@ -194,9 +203,10 @@ public final class LauncherActivity extends AppCompatActivity {
 
     private void importZip(File zip) {
         new ZipImport(this, zip, (folder) -> {
-            useFolder(folder);
+            // Asked first, because installing from an unpacked installer needs the space
             if (zip.equals(download.file)) confirm(R.string.launcher_download_delete_title, R.string.launcher_download_delete,
-                                                   R.string.launcher_delete, this::forgetDownload);
+                                                   R.string.launcher_delete, this::forgetDownload, () -> useFolder(folder));
+            else useFolder(folder);
         }).start();
     }
 
@@ -205,7 +215,7 @@ public final class LauncherActivity extends AppCompatActivity {
         switch (download.state) {
             case RUNNING:
             case WAITING:
-                confirm(R.string.launcher_download_stop_title, R.string.launcher_download_stop, R.string.launcher_stop, this::forgetDownload);
+                confirm(R.string.launcher_download_stop_title, R.string.launcher_download_stop, R.string.launcher_stop, this::forgetDownload, () -> {});
                 break;
             case DONE:
                 importZip(download.file);
@@ -317,13 +327,15 @@ public final class LauncherActivity extends AppCompatActivity {
         return text;
     }
 
-    private void confirm(int title, int text, int button, Runnable action) {
+    /** Runs the action if the player agrees, and the next step either way. */
+    private void confirm(int title, int text, int button, Runnable action, Runnable next) {
         if (isFinishing()) return;
         new AlertDialog.Builder(this)
             .setTitle(title)
             .setMessage(text)
             .setPositiveButton(button, (dialog, which) -> action.run())
             .setNegativeButton(R.string.cancel, null)
+            .setOnDismissListener((dialog) -> next.run())
             .show();
     }
 

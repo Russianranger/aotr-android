@@ -28,6 +28,15 @@ public class GameDriveTest {
     }
 
     @Test
+    public void addsAndRemovesAnotherDrive() {
+        String game = GameDrive.withGame("D:/d", GAME);
+        String both = GameDrive.with(game, "I", new File("/storage/1A2B-3C4D/LoTRBFME"));
+        assertEquals("D:/dG:/storage/1A2B-3C4D/Age of the RingI:/storage/1A2B-3C4D/LoTRBFME", both);
+        assertEquals(game, GameDrive.with(both, "I", null));
+        assertEquals(game, GameDrive.with(game, "I", null));
+    }
+
+    @Test
     public void worksWithoutOtherDrives() {
         assertEquals("G:/storage/1A2B-3C4D/Age of the Ring", GameDrive.withGame("", GAME));
     }

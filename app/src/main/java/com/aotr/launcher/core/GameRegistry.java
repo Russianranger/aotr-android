@@ -3,8 +3,10 @@ package com.aotr.launcher.core;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The registry values the mod's installer writes on a PC. A copied game folder doesn't bring them
@@ -14,9 +16,36 @@ public final class GameRegistry {
     static final String AOTR = "Software\\Wow6432Node\\AotR";
     static final String WITCH_KING = AOTR + "\\Standalone\\The Lord of the Rings, The Rise of the Witch-king";
     static final String BATTLE_2 = AOTR + "\\Standalone\\The Battle for Middle-earth II";
+    private static final String STANDALONE = AOTR + "\\Standalone\\";
+    /** Where the original games keep their values, each under its own name. */
+    static final String ORIGINALS = "Software\\Wow6432Node\\Electronic Arts\\Electronic Arts\\";
     private static final String HIVE = "HKEY_LOCAL_MACHINE\\";
 
     private GameRegistry() {}
+
+    /**
+     * Everything to write before a start: our own reconstruction, corrected by an export from a
+     * working install if there is one.
+     */
+    public static List<RegistryValue> forGame(byte[] export, String appDataFolder) {
+        Map<String, RegistryValue> values = new LinkedHashMap<>();
+        for (RegistryValue value : defaults(appDataFolder)) put(values, value);
+        if (export != null) for (RegistryValue value : fromExport(export, appDataFolder)) put(values, value);
+
+        // The mod's own launcher is said to fill in the original games' keys while it runs. We start
+        // the game without it, so they get the same values. Nothing else in our container uses them.
+        for (RegistryValue value : new ArrayList<>(values.values())) {
+            if (value.key.regionMatches(true, 0, STANDALONE, 0, STANDALONE.length())) {
+                put(values, value.withKey(ORIGINALS + value.key.substring(STANDALONE.length())));
+            }
+        }
+        return new ArrayList<>(values.values());
+    }
+
+    /** Windows ignores upper and lower case in the names of keys and values. */
+    private static void put(Map<String, RegistryValue> values, RegistryValue value) {
+        values.put((value.key + "\n" + value.name).toLowerCase(Locale.ENGLISH), value);
+    }
 
     /**
      * Our best reconstruction. StandalonePath, InstallPath, AppDataPath and UserDataLeafName are

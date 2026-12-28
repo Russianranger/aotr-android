@@ -16,12 +16,12 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
-/** Looks inside a ZIP without unpacking it, and unpacks the game from it. */
+/** Looks inside a ZIP without unpacking it, and unpacks the game or its installer from it. */
 public final class GameZip {
     public enum Kind {
         /** A copy of an installed game, ready to unpack. */
         GAME,
-        /** The mod team's Windows installer. */
+        /** The mod team's Windows installer, which has to be unpacked and then run. */
         INSTALLER,
         OTHER
     }
@@ -34,9 +34,9 @@ public final class GameZip {
     private static final String MARKER = GameFolder.ENGINE + "/" + GameFolder.PROGRAM;
 
     public final Kind kind;
-    /** Where the game starts inside the ZIP: empty, or a path that ends with a slash. */
+    /** Where the game or installer starts inside the ZIP: empty, or a path that ends with a slash. */
     final String prefix;
-    /** Size of the game's files once unpacked. */
+    /** Size of its files once unpacked. */
     public final long unpackedSize;
 
     private GameZip(Kind kind, String prefix, long unpackedSize) {
@@ -64,7 +64,7 @@ public final class GameZip {
 
     public static GameZip inspect(ZipFile zip) {
         String prefix = null;
-        boolean installer = false;
+        String installerPrefix = null;
         for (ZipEntry entry : Collections.list(zip.entries())) {
             String name = cleanName(entry);
             String lower = name.toLowerCase(Locale.ENGLISH);
@@ -72,23 +72,27 @@ public final class GameZip {
                 String found = name.substring(0, name.length() - MARKER.length());
                 if (prefix == null || found.length() < prefix.length()) prefix = found;
             }
-            if (GameFolder.isInstallerName(name.substring(name.lastIndexOf('/') + 1))) installer = true;
+            String folder = name.substring(0, name.lastIndexOf('/') + 1);
+            if (GameFolder.isInstallerName(name.substring(folder.length()))
+                && (installerPrefix == null || folder.length() < installerPrefix.length())) installerPrefix = folder;
         }
-        if (prefix == null) return new GameZip(installer ? Kind.INSTALLER : Kind.OTHER, "", 0);
+        Kind kind = prefix != null ? Kind.GAME : installerPrefix != null ? Kind.INSTALLER : Kind.OTHER;
+        if (kind == Kind.OTHER) return new GameZip(kind, "", 0);
+        if (kind == Kind.INSTALLER) prefix = installerPrefix;
 
         long size = 0;
         for (ZipEntry entry : Collections.list(zip.entries())) {
             if (!entry.isDirectory() && cleanName(entry).startsWith(prefix)) size += Math.max(0, entry.getSize());
         }
-        return new GameZip(Kind.GAME, prefix, size);
+        return new GameZip(kind, prefix, size);
     }
 
     /**
-     * Unpacks the game into a folder. Files that are already there with the right size are kept, so
-     * an import that was interrupted carries on where it stopped.
+     * Unpacks the game or installer into a folder. Files that are already there with the right size
+     * are kept, so an import that was interrupted carries on where it stopped.
      */
     public void extract(ZipFile zip, File target, Progress progress) throws IOException {
-        if (kind != Kind.GAME) throw new IOException("This ZIP doesn't hold a copy of the game");
+        if (kind == Kind.OTHER) throw new IOException("This ZIP doesn't hold the game or its installer");
         String safeRoot = target.getCanonicalPath() + File.separator;
         byte[] buffer = new byte[1 << 17];
         long done = 0;

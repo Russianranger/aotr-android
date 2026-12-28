@@ -68,7 +68,7 @@ final class FileBrowser {
         files.clear();
         rows.clear();
         if (folder == null) {
-            for (File place : places) add(place, describePlace(place));
+            for (File place : places) add(place, Storage.describe(activity, place, place.equals(places.get(0))));
             dialog.setTitle(R.string.launcher_browser_places);
         }
         else {
@@ -104,12 +104,6 @@ final class FileBrowser {
     private String describe(File file) {
         if (file.isDirectory()) return file.getName() + "/";
         return file.getName() + "  (" + Formatter.formatShortFileSize(activity, file.length()) + ")";
-    }
-
-    private String describePlace(File place) {
-        boolean internal = place.equals(places.get(0));
-        String name = activity.getString(internal ? R.string.launcher_browser_internal : R.string.launcher_browser_card);
-        return name + "  (" + activity.getString(R.string.launcher_browser_free, Formatter.formatShortFileSize(activity, place.getUsableSpace())) + ")";
     }
 
     /** Back and B go up one folder, and close the browser from the top. */

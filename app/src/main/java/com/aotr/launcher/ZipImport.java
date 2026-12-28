@@ -8,6 +8,7 @@ import android.view.WindowManager;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.aotr.launcher.core.GameFolder;
 import com.aotr.launcher.core.GameZip;
 import com.winlator.R;
 import com.winlator.core.AppUtils;
@@ -21,10 +22,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipFile;
 
-/** Unpacks a ZIP of the installed game into shared storage. Starting it again carries on where it stopped. */
+/** Unpacks a ZIP of the game or its installer into shared storage. Starting it again carries on where it stopped. */
 final class ZipImport {
     private static final String TAG = "AotrZipImport";
-    private static final String FOLDER = "Age of the Ring";
+    /** Only needed until the game is installed. */
+    static final File INSTALLER_FOLDER = new File(Environment.getExternalStorageDirectory(), "AotR installer");
+    private static final File GAME_FOLDER = new File(Environment.getExternalStorageDirectory(), "Age of the Ring");
     /** Left free after unpacking, for saved games and the system itself. */
     private static final long SPACE_TO_SPARE = 1L << 30;
 
@@ -59,17 +62,15 @@ final class ZipImport {
             Messages.show(activity, R.string.launcher_zip_not_game_title, activity.getString(R.string.launcher_zip_not_game, file.getName()));
             return;
         }
-        if (zip.kind == GameZip.Kind.INSTALLER) {
-            Messages.show(activity, R.string.launcher_installer_title, activity.getString(R.string.launcher_installer));
-            return;
-        }
 
-        File target = new File(Environment.getExternalStorageDirectory(), FOLDER);
+        boolean installer = zip.kind == GameZip.Kind.INSTALLER;
+        File target = installer ? INSTALLER_FOLDER : GAME_FOLDER;
         long free = Environment.getExternalStorageDirectory().getUsableSpace();
-        String text = activity.getString(R.string.launcher_import_confirm, size(zip.unpackedSize), target.getPath(), size(free));
+        String text = activity.getString(installer ? R.string.launcher_import_installer : R.string.launcher_import_confirm,
+                                         size(zip.unpackedSize), target.getPath(), size(free));
         if (free < zip.unpackedSize + SPACE_TO_SPARE) text += "\n\n" + activity.getString(R.string.launcher_import_low_space);
         new AlertDialog.Builder(activity)
-            .setTitle(R.string.launcher_import_title)
+            .setTitle(installer ? R.string.launcher_import_installer_title : R.string.launcher_import_title)
             .setMessage(text)
             .setPositiveButton(R.string.launcher_import_start, (dialog, which) -> extract(zip, target))
             .setNegativeButton(R.string.cancel, null)
@@ -80,12 +81,14 @@ final class ZipImport {
         AppUtils.keepScreenOn(activity);
         AtomicBoolean stopped = new AtomicBoolean();
         DownloadProgressDialog progress = new DownloadProgressDialog(activity);
-        progress.show(R.string.launcher_importing, () -> stopped.set(true));
+        progress.show(zip.kind == GameZip.Kind.INSTALLER ? R.string.launcher_importing_installer : R.string.launcher_importing,
+                      () -> stopped.set(true));
 
         Executors.newSingleThreadExecutor().execute(() -> {
             String error = null;
             int[] shown = {0};
             try (ZipFile opened = GameZip.open(file)) {
+                GameFolder.forgetUnfinished(target);
                 zip.extract(opened, target, (done, total) -> {
                     int percent = total == 0 ? 100 : (int)(done * 100 / total);
                     if (percent != shown[0]) {

@@ -14,6 +14,8 @@ final class LauncherSettings {
     private static final String SHOW_FPS = "show_fps";
     private static final String SECOND_SCREEN = "second_screen";
     private static final String DOWNLOAD = "download";
+    private static final String INSTALLER = "installer";
+    private static final String INSTALL_TARGET = "install_target";
 
     private final SharedPreferences preferences;
 
@@ -23,8 +25,7 @@ final class LauncherSettings {
 
     /** The folder that holds aotr, bfme2 and rotwk, or null before one is chosen. */
     File getGameFolder() {
-        String path = preferences.getString(GAME_FOLDER, null);
-        return path == null ? null : new File(path);
+        return getFile(GAME_FOLDER);
     }
 
     void setGameFolder(File folder) {
@@ -61,5 +62,27 @@ final class LauncherSettings {
 
     void setDownload(long id) {
         preferences.edit().putLong(DOWNLOAD, id).apply();
+    }
+
+    /** The installer that is running, or whose result hasn't been picked up yet. Null otherwise. */
+    File getInstaller() {
+        return getFile(INSTALLER);
+    }
+
+    /** The folder that installer puts the game in. */
+    File getInstallTarget() {
+        return getFile(INSTALL_TARGET);
+    }
+
+    void setInstallation(File installer, File target) {
+        preferences.edit()
+            .putString(INSTALLER, installer == null ? null : installer.getPath())
+            .putString(INSTALL_TARGET, target == null ? null : target.getPath())
+            .apply();
+    }
+
+    private File getFile(String name) {
+        String path = preferences.getString(name, null);
+        return path == null ? null : new File(path);
     }
 }

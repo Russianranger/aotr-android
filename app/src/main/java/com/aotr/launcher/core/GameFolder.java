@@ -11,8 +11,10 @@ public final class GameFolder {
         READY,
         /** Nothing was picked, or it can't be read. */
         NOT_A_FOLDER,
-        /** The folder holds the Windows installer, which still has to be run. */
+        /** The folder holds the mod team's Windows installer, which still has to be run. */
         ONLY_INSTALLER,
+        /** The installer was stopped before it was done, so files are missing. */
+        UNFINISHED,
         /** Nothing here looks like the game. */
         NOT_FOUND,
         /** rotwk, or the program in it, is missing. */
@@ -28,16 +30,21 @@ public final class GameFolder {
     static final String BASE_GAME = "bfme2";
     static final String PROGRAM = "game.dat";
     static final String STARTER = "lotrbfme2ep1.exe";
+    /** The installer creates this file first and fills it in last. */
+    private static final String UNINSTALL_DATA = "unins000.dat";
 
     public final Status status;
     /** The folder that holds aotr, bfme2 and rotwk, or null if none of them was found. */
     public final File root;
+    /** The installer's program, or the ZIP it comes in. Null unless the status is ONLY_INSTALLER. */
+    public final File installer;
     private final int parts;
 
-    private GameFolder(Status status, File root, int parts) {
+    private GameFolder(Status status, File root, int parts, File installer) {
         this.status = status;
         this.root = root;
         this.parts = parts;
+        this.installer = installer;
     }
 
     public boolean isReady() {
@@ -50,7 +57,7 @@ public final class GameFolder {
      */
     public static GameFolder inspect(File picked) {
         File[] files = picked == null ? null : picked.listFiles();
-        if (files == null) return new GameFolder(Status.NOT_A_FOLDER, null, 0);
+        if (files == null) return new GameFolder(Status.NOT_A_FOLDER, null, 0, null);
 
         List<File> candidates = new ArrayList<>();
         candidates.add(picked);
@@ -65,10 +72,11 @@ public final class GameFolder {
         }
         if (best != null) return best;
 
-        for (File file : files) {
-            if (file.isFile() && isInstallerName(file.getName())) return new GameFolder(Status.ONLY_INSTALLER, null, 0);
+        for (File candidate : candidates) {
+            File installer = GameInstaller.find(candidate.listFiles());
+            if (installer != null) return new GameFolder(Status.ONLY_INSTALLER, null, 0, installer);
         }
-        return new GameFolder(Status.NOT_FOUND, null, 0);
+        return new GameFolder(Status.NOT_FOUND, null, 0, null);
     }
 
     /** Checks one folder, given the files in it, without looking further. */
@@ -81,11 +89,24 @@ public final class GameFolder {
 
         int parts = (engine ? 1 : 0) + (mod ? 1 : 0) + (baseGame ? 1 : 0);
         Status status = parts == 0 ? Status.NOT_FOUND
+                      : isUnfinished(files) ? Status.UNFINISHED
                       : !engine ? Status.MISSING_ENGINE
                       : !mod ? Status.MISSING_MOD
                       : !baseGame ? Status.MISSING_BASE_GAME
                       : Status.READY;
-        return new GameFolder(status, parts == 0 ? null : folder, parts);
+        return new GameFolder(status, parts == 0 ? null : folder, parts, null);
+    }
+
+    /** True if the installer started on a folder with these files, but didn't get to its end. */
+    public static boolean isUnfinished(File[] files) {
+        File data = find(files, UNINSTALL_DATA, false);
+        return data != null && data.length() == 0;
+    }
+
+    /** For when the files that are missing after an unfinished installation come from elsewhere. */
+    public static void forgetUnfinished(File folder) {
+        File[] files = folder.listFiles();
+        if (isUnfinished(files)) find(files, UNINSTALL_DATA, false).delete();
     }
 
     /** True for the names of the mod team's installer, on its own or still in its ZIP. */

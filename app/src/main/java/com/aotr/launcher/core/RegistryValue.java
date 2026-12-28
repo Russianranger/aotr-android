@@ -38,6 +38,10 @@ public final class RegistryValue {
         return text(key, name, text);
     }
 
+    RegistryValue withKey(String key) {
+        return new RegistryValue(key, name, type, data);
+    }
+
     @Override
     public String toString() {
         return key + " | " + name + " = " + type + " " + data;

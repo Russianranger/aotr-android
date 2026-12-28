@@ -21,7 +21,9 @@ public class StartCommandTest {
 
     @Test
     public void winlatorReadsBackTheSamePath() {
-        assertEquals("G:\\rotwk\\lotrbfme2ep1.exe", readBack(StartCommand.shortcut("Age of the Ring")).trim());
+        for (String program : new String[]{StartCommand.PROGRAM, InstallScript.PROGRAM}) {
+            assertEquals(program, readBack(StartCommand.shortcut("Age of the Ring", program)).trim());
+        }
     }
 
     @Test
@@ -33,6 +35,8 @@ public class StartCommandTest {
     @Test
     public void startsTheModFromItsFolder() {
         assertEquals("-mod G:\\aotr", StartCommand.ARGUMENTS);
-        assertTrue(StartCommand.shortcut("Age of the Ring").startsWith("[Desktop Entry]\n"));
+        String shortcut = StartCommand.shortcut("Age of the Ring", StartCommand.PROGRAM);
+        assertTrue(shortcut, shortcut.startsWith("[Desktop Entry]\n"));
+        assertTrue(shortcut, shortcut.endsWith("StartupWMClass=lotrbfme2ep1.exe\n"));
     }
 }

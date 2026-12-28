@@ -64,6 +64,21 @@ public class GameFinderTest {
     }
 
     @Test
+    public void findsTheInstallerIfThereIsNoCopy() throws IOException {
+        File installer = new File(card, "LoTRBFME");
+        assertTrue(installer.mkdir());
+        assertTrue(new File(installer, "AotR_Standalone_9.2.0_Installer.exe").createNewFile());
+        assertEquals(installer, GameFinder.find(Arrays.asList(internal, card)));
+
+        File unfinished = game(new File(internal, "Age of the Ring"));
+        assertTrue(new File(unfinished, "unins000.dat").createNewFile());
+        assertEquals("Not the half-installed copy", installer, GameFinder.find(Arrays.asList(internal, card)));
+
+        File game = game(new File(internal, "a/b/c"));
+        assertEquals("A copy wins, even further down", game, GameFinder.find(Arrays.asList(internal, card)));
+    }
+
+    @Test
     public void copesWithAPlaceThatIsGone() {
         assertNull(GameFinder.find(Collections.singletonList(new File(internal, "missing"))));
         assertNull(GameFinder.find(Collections.<File>emptyList()));

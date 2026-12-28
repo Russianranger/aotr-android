@@ -80,6 +80,29 @@ public class GameRegistryTest {
     }
 
     @Test
+    public void anExportCorrectsTheDefaults() {
+        List<RegistryValue> values = GameRegistry.forGame(EXPORT.getBytes(StandardCharsets.UTF_8), APP_DATA);
+        assertEquals("From the export", "10.0", find(values, KEY, "Version").data);
+        assertEquals("G:\\rotwk\\", find(values, GameRegistry.WITCH_KING, "InstallPath").data);
+        assertEquals("From the defaults", "Age of the Ring", find(values, GameRegistry.WITCH_KING, "UserDataLeafName").data);
+        assertEquals("G:\\bfme2\\", find(values, GameRegistry.BATTLE_2, "InstallPath").data);
+
+        int paths = 0;
+        for (RegistryValue value : values) if (value.key.equalsIgnoreCase(GameRegistry.WITCH_KING) && "InstallPath".equals(value.name)) paths++;
+        assertEquals("One value for each name", 1, paths);
+    }
+
+    @Test
+    public void theOriginalGamesKeysGetTheSameValues() {
+        List<RegistryValue> values = GameRegistry.forGame(EXPORT.getBytes(StandardCharsets.UTF_8), APP_DATA);
+        String original = GameRegistry.ORIGINALS + "The Lord of the Rings, The Rise of the Witch-king";
+        assertEquals("G:\\rotwk\\", find(values, original, "InstallPath").data);
+        assertEquals("Age of the Ring", find(values, original, "UserDataLeafName").data);
+        assertEquals("01020aff", find(values, original, "Blob").data);
+        assertEquals("G:\\bfme2\\", find(GameRegistry.forGame(null, APP_DATA), GameRegistry.ORIGINALS + "The Battle for Middle-earth II", "InstallPath").data);
+    }
+
+    @Test
     public void defaultsPointAtOurDrive() {
         List<RegistryValue> values = GameRegistry.defaults(APP_DATA);
         assertEquals("G:\\aotr", find(values, GameRegistry.AOTR, "InstallPath").data);

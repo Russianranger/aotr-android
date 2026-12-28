@@ -11,6 +11,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.io.FileWriter;
 import java.io.IOException;
 
 public class GameFolderTest {
@@ -78,11 +79,31 @@ public class GameFolderTest {
     public void recognizesTheInstallerAndUnrelatedFolders() throws IOException {
         File downloads = temp.newFolder("Downloads");
         assertEquals(GameFolder.Status.NOT_FOUND, GameFolder.inspect(downloads).status);
-        assertTrue(new File(downloads, "AotR_Installer_v10.exe").createNewFile());
-        GameFolder found = GameFolder.inspect(downloads);
-        assertEquals(GameFolder.Status.ONLY_INSTALLER, found.status);
-        assertNull(found.root);
-        assertFalse(found.isReady());
+        assertNull(GameFolder.inspect(downloads).installer);
+
+        File program = new File(downloads, "AotR_Standalone_9.2.0_Installer.exe");
+        assertTrue(program.createNewFile());
+        for (File picked : new File[]{downloads, downloads.getParentFile()}) {
+            GameFolder found = GameFolder.inspect(picked);
+            assertEquals(GameFolder.Status.ONLY_INSTALLER, found.status);
+            assertEquals(program, found.installer);
+            assertNull(found.root);
+            assertFalse(found.isReady());
+        }
+    }
+
+    @Test
+    public void anInstallationThatStoppedHalfwayIsNotReady() throws IOException {
+        File data = new File(game, "unins000.dat");
+        assertTrue(data.createNewFile());
+        assertEquals(GameFolder.Status.UNFINISHED, GameFolder.inspect(game).status);
+        assertTrue(new File(game, "bfme2").delete());
+        assertEquals(GameFolder.Status.UNFINISHED, GameFolder.inspect(game).status);
+        assertTrue(new File(game, "bfme2").mkdir());
+        try (FileWriter out = new FileWriter(data)) {
+            out.write("Inno Setup Uninstall Log");
+        }
+        assertTrue(GameFolder.inspect(game).isReady());
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.aotr.launcher.core;
 
-/** The command that starts the game, in the form Winlator keeps it: a desktop shortcut. */
+/** The command that starts the game, and the form Winlator keeps commands in: a desktop shortcut. */
 public final class StartCommand {
     /** Starts the game without the mod team's own launcher, which is a separate Windows app. */
     public static final String PROGRAM = GameDrive.path(GameFolder.ENGINE, GameFolder.STARTER);
@@ -8,12 +8,12 @@ public final class StartCommand {
 
     private StartCommand() {}
 
-    public static String shortcut(String title) {
+    public static String shortcut(String title, String program) {
         return "[Desktop Entry]\n"
              + "Name=" + title + "\n"
-             + "Exec=wine " + escape(PROGRAM) + "\n"
+             + "Exec=wine " + escape(program) + "\n"
              + "Type=Application\n"
-             + "StartupWMClass=" + GameFolder.STARTER + "\n";
+             + "StartupWMClass=" + program.substring(program.lastIndexOf('\\') + 1) + "\n";
     }
 
     /** Wine writes each backslash in a shortcut four times and puts two in front of a space. */

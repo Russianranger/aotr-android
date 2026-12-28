@@ -99,9 +99,15 @@ public class GameZipTest {
 
     @Test
     public void recognizesTheInstallerAndOtherZips() throws IOException {
-        try (ZipFile file = new ZipFile(zip("AotR_Installer_v10/AotR_Installer.exe"))) {
-            assertEquals(GameZip.Kind.INSTALLER, GameZip.inspect(file).kind);
+        String name = "AotR/AotR_Standalone_9.2.0_Installer";
+        File target = temp.newFolder("installer");
+        try (ZipFile file = new ZipFile(zip("readme.txt", name + ".exe", name + "-1a.bin"))) {
+            GameZip installer = GameZip.inspect(file);
+            assertEquals(GameZip.Kind.INSTALLER, installer.kind);
+            installer.extract(file, target, null);
         }
+        assertEquals("Without the files around it", 2, target.list().length);
+        assertEquals(GameFolder.Status.ONLY_INSTALLER, GameFolder.inspect(target).status);
         try (ZipFile file = new ZipFile(zip("photos/cat.jpg", "norotwk/game.dat"))) {
             assertEquals(GameZip.Kind.OTHER, GameZip.inspect(file).kind);
         }

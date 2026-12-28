@@ -7,7 +7,7 @@
     <string name="launcher_stop">Stop</string>
     <string name="launcher_delete">Delete</string>
 
-    <string name="launcher_status_none">Bring your own copy of Age of the Ring to get started.</string>
+    <string name="launcher_status_none">Bring your own copy of Age of the Ring, or the mod\'s installer, to get started.</string>
     <string name="launcher_status_ready">Ready to play</string>
     <string name="launcher_status_searching">Looking through your storage…</string>
     <string name="launcher_status_unreadable">The launcher can\'t open the game folder. If it is on an SD card, check that the card is in.</string>
@@ -15,6 +15,8 @@
     <string name="launcher_status_missing_engine">This copy has no rotwk folder with game.dat and lotrbfme2ep1.exe in it. Copy the whole installed folder again.</string>
     <string name="launcher_status_missing_mod">This copy has no aotr folder. Copy the whole installed folder again.</string>
     <string name="launcher_status_missing_base_game">This copy has no bfme2 folder. Copy the whole installed folder again.</string>
+    <string name="launcher_status_installer">This folder holds the mod\'s installer, not an installed copy. Choose it again to install the game.</string>
+    <string name="launcher_status_unfinished">The installation into this folder never finished, so files are missing. Run the mod\'s installer again.</string>
     <string name="launcher_status_bad_path">The folder can\'t have a colon (:) in its name or in the names of the folders around it. Rename it and try again.</string>
 
     <string name="launcher_offline">Play offline</string>
@@ -25,11 +27,11 @@
     <string name="launcher_second_screen_hint">Moves the pointer, with buttons for common keys</string>
 
     <string name="launcher_choose">Choose the game folder</string>
-    <string name="launcher_choose_hint">For a copy that is already on this device</string>
+    <string name="launcher_choose_hint">With an installed copy, or with the mod\'s installer</string>
     <string name="launcher_import">Import a ZIP</string>
-    <string name="launcher_import_hint">For a ZIP of the installed game folder</string>
+    <string name="launcher_import_hint">Of the installed game, or of the mod\'s installer</string>
     <string name="launcher_download">Download from a link</string>
-    <string name="launcher_download_hint">For a direct link to that kind of ZIP</string>
+    <string name="launcher_download_hint">A direct link to one of those ZIPs</string>
     <string name="launcher_controls">Controller layout</string>
     <string name="launcher_controls_hint">What each button does</string>
     <string name="launcher_advanced">Winlator settings</string>
@@ -51,9 +53,11 @@
 \nTo change it, open Winlator settings, then Input Controls.</string>
 
     <string name="launcher_find_none_title">No copy found</string>
-    <string name="launcher_find_none">The launcher looked through this device and found no folder that holds aotr, bfme2 and rotwk.
+    <string name="launcher_find_none">The launcher looked through this device and found neither the game nor its installer.
 \n
-\nInstall the mod on a PC and copy the whole installed folder here. If you already play it in Winlator, its C: drive is closed to other apps: use Winlator\'s file manager to copy the folder to D:, which is your Download folder.</string>
+\nTo install it here, copy the mod\'s installer to this device: the AotR_Standalone program and all the .bin files that come with it.
+\n
+\nOr copy a folder where the game is already installed, the one that holds aotr, bfme2 and rotwk. If that is on the C: drive of Winlator, use Winlator\'s file manager to copy it to D:, your Download folder.</string>
     <string name="launcher_folder_problem_title">Can\'t use this folder</string>
     <string name="launcher_storage_title">Storage access needed</string>
     <string name="launcher_storage">The game\'s files are in your shared storage, and Windows programs can only reach them if this app is allowed to. Try again and choose Allow, or turn it on in Android\'s settings for this app.</string>
@@ -67,11 +71,14 @@
     <string name="launcher_browser_use_folder">Use this folder</string>
 
     <string name="launcher_zip_not_game_title">Not a copy of the game</string>
-    <string name="launcher_zip_not_game">%1$s isn\'t a ZIP of the installed game. Make one from the folder that holds aotr, bfme2 and rotwk.</string>
-    <string name="launcher_installer_title">This is the Windows installer</string>
-    <string name="launcher_installer">This is the mod\'s Windows installer, which this version of the launcher can\'t run yet. Install the mod on a PC or in Winlator first, then bring the installed folder here.</string>
+    <string name="launcher_zip_not_game">%1$s holds neither the installed game nor its installer. For the game, make a ZIP of the folder that holds aotr, bfme2 and rotwk.</string>
     <string name="launcher_import_title">Import the game?</string>
     <string name="launcher_import_confirm">This unpacks %1$s to %2$s. You have %3$s free. Files that are already there and complete are kept.</string>
+    <string name="launcher_import_installer_title">Unpack the installer?</string>
+    <string name="launcher_import_installer">This ZIP holds the mod\'s Windows installer. The launcher unpacks it first, and then installs the game from it.
+\n
+\nUnpacking takes %1$s, in %2$s. You have %3$s free. The installed game needs more space on top of that.</string>
+    <string name="launcher_importing_installer">Unpacking the installer…</string>
     <string name="launcher_import_low_space">That may not fit. Free up some space first.</string>
     <string name="launcher_import_start">Import</string>
     <string name="launcher_importing">Unpacking the game…</string>
@@ -81,8 +88,44 @@
 \n
 \nImport the same ZIP again to carry on where it stopped.</string>
 
+    <string name="launcher_install_title">Install the game?</string>
+    <string name="launcher_install_confirm">%1$s is the mod\'s own Windows installer, %2$s with all its parts. The launcher runs it for you.
+\n
+\nOn a PC this takes about 20 minutes. Expect longer here. Keep this app on the screen, because the installation pauses when you switch away, and plug the device in.
+\n
+\nPlan for about %3$s of free space. Where should the game go?</string>
+    <string name="launcher_install_target">It goes into %1$s.</string>
+    <string name="launcher_install_replace">It goes into %1$s. The unfinished installation there is deleted first.</string>
+    <string name="launcher_install_low_space">That may not be enough space.</string>
+    <string name="launcher_install_start">Install</string>
+    <string name="launcher_install_preparing">Getting the installer ready…</string>
+    <string name="launcher_install_incomplete_title">The installer isn\'t complete</string>
+    <string name="launcher_install_incomplete">These files are missing, or copying them stopped halfway:
+\n
+\n%1$s
+\n
+\nCopy them again, next to the others, and try once more.</string>
+    <string name="launcher_install_done_title">The game is installed</string>
+    <string name="launcher_install_done">It is in %1$s.
+\n
+\nYou don\'t need the installer any more. Deleting it from %2$s frees %3$s.</string>
+    <string name="launcher_install_done_clean">It is in %1$s.
+\n
+\nDelete the unpacked installer? That frees %2$s.</string>
+    <string name="launcher_install_failed_title">The game isn\'t installed yet</string>
+    <string name="launcher_install_problem">The installer stopped after this message:
+\n
+\n%1$s
+\n
+\nA write fault usually means that the storage is full. If a source file is corrupted, copy the installer again.</string>
+    <string name="launcher_install_closed">The installer was closed before it was done.</string>
+    <string name="launcher_install_not_there">The installer says that it is done, but there is no complete copy of the game in %1$s.</string>
+    <string name="launcher_install_again">Install again</string>
+    <string name="launcher_keep">Keep</string>
+    <string name="launcher_deleting">Deleting…</string>
+
     <string name="launcher_link_hint">https://…</string>
-    <string name="launcher_link_help">Use a link that starts the download by itself, to a ZIP of the installed game folder. Only use a source you trust: the ZIP holds programs.</string>
+    <string name="launcher_link_help">Use a link that starts the download by itself, to a ZIP of the installed game or of the mod\'s installer. Only use a source you trust: the ZIP holds programs.</string>
     <string name="launcher_download_title">Age of the Ring</string>
     <string name="launcher_download_start">Download</string>
     <string name="launcher_download_bad_link">That isn\'t a web link. It should start with https:// or http://.</string>

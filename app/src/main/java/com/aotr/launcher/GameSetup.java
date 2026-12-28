@@ -1,11 +1,13 @@
 package com.aotr.launcher;
 
+import android.content.Context;
 import android.content.Intent;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.aotr.launcher.core.GameDrive;
 import com.aotr.launcher.core.GameRegistry;
+import com.aotr.launcher.core.InstallScript;
 import com.aotr.launcher.core.OptionsIni;
 import com.aotr.launcher.core.RegistryValue;
 import com.aotr.launcher.core.StartCommand;
@@ -25,9 +27,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 
 /**
  * Gets Winlator ready for the game, and builds the request that starts it. Everything is checked
@@ -35,11 +37,12 @@ import java.util.concurrent.Executors;
  */
 final class GameSetup {
     private static final String TITLE = "Age of the Ring";
+    private static final String INSTALL_TITLE = "Install Age of the Ring";
     /** Marks the container (a Windows installation) that belongs to the launcher. */
     private static final String OWN_CONTAINER = "aotrLauncher";
     private static final String REGISTRY_STATE = "aotrRegistry";
     /** An optional registry export from a working install, next to the game's three folders. */
-    private static final String REGISTRY_EXPORT = "aotr.reg";
+    static final String REGISTRY_EXPORT = "aotr.reg";
     private static final String APP_DATA = "AppData/Roaming/" + OptionsIni.FOLDER;
     private static final String APP_DATA_WINDOWS = "C:\\users\\" + RootFS.USER + "\\" + APP_DATA.replace('/', '\\');
 
@@ -53,17 +56,66 @@ final class GameSetup {
 
     /** Hands over the request that starts the game, or null if the setup failed. Needs the Windows layer. */
     void prepare(File gameRoot, Callback<Intent> onPrepared) {
-        ContainerManager manager = new ContainerManager(activity);
-        for (Container container : manager.getContainers()) {
-            if (!container.getExtra(OWN_CONTAINER).isEmpty()) {
-                configure(container, gameRoot, onPrepared);
-                return;
-            }
-        }
+        configure(onPrepared, (container) -> {
+            String drives = GameDrive.with(container.getDrives(), InstallScript.SOURCE_DRIVE, null);
+            container.setDrives(GameDrive.withGame(drives, gameRoot));
+            applyFpsSetting(container);
+            writeRegistry(container, gameRoot);
+            container.saveData();
+            writeOptions(container);
+            return writeShortcut(container, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS);
+        });
+    }
 
-        manager.createContainerAsync(describeContainer(), (container) -> {
+    /** The same for the mod's installer. The target is a folder that doesn't exist yet. */
+    void prepareInstall(File installer, File target, Callback<Intent> onPrepared) {
+        configure(onPrepared, (container) -> {
+            String drives = GameDrive.withGame(container.getDrives(), target.getParentFile());
+            container.setDrives(GameDrive.with(drives, InstallScript.SOURCE_DRIVE, installer.getParentFile()));
+            // The installer replaces some of our registry values, so the next start has to write them again
+            container.putExtra(REGISTRY_STATE, null);
+            container.saveData();
+
+            File folder = getInstallFolder(container);
+            FileUtils.delete(folder);
+            folder.mkdirs();
+            FileUtils.writeString(new File(folder, InstallScript.SCRIPT), InstallScript.write(installer.getName(), target.getName()));
+            return writeShortcut(container, INSTALL_TITLE, InstallScript.PROGRAM, InstallScript.ARGUMENTS);
+        });
+    }
+
+    /** Where the last run of the installer left its results. */
+    static File findInstallFolder(Context context) {
+        Container container = findContainer(new ContainerManager(context));
+        return container == null ? new File(context.getFilesDir(), "none") : getInstallFolder(container);
+    }
+
+    private static File getInstallFolder(Container container) {
+        return new File(container.getRootDir(), ".wine/drive_c/" + InstallScript.FOLDER);
+    }
+
+    private static Container findContainer(ContainerManager manager) {
+        for (Container container : manager.getContainers()) {
+            if (!container.getExtra(OWN_CONTAINER).isEmpty()) return container;
+        }
+        return null;
+    }
+
+    /** Creates our container if needed, and lets the given step write a shortcut to start in it. */
+    private void configure(Callback<Intent> onPrepared, Function<Container, File> step) {
+        ContainerManager manager = new ContainerManager(activity);
+        Callback<Container> onFound = (container) -> Executors.newSingleThreadExecutor().execute(() -> {
+            Intent intent = new Intent(activity, XServerDisplayActivity.class);
+            intent.putExtra("container_id", container.id);
+            intent.putExtra("shortcut_path", step.apply(container).getPath());
+            activity.runOnUiThread(() -> onPrepared.call(intent));
+        });
+
+        Container found = findContainer(manager);
+        if (found != null) onFound.call(found);
+        else manager.createContainerAsync(describeContainer(), (container) -> {
             if (container == null) onPrepared.call(null);
-            else configure(container, gameRoot, onPrepared);
+            else onFound.call(container);
         });
     }
 
@@ -85,21 +137,6 @@ final class GameSetup {
         }
     }
 
-    private void configure(Container container, File gameRoot, Callback<Intent> onPrepared) {
-        Executors.newSingleThreadExecutor().execute(() -> {
-            container.setDrives(GameDrive.withGame(container.getDrives(), gameRoot));
-            applyFpsSetting(container);
-            writeRegistry(container, gameRoot);
-            container.saveData();
-            writeOptions(container);
-
-            Intent intent = new Intent(activity, XServerDisplayActivity.class);
-            intent.putExtra("container_id", container.id);
-            intent.putExtra("shortcut_path", writeShortcut(container).getPath());
-            activity.runOnUiThread(() -> onPrepared.call(intent));
-        });
-    }
-
     /** Leaves Winlator's more detailed display alone if the player chose that one. */
     private void applyFpsSetting(Container container) {
         if (!settings.isShowFps()) container.setHUDMode((byte)FrameRating.Mode.DISABLED.ordinal());
@@ -107,11 +144,7 @@ final class GameSetup {
     }
 
     private static void writeRegistry(Container container, File gameRoot) {
-        List<RegistryValue> values = Collections.emptyList();
-        byte[] export = FileUtils.read(new File(gameRoot, REGISTRY_EXPORT));
-        if (export != null) values = GameRegistry.fromExport(export, APP_DATA_WINDOWS);
-        if (values.isEmpty()) values = GameRegistry.defaults(APP_DATA_WINDOWS);
-
+        List<RegistryValue> values = GameRegistry.forGame(FileUtils.read(new File(gameRoot, REGISTRY_EXPORT)), APP_DATA_WINDOWS);
         String state = Integer.toHexString(values.toString().hashCode());
         if (state.equals(container.getExtra(REGISTRY_STATE))) return;
 
@@ -142,12 +175,12 @@ final class GameSetup {
         FileUtils.writeString(file, OptionsIni.defaults(Integer.parseInt(size[0]), Integer.parseInt(size[1])).toString());
     }
 
-    private File writeShortcut(Container container) {
-        File file = new File(container.getUserDir(), "Desktop/" + TITLE + ".desktop");
-        if (!file.isFile()) FileUtils.writeString(file, StartCommand.shortcut(TITLE));
+    private File writeShortcut(Container container, String title, String program, String arguments) {
+        File file = new File(container.getUserDir(), "Desktop/" + title + ".desktop");
+        if (!file.isFile()) FileUtils.writeString(file, StartCommand.shortcut(title, program));
 
         Shortcut shortcut = new Shortcut(container, file);
-        shortcut.putExtra("execArgs", StartCommand.ARGUMENTS);
+        shortcut.putExtra("execArgs", arguments);
         int layout = ControllerLayout.apply(activity);
         if (!ControllerLayout.exists(activity, shortcut.getExtra("controlsProfile"))) {
             shortcut.putExtra("controlsProfile", String.valueOf(layout));
