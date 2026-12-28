@@ -1,0 +1,44 @@
+name: Measure how fast Windows finds files
+
+# See "Why Windows is slow with big folders" in docs/DEVELOPMENT.md. Only runs by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Id of the run that built the app (the number in its address)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: aotr-android-dev-*
+          path: apk
+          merge-multiple: true
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Start Android
+        run: tools/start_android.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
+
+      - name: Build the program that measures
+        run: |
+          sudo apt-get install -y -q gcc-mingw-w64-i686 > /dev/null
+          i686-w64-mingw32-gcc -O2 -mwindows -static -o many_files.exe tools/made_up_game/many_files.c
+
+      - name: Measure
+        run: python3 tools/measure_files.py apk/*.apk --starter many_files.exe 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+
+      - name: Show the result on the run page
+        if: always()
+        run: touch try.log; python3 tools/show_result.py try.log "Files"
