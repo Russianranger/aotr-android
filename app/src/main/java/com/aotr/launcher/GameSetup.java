@@ -114,8 +114,8 @@ final class GameSetup {
      * so this moves it to where the next start takes it from, together with the settings for a handheld.
      */
     static void moveSettings(Context context, File gameRoot) {
-        Container container = findContainer(new ContainerManager(context));
-        File options = container == null ? null : new File(container.getUserDir(), APP_DATA + "/" + OptionsIni.FILE);
+        Container container = findContainer(context);
+        File options = container == null ? null : new File(getAppDataFolder(container), OptionsIni.FILE);
         File folder = new File(gameRoot, InstallPlan.APP_DATA);
         if (options == null || !options.isFile() || !folder.isDirectory() && !folder.mkdirs()) return;
         if (FileUtils.copy(options, new File(folder, OptionsIni.FILE))) options.delete();
@@ -123,8 +123,18 @@ final class GameSetup {
 
     /** Where the last run of the installer left its results. */
     static File findInstallFolder(Context context) {
-        Container container = findContainer(new ContainerManager(context));
+        Container container = findContainer(context);
         return container == null ? new File(context.getFilesDir(), "none") : getInstallFolder(container);
+    }
+
+    /** The launcher's own container, or null before the first start. */
+    static Container findContainer(Context context) {
+        return findContainer(new ContainerManager(context));
+    }
+
+    /** Where the game and the mod's launcher keep their settings, saves and logs. */
+    static File getAppDataFolder(Container container) {
+        return new File(container.getUserDir(), APP_DATA);
     }
 
     private static File getInstallFolder(Container container) {
@@ -224,7 +234,7 @@ final class GameSetup {
 
     /** Puts the settings files that the installer brought along where Windows looks for them, unless there are some already. */
     private static void writeSettings(Container container, File gameRoot) {
-        File folder = new File(container.getUserDir(), APP_DATA);
+        File folder = getAppDataFolder(container);
         File fromInstaller = new File(gameRoot, InstallPlan.APP_DATA);
         // For the first start only: after that the file belongs to the game and the player
         File options = new File(folder, OptionsIni.FILE);

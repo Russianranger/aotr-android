@@ -12,7 +12,7 @@ import java.io.File;
 
 /**
  * Does what has to happen while a Windows session is on the screen, without changing Winlator's own code:
- * opens the second screen, and helps the mod's installer along.
+ * keeps a log, opens the second screen, and helps the mod's installer along.
  */
 public final class LauncherApp extends Application implements Application.ActivityLifecycleCallbacks {
     private static final long MARK_EVERY_MS = 15000;
@@ -28,6 +28,7 @@ public final class LauncherApp extends Application implements Application.Activi
     @Override
     public void onActivityStarted(Activity activity) {
         if (!(activity instanceof XServerDisplayActivity)) return;
+        SessionLog.start((XServerDisplayActivity)activity);
         LauncherSettings settings = new LauncherSettings(this);
         if (settings.isInstallingInWindows()) markFolders(settings.getInstallTarget());
         if (!settings.isSecondScreen()) return;
@@ -38,6 +39,7 @@ public final class LauncherApp extends Application implements Application.Activi
     @Override
     public void onActivityStopped(Activity activity) {
         if (!(activity instanceof XServerDisplayActivity)) return;
+        SessionLog.note("The player went somewhere else");
         closeSecondScreen();
         marker = null;
     }

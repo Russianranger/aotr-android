@@ -7,7 +7,6 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -115,15 +114,8 @@ public final class UnpackService extends Service {
 
     /** Next to Winlator's log, where players and we can find it. */
     private void writeLog(Unpacking unpacking) {
-        String version = "";
-        try {
-            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        }
-        catch (PackageManager.NameNotFoundException e) {
-            // Can't happen: it is our own name
-        }
         try (Writer writer = new FileWriter(getLogFile())) {
-            writer.write("Age of the Ring for Android " + version + ", " + new Date() + "\n" + unpacking.describe());
+            writer.write("Age of the Ring for Android " + LogExport.getVersion(this) + ", " + new Date() + "\n" + unpacking.describe());
         }
         catch (IOException e) {
             Log.w(TAG, "Couldn't write the log", e);

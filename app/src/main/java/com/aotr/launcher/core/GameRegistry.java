@@ -1,6 +1,10 @@
 package com.aotr.launcher.core;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -88,6 +92,19 @@ public final class GameRegistry {
 
     public static boolean isVersion(RegistryValue value) {
         return value.key.equalsIgnoreCase(AOTR) && VERSION.equalsIgnoreCase(value.name);
+    }
+
+    /** Finds that version in the file where Wine keeps this part of the registry. Null if it isn't there. */
+    public static String readVersion(File registry) throws IOException {
+        String key = "[" + AOTR.replace("\\", "\\\\") + "]", name = '"' + VERSION + "\"=\"";
+        try (BufferedReader reader = Files.newBufferedReader(registry.toPath(), StandardCharsets.ISO_8859_1)) {
+            boolean isInKey = false;
+            for (String line; (line = reader.readLine()) != null;) {
+                if (line.startsWith("[")) isInKey = line.regionMatches(true, 0, key, 0, key.length());
+                else if (isInKey && line.regionMatches(true, 0, name, 0, name.length())) return line.substring(name.length(), line.length() - 1);
+            }
+        }
+        return null;
     }
 
     /**

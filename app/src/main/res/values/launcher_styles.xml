@@ -59,6 +59,15 @@
         <item name="android:clickable">true</item>
     </style>
 
+    <style name="LauncherSmallButton" parent="LauncherRow">
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:layout_marginBottom">0dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/launcher_text_dim</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
     <style name="LauncherKey" parent="LauncherRow">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_weight">1</item>

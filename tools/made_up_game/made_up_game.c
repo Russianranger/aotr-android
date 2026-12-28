@@ -6,7 +6,7 @@
  *
  * game.dat writes down what a Windows program sees when the launcher starts it, then shows a window
  * and writes down the input it gets. It closes when a file named close.txt appears in the game
- * folder, or after four minutes.
+ * folder, or after four minutes. With a file named crash.txt, it crashes.
  *
  * Two copies with other names do something else: AotR_Launcher.exe stands in for the mod's own
  * launcher, which updates the game, and look.exe describes all windows, for try_starts.py.
@@ -151,6 +151,7 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         }
         case WM_TIMER:
             if (!seconds) say("Timer", "works");
+            if (GetFileAttributesA("G:\\crash.txt") != INVALID_FILE_ATTRIBUTES) *(volatile int *)0x1234 = 1;
             if (++seconds < SECONDS_OPEN && GetFileAttributesA("G:\\close.txt") == INVALID_FILE_ATTRIBUTES) return 0;
             DestroyWindow(window);
             return 0;

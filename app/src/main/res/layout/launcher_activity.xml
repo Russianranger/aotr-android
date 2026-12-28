@@ -14,7 +14,7 @@
         android:layout_weight="1"
         android:orientation="vertical"
         android:paddingTop="20dp"
-        android:paddingBottom="24dp">
+        android:paddingBottom="20dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -78,6 +78,11 @@
         <Button
             android:id="@+id/launcher_play"
             style="@style/LauncherPlayButton" />
+
+        <Button
+            android:id="@+id/launcher_export"
+            style="@style/LauncherSmallButton"
+            android:text="@string/launcher_export" />
     </LinearLayout>
 
     <ScrollView

@@ -1,6 +1,7 @@
 package com.aotr.launcher.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -119,5 +120,18 @@ public class GameRegistryTest {
         assertTrue(serial, serial.matches("[A-Z0-9]{20}"));
         assertEquals("Software\\Wow6432Node\\AotR\\Standalone\\The Lord of the Rings, The Rise of the Witch-king\\ergc", GameRegistry.SERIAL_KEYS[0][0]);
         assertEquals("Software\\Wow6432Node\\Electronic Arts\\Electronic Arts\\The Battle for Middle-earth II\\ergc", GameRegistry.SERIAL_KEYS[1][1]);
+    }
+
+    @Test
+    public void readsTheVersionFromWinesFile() throws Exception {
+        java.io.File file = java.io.File.createTempFile("system", ".reg");
+        String text = "WINE REGISTRY Version 2\n\n[Software\\\\Other] 1\n\"Version\"=\"1\"\n\n"
+                      + "[Software\\\\Wow6432Node\\\\AotR] 1735380000\n#time=1db5900\n\"InstallPath\"=\"G:\\\\aotr\"\n\"Version\"=\"10.1.1\"\n\n"
+                      + "[Software\\\\Wow6432Node\\\\AotR\\\\Standalone] 1\n\"Version\"=\"3\"\n";
+        java.nio.file.Files.write(file.toPath(), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("10.1.1", GameRegistry.readVersion(file));
+        java.nio.file.Files.write(file.toPath(), text.replace("AotR]", "Else]").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertNull(GameRegistry.readVersion(file));
+        file.delete();
     }
 }

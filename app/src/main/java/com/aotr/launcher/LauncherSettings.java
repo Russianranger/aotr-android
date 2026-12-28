@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.io.File;
+import java.util.Map;
+import java.util.TreeMap;
 
 /** What the player chose in the launcher. */
 final class LauncherSettings {
@@ -100,6 +102,11 @@ final class LauncherSettings {
 
     void setMarkedFolder(File folder) {
         preferences.edit().putString(MARKED_FOLDER, folder == null ? null : folder.getPath()).apply();
+    }
+
+    /** Everything above by its name, for the log export. */
+    Map<String, Object> getAll() {
+        return new TreeMap<>(preferences.getAll());
     }
 
     private File getFile(String name) {

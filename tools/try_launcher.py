@@ -611,6 +611,7 @@ def try_launcher():
         start_repeatedly(5)
         if installed:
             try_updating()
+        try_export(installed)
 
 
 def seen_by_windows(file="seen.txt"):
@@ -705,6 +706,51 @@ def try_updating():
     check("A click closed the mod's launcher", dict(seen_by_windows("updater.txt")).get("End") == "closed normally", seen_by_windows("updater.txt"))
 
 
+def try_export(installed):
+    """Lets the stand-in crash, and then exports the logs like a player would, with the controller."""
+    shell(f"rm -f {GAME}/seen.txt {GAME}/close.txt; touch {GAME}/crash.txt")
+    open_launcher()
+    find("Ready to play", 30)
+    tap("Play")
+
+    def session_log():
+        return shell(f"run-as {APP} sh -c 'cat $(ls files/sessions/*.txt | tail -1)'", check=False)
+    crashed = wait_for(lambda: "Unhandled" in session_log(), 120)
+    check("The log of a session says why a program crashed", crashed, session_log()[-3000:])
+    time.sleep(2)
+    shot("15_crash")
+    shell(f"rm -f {GAME}/crash.txt")
+
+    open_launcher()
+    find("Ready to play", 30)
+    press("DOWN")
+    check("The D-pad reaches the button for the logs", focused() == "Export logs", focused())
+    press("A")
+    opened = wait_for(lambda: "hooser" in current_screen(), 40)
+    check("Android's share screen opens", opened, current_screen())
+    time.sleep(2)
+    shot("16_share")
+    shell("input keyevent KEYCODE_BACK")
+    check("The launcher is still there afterwards", find("Export logs", 20) is not None, screen_text())
+
+    folder = "/sdcard/Documents/AotR Android"
+    names = [name for name in shell(f"ls '{folder}'", check=False).split() if name.startswith("aotr-log-")]
+    text = shell(f"cat '{folder}/{names[-1]}'") if names else ""
+    if options.screens:
+        Path(options.screens, "export.txt").write_text(text)
+    parts = dict(re.findall(r"^=== (.*?) ===\n(.*?)(?=^=== |\Z)", text, re.M | re.S))
+    wanted = ["Device", "Launcher", "Windows settings", "Last session", "Earlier session 1", "Last installation",
+              "Logs of the game and its launcher", "Android's log for this app"]
+    check("The export has every part", set(wanted) <= set(parts) and "(not available" not in text, list(parts) + re.findall(r"\(not available.*", text))
+    check("It has the crash", "Unhandled" in parts.get("Last session", ""), parts.get("Last session", "")[-1500:])
+    if installed:
+        check("It has the session before that", "Starting Update Age of the Ring" in parts.get("Earlier session 1", "")
+              and "The session ended" in parts.get("Earlier session 1", ""), parts.get("Earlier session 1"))
+        check("It has the version of the mod", re.search(r"^Version of the mod: \d", parts.get("Windows settings", ""), re.M), parts.get("Windows settings", "")[:300])
+    serials = re.findall(r'ergc\].*?@="(\w{20})"', app_file(HOME + "/.wine/system.reg") or "", re.S)
+    check("It has no serial number", serials and not any(serial in text for serial in serials), f"{len(serials)} serial numbers")
+
+
 def try_session(installed):
     seen = wait_for_windows()
     if seen is None:
@@ -725,8 +771,8 @@ def try_session(installed):
     check("Windows quickly finds out that a file isn't there", all(0 <= delay < 8000 for delay in delays) or not ignores_case(), delays)
     expect("InstallPath", "G:\\aotr")
     expect("UserDataLeafName", "Age of the Ring")
-    # The stand-in for the installer writes another version than our own reconstruction
-    expect("Engine Version", str(0x20009 if installed else 0x20001))
+    # The stand-in for the installer writes another version than the real one
+    expect("Engine Version", str(0x20009 if installed else 0x10003))
     expect("Original InstallPath", "G:\\rotwk\\")
     expect("Second game", "G:\\bfme2")
     expect("Serial number", "20 letters, the same in both places")

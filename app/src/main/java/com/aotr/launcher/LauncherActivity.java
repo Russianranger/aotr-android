@@ -4,7 +4,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,6 +17,7 @@ import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -35,6 +35,7 @@ import com.winlator.core.PreloaderDialog;
 import com.winlator.xenvironment.RootFSInstaller;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -54,10 +55,12 @@ public final class LauncherActivity extends AppCompatActivity {
     /** The result of the last check, or null while no folder is chosen. */
     private GameFolder game;
     private Runnable onStorageAllowed;
+    private boolean isExporting;
 
     private TextView statusView;
     private TextView folderView;
     private Button playButton;
+    private Button exportButton;
     private Button downloadRow;
     private Button updateRow;
 
@@ -75,7 +78,9 @@ public final class LauncherActivity extends AppCompatActivity {
         playButton = findViewById(R.id.launcher_play);
         playButton.setOnClickListener((view) -> withStorage(isReady() ? this::play : this::findGame));
         playButton.requestFocus();
-        ((TextView)findViewById(R.id.launcher_version)).setText(getVersionName());
+        exportButton = findViewById(R.id.launcher_export);
+        exportButton.setOnClickListener((view) -> withStorage(this::exportLogs));
+        ((TextView)findViewById(R.id.launcher_version)).setText(LogExport.getVersion(this));
 
         bindSwitch(R.id.launcher_offline, R.string.launcher_offline, R.string.launcher_offline_hint,
                    settings.isOffline(), (view, on) -> settings.setOffline(on));
@@ -306,6 +311,34 @@ public final class LauncherActivity extends AppCompatActivity {
         }
     }
 
+    // Logs
+
+    private void exportLogs() {
+        // Not disabled in the meantime, because then a controller would lose its place
+        if (isExporting) return;
+        isExporting = true;
+        exportButton.setText(R.string.launcher_export_running);
+        background.execute(() -> {
+            File file = null;
+            String problem = null;
+            try {
+                file = LogExport.write(this, settings);
+            }
+            catch (IOException e) {
+                problem = e.getMessage();
+            }
+            File written = file;
+            String text = file != null ? getString(R.string.launcher_export_done, file.getName()) : getString(R.string.launcher_export_failed, problem);
+            runOnUiThread(() -> {
+                isExporting = false;
+                exportButton.setText(R.string.launcher_export);
+                if (isFinishing()) return;
+                Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+                if (written != null) LogExport.share(this, written);
+            });
+        });
+    }
+
     // Storage permission
 
     private void withStorage(Runnable action) {
@@ -363,14 +396,5 @@ public final class LauncherActivity extends AppCompatActivity {
             .setNegativeButton(R.string.cancel, null)
             .setOnDismissListener((dialog) -> next.run())
             .show();
-    }
-
-    private String getVersionName() {
-        try {
-            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        }
-        catch (PackageManager.NameNotFoundException e) {
-            return "";
-        }
     }
 }

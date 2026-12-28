@@ -10,6 +10,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.aotr.launcher.SessionLog;
 import com.winlator.R;
 import com.winlator.box64.Box64Utils;
 import com.winlator.core.CPUStatus;
@@ -109,6 +110,8 @@ public class FrameRating extends FrameLayout implements Runnable {
         long time = SystemClock.elapsedRealtime();
         if (time >= lastTime + 500) {
             lastFPS = ((float)(frameCount * 1000) / (time - lastTime));
+            // AotR: for the log of this session
+            SessionLog.addFrames(frameCount, time - lastTime);
             post(this);
             lastTime = time;
             frameCount = 0;

@@ -39,6 +39,11 @@
     <string name="launcher_advanced">Winlator settings</string>
     <string name="launcher_advanced_hint">Graphics, controls and other details</string>
 
+    <string name="launcher_export">Export logs</string>
+    <string name="launcher_export_running">Collecting the logs…</string>
+    <string name="launcher_export_done">Saved in Documents/AotR Android as %1$s</string>
+    <string name="launcher_export_failed">The logs couldn\'t be saved: %1$s</string>
+
     <string name="launcher_controls_list">Left stick: move the pointer
 \nRight stick: move the view
 \nA: left click
