@@ -6,7 +6,7 @@ Update "What's new" before publishing. tools/publish_test_build.py fills in the 
 
 An early test version of an unofficial Android launcher for [Age of the Ring](https://ageofthering.net). It contains no game files.
 
-**We don't know yet how the real game runs in it.** The app is only covered by automated checks on Android 13, which use a small stand-in for the game and its installer.
+**The mod installs and starts with it on an Ayn Thor.** We don't know yet how fast it runs there. Everything else is covered by automated checks on Android 13, which use a small stand-in for the game and its installer.
 
 ## Installing
 
@@ -25,18 +25,17 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 ## What's new
 
-**Installing takes minutes instead of hours.** The launcher now unpacks the mod's installer itself. Before, the installer ran in Windows, and on an Ayn Thor it was only two thirds done after five hours. On our test machine, unpacking as many files as the mod has took about two minutes. The real files are much larger, so it will take longer than that. We haven't timed it on a Thor yet.
+**Export logs** collects everything that helps to look into a problem in one text file, and lets you share it or save it somewhere. The button is under **Play**. The file also stays in `Documents/AotR Android`.
 
-- **If an older test build is still installing, just install this one over it.** That stops the old installation. Then open the app and choose **Install again**, or **Find my copy of the game** if it doesn't ask. The launcher deletes the unfinished files first
-- You can use other apps in the meantime. A notification shows how far it is
-- Every file is checked. If a part of the installer is damaged, the launcher says so
-- If the launcher can't unpack the installer, it can still run in Windows, like before
+- It has your device and settings, how the last installation went, and the last four times you played or updated the game
+- The launcher now keeps a log while the game or the mod's own launcher runs: errors, crashes, and how many FPS you got each minute (if **Show FPS** is on)
+- Nothing is sent anywhere by itself, and serial numbers are left out. It can hold names of files and folders, so look through it before you post it in public
 
-**Windows finds files much faster.** That was what made the installer so slow. It may also shorten the game's loading times, but we could only measure it with a test program.
+**Don't install this while the game is updating.** That would stop the update.
 
 ## Good to know
 
-- `Documents/AotR Android/install-log.txt` says how the installation went and how long it took. Please send it along when you report a problem.
+- When you report a problem, please press **Export logs** and send that file along.
 - Expect less than 30 FPS in dense battles.
 - Only install test builds from this page. They are signed with a public key, so anyone could make an app that installs over this one.
 - [What to write down after a test](https://github.com/$repo/blob/main/docs/DEVICE_TESTS.md)

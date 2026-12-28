@@ -6,7 +6,7 @@ How the app is put together, and how to build and test it. For the current state
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Launcher | `app/src/main/java/com/aotr/launcher` | Our code: the start screen, importing, setup, controller layout, second screen |
+| Launcher | `app/src/main/java/com/aotr/launcher` | Our code: the start screen, importing, setup, controller layout, second screen, logs |
 | Launcher core | `.../launcher/core` | The parts with no Android in them, covered by unit tests |
 | LZMA decoder | `app/src/main/cpp/aotr` | A part of 7-Zip in C and Arm assembly, and what connects it to `NativeLzma` |
 | Winlator | `app/src/main/java/com/winlator`, `app/src/main/cpp` | Imported source: the screen, sound, input and container code |
@@ -95,11 +95,11 @@ Measured with a test program on our Android test machine:
 | What it does | In a folder with | Before | Now |
 | --- | --- | --- | --- |
 | Asks for a file that isn't there | 4,000 files | 38 ms | 0.2 ms |
-| Creates a file, the way the installer does | Up to 2,000 files | 40 ms | 4 ms |
-| | 2,000 to 4,000 files | 111 ms | 4 ms |
-| | 10,000 to 12,000 files | 446 ms | 4 ms |
+| Creates a file, the way the installer does | Up to 2,000 files | 61 ms | 4 ms |
+| | 2,000 to 4,000 files | 162 ms | 4 ms |
+| | 8,000 to 10,000 files | 480 ms | 4 ms |
 
-The mod has 25,841 files in one folder. The value for 12,000 files before the change comes from an earlier run, with the test files on another disk.
+The mod has 25,841 files in one folder.
 
 Android's shared storage ignores upper and lower case by itself, so these searches never find anything. Wine only knows that about folders that hold a file named `.ciopfs`, which comes from another file system with the same habit. So before a start:
 
@@ -146,6 +146,30 @@ We don't have that launcher, so the try-out opens a stand-in for it. On 27 Decem
 
 A newer installer works too. It puts the game in a new folder next to the old one, and the launcher switches to it. Saves and settings stay, because they are in the container and not in the game folder.
 
+## Logs
+
+**Export logs** puts everything that helps to look into a problem in one text file, and opens Android's share screen for it. The file also stays in `Documents/AotR Android`. `LogExport` writes it, with these parts:
+
+| Part | What's in it |
+| --- | --- |
+| Device | Model, Android version, processor, graphics chip, free memory and storage, screens, controllers |
+| Launcher, Windows settings | Every setting, and the version of the mod |
+| Last sessions | See below. The last four |
+| Last installation | What `install-log.txt` says: how long each part took, or why it failed |
+| Logs of the game and its launcher | Text files that changed in the last two weeks, from the game folder and the game's settings folder |
+| How this app ended before | Android's own list, such as "crash" or "low memory". From Android 11 on |
+| Android's log for this app | The last 2,000 lines |
+
+It leaves the registry out, because that holds serial numbers. It can hold names of files and folders, so look through it before posting it in public.
+
+`SessionLog` writes a log while Windows runs, for the game as well as for the mod's launcher and installer. `LauncherApp` starts it.
+
+- **Errors.** It has Wine report errors, which Winlator turns off (`WINEDEBUG=fixme-all` instead of `-all`), and reads what the programs print. If a program crashes, Wine says where. If you chose your own debug settings in Winlator, those count instead.
+- **Speed.** Once a minute, it writes the average and lowest FPS, free memory, the clock speed of the fastest core, and Android's heat level. Winlator only counts frames while **Show FPS** is on.
+- **The end.** "The session ended" is the last line if Winlator closed the session in the normal way. Without it, the app crashed or Android stopped it.
+
+A log can't grow without limit: `CappedLog` keeps the beginning and the end, 192 KB at most, and counts lines that repeat.
+
 ## Starts that failed
 
 Up to test build 47, a start now and then ended in a black screen that didn't react to anything. The cause was a mistake in Winlator's screen server.
@@ -179,6 +203,7 @@ Everything we changed in `com.winlator` is marked with `AotR` in a comment, apar
 | `Keyboard`, `KeyboardRequests` | Windows programs get the whole list of keys. [Why](#starts-that-failed) |
 | `AppUtils` | After a game, the app returns to the launcher |
 | `NetworkInfoUpdateComponent` | Applies the offline switch |
+| `FrameRating`, `file_paths.xml` | The frame counter tells the session log how fast the game runs. Log exports can be shared |
 | `AndroidManifest.xml` | Our start screen and app class; plain `http` allowed, for a ZIP shared from a PC on the same network |
 | Names, icons, folders | "AotR Android" and `com.aotr.app` instead of Winlator's |
 
@@ -209,7 +234,7 @@ Nothing is published by itself. `.github/workflows/publish.yml` puts one build o
 
 | Check | What it covers | How |
 | --- | --- | --- |
-| Unit tests | Folder check, search, ZIP, unpacking an installer, folder markers, registry, settings file, drives, start command and keyboard table | `./gradlew testDebugUnitTest` |
+| Unit tests | Folder check, search, ZIP, unpacking an installer, folder markers, registry, settings file, drives, start command, logs and keyboard table | `./gradlew testDebugUnitTest` |
 | Real installers | Unpacking installers from 15 versions of Inno Setup, compared with what they do in Windows | Runs when that code changes. `.github/workflows/installers.yml` |
 | Try-out on Android 13 | The whole app up to and including Windows programs, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
 | SD card on Android 14 | Finding the installer on an SD card, choosing between the card and the device, and installing to the card | Runs after every build, on an emulator. `tools/try_card.py` |
