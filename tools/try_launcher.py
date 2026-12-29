@@ -288,6 +288,43 @@ def screen_text():
     return "\n".join(n["text"] for n in nodes() if n.get("text"))
 
 
+class HollowFile:
+    """A new file that skips long runs of zeros, so that they take up no space."""
+
+    def __init__(self, path):
+        self.file = open(path, "wb")
+
+    def write(self, data):
+        if len(data) < 4096 or data.count(0) < len(data):
+            return self.file.write(data)
+        self.file.seek(len(data), 1)
+        return len(data)
+
+    def __getattr__(self, name):
+        return getattr(self.file, name)
+
+
+def push_large_zip(files, target):
+    """A ZIP with these files behind more than 4 GB of zeros. The official download is that large, which takes a newer kind of ZIP."""
+    path = Path(tempfile.mkdtemp()) / "large.zip"
+    raw = HollowFile(path)
+    with zipfile.ZipFile(raw, "w") as z:
+        with z.open("Something else/zeros.bin", "w", force_zip64=True) as out:
+            for _ in range(4400):
+                out.write(bytes(1 << 20))
+        start = z.start_dir
+        for file in files:
+            z.write(file, f"Age of the Ring/{file.name}")
+    raw.close()
+    # The device gets the zeros as a hole, too
+    with open(path, "rb") as source:
+        for name, position, length in (("head", 0, 4096), ("tail", start, -1)):
+            source.seek(position)
+            path.with_name(name).write_bytes(source.read(length))
+            adb("push", str(path.with_name(name)), f"/sdcard/{name}.part")
+    shell(f"mv /sdcard/head.part {target} && truncate -s {start} {target} && cat /sdcard/tail.part >> {target} && rm /sdcard/tail.part")
+
+
 def damage(file, back=False):
     """Changes one byte in the middle of a file of zeros on the device, or changes it back."""
     shell(f"printf '\\x{'00' if back else '55'}' | dd of='{file}' bs=1 seek=2000000 conv=notrunc 2>/dev/null")
@@ -375,11 +412,9 @@ def try_installer():
         return False
 
     # The same installer in a ZIP, like the official download
-    folder = Path(tempfile.mkdtemp())
-    with zipfile.ZipFile(folder / "official.zip", "w") as z:
-        for file in files:
-            z.write(file, file.name)
-    adb("push", str(folder / "official.zip"), "/sdcard/Download/official.zip")
+    push_large_zip(files, "/sdcard/Download/official.zip")
+    size = shell("stat -c %s /sdcard/Download/official.zip").strip()
+    check("The ZIP is larger than the old format allows", int(size) > 1 << 32, size)
     tap("Import a ZIP")
     choose("Download/")
     choose("official.zip")
