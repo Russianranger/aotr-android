@@ -68,6 +68,14 @@
 \nTo come back here, close the mod\'s launcher, or press Select and choose Exit.</string>
     <string name="launcher_update_offline">Play offline gets turned off for this.</string>
     <string name="launcher_update_start">Open</string>
+    <string name="launcher_update_failed_title">The mod\'s launcher crashed</string>
+    <string name="launcher_update_crashed">It stopped because of this error:
+\n
+\n%1$s</string>
+    <string name="launcher_update_crashed_silently">It didn\'t say why.</string>
+    <string name="launcher_update_other_way">You can still get the newest version. Download it as a ZIP from the mod\'s website, then choose Import a ZIP here. It gets a folder of its own, and your saves and settings stay.</string>
+    <string name="launcher_website">Open website</string>
+    <string name="launcher_close">Close</string>
 
     <string name="launcher_find_none_title">No copy found</string>
     <string name="launcher_find_none">The launcher looked through this device and found neither the game nor its installer.

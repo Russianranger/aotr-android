@@ -19,6 +19,7 @@ final class LauncherSettings {
     private static final String INSTALLER = "installer";
     private static final String INSTALL_TARGET = "install_target";
     private static final String INSTALL_IN_WINDOWS = "install_in_windows";
+    private static final String UPDATING = "updating";
     private static final String MARKED_FOLDER = "marked_folder";
 
     private final SharedPreferences preferences;
@@ -93,6 +94,15 @@ final class LauncherSettings {
 
     void forgetInstallation() {
         preferences.edit().remove(INSTALLER).remove(INSTALL_TARGET).remove(INSTALL_IN_WINDOWS).apply();
+    }
+
+    /** Whether the mod's launcher is running, or its result hasn't been picked up yet. */
+    boolean isUpdating() {
+        return preferences.getBoolean(UPDATING, false);
+    }
+
+    void setUpdating(boolean updating) {
+        preferences.edit().putBoolean(UPDATING, updating).apply();
     }
 
     /** The game folder that has its markers, see CaseMarkers. Null if it could have got new folders since. */

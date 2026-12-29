@@ -9,7 +9,8 @@
  * folder, or after four minutes. With a file named crash.txt, it crashes.
  *
  * Two copies with other names do something else: AotR_Launcher.exe stands in for the mod's own
- * launcher, which updates the game, and look.exe describes all windows, for try_starts.py.
+ * launcher, which updates the game, and look.exe describes all windows, for try_starts.py. With a
+ * file named restart.txt, the first one starts itself again, like after an update of its own.
  *
  * i686-w64-mingw32-gcc -O2 -mwindows -static -o lotrbfme2ep1.exe made_up_game.c -liphlpapi -lws2_32
  */
@@ -178,15 +179,36 @@ static LRESULT CALLBACK on_updater_message(HWND window, UINT message, WPARAM w, 
     return DefWindowProcA(window, message, w, l);
 }
 
+static int start_again(void) {
+    STARTUPINFOA start = {sizeof(start)};
+    PROCESS_INFORMATION process;
+    char program[MAX_PATH], command[MAX_PATH + 16];
+    GetModuleFileNameA(NULL, program, sizeof(program));
+    snprintf(command, sizeof(command), "\"%s\" again", program);
+    return CreateProcessA(program, command, NULL, NULL, FALSE, 0, NULL, NULL, &start, &process) ? 0 : 1;
+}
+
+/* Like a program made with Python and Qt: it says why, but without a console only if it is told to. */
+static void crash(void) {
+    const char *reason = "Traceback (most recent call last):\r\n  File \"made_up.py\", line 1, in update\r\nKeyError: 'made_up'\r\n";
+    EXCEPTION_RECORD error = {0xc0000409, EXCEPTION_NONCONTINUABLE};
+    DWORD written;
+    if (getenv("QT_FORCE_STDERR_LOGGING")) WriteFile(GetStdHandle(STD_ERROR_HANDLE), reason, strlen(reason), &written, NULL);
+    RaiseFailFastException(&error, NULL, 0);
+}
+
 /* Writes down whether it finds the game and could download something. It closes when it is clicked. */
-static int open_updater(HINSTANCE instance) {
+static int open_updater(HINSTANCE instance, const char *arguments) {
     char folder[MAX_PATH];
     WNDCLASSA type = {0};
     HWND window;
     MSG message;
 
+    if (GetFileAttributesA("G:\\crash.txt") != INVALID_FILE_ATTRIBUTES) crash();
+    if (GetFileAttributesA("G:\\restart.txt") != INVALID_FILE_ATTRIBUTES && !strstr(arguments, "again")) return start_again();
     out = fopen("G:\\updater.txt", "w");
     if (!out) return 1;
+    say("Arguments", arguments);
     GetCurrentDirectoryA(sizeof(folder), folder);
     say("Folder", folder);
     read_registry("StandalonePath", "SOFTWARE\\AotR", "StandalonePath");
@@ -263,7 +285,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
 
     GetModuleFileNameA(NULL, folder, sizeof(folder));
     if (strstr(folder, "look.exe")) return describe_windows();
-    if (strstr(folder, "AotR_Launcher.exe")) return open_updater(instance);
+    if (strstr(folder, "AotR_Launcher.exe")) return open_updater(instance, arguments);
     if (!strstr(folder, "game.dat")) return start_game(instance, arguments);
 
     out = fopen("G:\\seen.txt", "w");

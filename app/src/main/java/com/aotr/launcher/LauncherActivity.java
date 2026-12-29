@@ -1,9 +1,11 @@
 package com.aotr.launcher;
 
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,10 +29,13 @@ import com.aotr.launcher.core.GameDrive;
 import com.aotr.launcher.core.GameFinder;
 import com.aotr.launcher.core.GameFolder;
 import com.aotr.launcher.core.GameInstaller;
+import com.aotr.launcher.core.UpdateResult;
+import com.aotr.launcher.core.UpdateScript;
 import com.winlator.MainActivity;
 import com.winlator.R;
 import com.winlator.core.AppUtils;
 import com.winlator.core.Callback;
+import com.winlator.core.FileUtils;
 import com.winlator.core.PreloaderDialog;
 import com.winlator.xenvironment.RootFSInstaller;
 
@@ -45,6 +50,8 @@ import java.util.function.BiConsumer;
 public final class LauncherActivity extends AppCompatActivity {
     private static final int REQUEST_STORAGE = 1;
     private static final long DOWNLOAD_REFRESH_MS = 1000;
+    /** Where the mod team offers the whole game. */
+    private static final String WEBSITE = "https://ageofthering.net";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService background = Executors.newSingleThreadExecutor();
@@ -111,6 +118,7 @@ public final class LauncherActivity extends AppCompatActivity {
         findViewById(R.id.launcher_second_screen).setVisibility(SecondScreen.find(this) != null ? View.VISIBLE : View.GONE);
         refreshDownload();
         installation.resume();
+        if (settings.isUpdating()) finishUpdate();
 
         File folder = settings.getGameFolder();
         if (folder != null) background.execute(() -> {
@@ -154,6 +162,38 @@ public final class LauncherActivity extends AppCompatActivity {
             })
             .setNegativeButton(R.string.cancel, null)
             .show();
+    }
+
+    /** Speaks up if the mod's launcher crashed. The app restarts when a session ends, so this comes after that. */
+    private void finishUpdate() {
+        settings.setUpdating(false);
+        background.execute(() -> {
+            File results = GameSetup.findScriptFolder(this);
+            UpdateResult result = UpdateResult.read(FileUtils.read(new File(results, UpdateScript.RESULT)),
+                                                    FileUtils.read(new File(results, UpdateScript.LOG)));
+            if (result.crashed) runOnUiThread(() -> showUpdateFailure(result.problem));
+        });
+    }
+
+    private void showUpdateFailure(String problem) {
+        if (isFinishing()) return;
+        String error = problem == null ? getString(R.string.launcher_update_crashed_silently) : getString(R.string.launcher_update_crashed, problem);
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.launcher_update_failed_title)
+            .setMessage(error + "\n\n" + getString(R.string.launcher_update_other_way))
+            .setPositiveButton(R.string.launcher_export, (dialog, which) -> withStorage(this::exportLogs))
+            .setNeutralButton(R.string.launcher_website, (dialog, which) -> openWebsite())
+            .setNegativeButton(R.string.launcher_close, null)
+            .show();
+    }
+
+    private void openWebsite() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WEBSITE)));
+        }
+        catch (ActivityNotFoundException e) {
+            Messages.show(this, R.string.launcher_website, WEBSITE);
+        }
     }
 
     /** Starts a Windows session for the game's folder, once the given step has prepared it. */

@@ -22,8 +22,8 @@ public final class InstallResult {
 
     /** Takes the contents of the two files, or null for one that isn't there. */
     public static InstallResult read(byte[] result, byte[] log) {
-        Matcher code = CODE.matcher(toText(result));
-        if (code.find() && code.group(1).equals("0")) return new InstallResult(true, null);
+        Integer code = readCode(result);
+        if (code != null && code == 0) return new InstallResult(true, null);
 
         String problem = null;
         Matcher message = MESSAGE.matcher(toText(log));
@@ -31,7 +31,13 @@ public final class InstallResult {
         return new InstallResult(false, problem == null ? null : problem.trim().replaceAll(" *\n *", "\n").replaceAll("\n{2,}", "\n"));
     }
 
-    private static String toText(byte[] file) {
+    /** The number a program ended with, or null if it didn't get to its end. */
+    static Integer readCode(byte[] result) {
+        Matcher code = CODE.matcher(toText(result));
+        return code.find() ? (Integer)(int)Long.parseLong(code.group(1)) : null;
+    }
+
+    static String toText(byte[] file) {
         return file == null ? "" : new String(file, StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 }

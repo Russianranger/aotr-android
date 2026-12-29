@@ -13,6 +13,7 @@ and opening the mod's own launcher. It says nothing about the real game or its f
 It uninstalls the app first, so don't run it on a device that holds your saved games.
 """
 import argparse
+import base64
 import functools
 import http.server
 import json
@@ -682,7 +683,13 @@ def start_repeatedly(times):
 
 def try_updating():
     """Opens the stand-in for the mod's own launcher, which updates the game. Starts with the offline switch on."""
-    shell(f"rm -f {GAME}/updater.txt")
+    # Test builds up to 64 leave this behind. It starts the mod's launcher without the script that keeps its errors
+    shortcut = f"{USER}/Desktop/Update Age of the Ring.desktop"
+    old = ("[Desktop Entry]\nName=Update Age of the Ring\nExec=wine G:" + "\\" * 4 + "AotR_Launcher.exe\nType=Application\n"
+           "StartupWMClass=AotR_Launcher.exe\n\n[Extra Data]\nexecArgs=\n")
+    shell(f"echo {base64.b64encode(old.encode()).decode()} | run-as {APP} sh -c 'base64 -d > \"{shortcut}\"'")
+    # The stand-in closes and starts itself again, like after an update of its own
+    shell(f"rm -f {GAME}/updater.txt; touch {GAME}/restart.txt")
     open_launcher()
     find("Ready to play", 30)
     if setting("offline") != "true":
@@ -696,7 +703,11 @@ def try_updating():
     seen = wait_for(lambda: next((s for s in [dict(seen_by_windows("updater.txt"))] if "Window" in s), None), 120) or {}
     check("The mod's launcher opens in the game's folder", (seen.get("Window"), seen.get("Folder"), seen.get("StandalonePath")) == ("open", "G:\\", "G:\\"), seen)
     check("The mod's launcher has a network", seen.get("Finding a server") == "works" and setting("offline") == "false", seen)
-    time.sleep(3)
+    check("The start from an older build is replaced", "wscript.exe" in (app_file(shortcut) or ""), app_file(shortcut))
+    # A session ends a few seconds after its last program
+    time.sleep(8)
+    check("The mod's launcher can start itself again", seen.get("Arguments") == "again" and "XServerDisplayActivity" in current_screen(),
+          f"{seen}, {current_screen()}")
     shot("14_updater")
     # The pointer starts in the corner, and the window doesn't fill the screen
     gamepad.tilt(0, 1)
@@ -704,6 +715,19 @@ def try_updating():
     press("A")
     check("The launcher comes back when it closes", find("Ready to play", 60) is not None and "LauncherActivity" in current_screen(), current_screen())
     check("A click closed the mod's launcher", dict(seen_by_windows("updater.txt")).get("End") == "closed normally", seen_by_windows("updater.txt"))
+    check("It says nothing about a crash then", find("launcher crashed", 4) is None, screen_text())
+
+    # The launcher of version 9.2.0 did this on an Ayn Thor
+    shell(f"rm -f {GAME}/restart.txt; touch {GAME}/crash.txt")
+    press("RIGHT")
+    choose("Update the game")
+    reach("Open", "DOWN", "RIGHT")
+    press("A")
+    check("It says why the mod's launcher crashed", find("The mod's launcher crashed", 120) is not None and "KeyError: 'made_up'" in screen_text(), screen_text())
+    shot("14_update_crashed")
+    check("The D-pad reaches the button for the logs there", reach("Export logs", "DOWN", "RIGHT", "LEFT"), focused())
+    tap("Close")
+    shell(f"rm -f {GAME}/crash.txt")
 
 
 def read_export():
@@ -741,12 +765,14 @@ def try_export(installed):
     shell("input keyevent KEYCODE_BACK")
     text, parts = read_export()
     wanted = ["Device", "Launcher", "Windows settings", "Last session", "Earlier session 1", "Last installation",
-              "Logs of the game and its launcher", "Android's log for this app"]
+              "Last update", "Logs of the game and its launcher", "Android's log for this app"]
     check("The export has every part", set(wanted) <= set(parts) and "(not available" not in text, list(parts) + re.findall(r"\(not available.*", text))
     check("It has the crash", "Unhandled" in parts.get("Last session", ""), parts.get("Last session", "")[-1500:])
     if installed:
         check("It has the session before that", "Starting Update Age of the Ring" in parts.get("Earlier session 1", "")
               and "The session ended" in parts.get("Earlier session 1", ""), parts.get("Earlier session 1"))
+        check("It has the reason why the mod's launcher crashed", "KeyError: 'made_up'" in parts.get("Last update", "")
+              and "code -" in parts.get("Last update", ""), parts.get("Last update"))
         check("It has the version of the mod", re.search(r"^Version of the mod: \d", parts.get("Windows settings", ""), re.M), parts.get("Windows settings", "")[:300])
     serials = re.findall(r'ergc\].*?@="(\w{20})"', app_file(HOME + "/.wine/system.reg") or "", re.S)
     check("It has no serial number", serials and not any(serial in text for serial in serials), f"{len(serials)} serial numbers")

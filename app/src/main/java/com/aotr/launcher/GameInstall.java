@@ -319,7 +319,7 @@ final class GameInstall {
 
     private void finishWindows(File program, File target) {
         Executors.newSingleThreadExecutor().execute(() -> {
-            File results = GameSetup.findInstallFolder(activity);
+            File results = GameSetup.findScriptFolder(activity);
             InstallResult result = InstallResult.read(FileUtils.read(new File(results, InstallScript.RESULT)),
                                                       FileUtils.read(new File(results, InstallScript.LOG)));
             FileUtils.copy(new File(results, InstallScript.LOG), UnpackService.getLogFile());

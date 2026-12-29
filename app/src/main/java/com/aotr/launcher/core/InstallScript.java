@@ -15,7 +15,7 @@ public final class InstallScript {
     /** The registry values the installer wrote. */
     public static final String REGISTRY = "aotr.reg";
 
-    private static final String PATH = "C:\\" + FOLDER + "\\";
+    static final String PATH = "C:\\" + FOLDER + "\\";
     public static final String PROGRAM = "C:\\windows\\system32\\wscript.exe";
     public static final String ARGUMENTS = PATH + SCRIPT;
 

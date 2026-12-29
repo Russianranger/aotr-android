@@ -24,6 +24,7 @@ import com.aotr.launcher.core.GameFolder;
 import com.aotr.launcher.core.GameRegistry;
 import com.aotr.launcher.core.LogReport;
 import com.aotr.launcher.core.Unpacking;
+import com.aotr.launcher.core.UpdateScript;
 import com.winlator.R;
 import com.winlator.container.Container;
 import com.winlator.core.CPUStatus;
@@ -40,6 +41,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -54,6 +56,7 @@ final class LogExport {
     private static final int LONGEST_FILE = 64 << 10;
     private static final int LONGEST_ANDROID_LOG = 200 << 10;
     private static final int MOST_FILES = 8;
+    private static final int MOST_LISTED = 20;
     private static final long OLDEST_LOG_MS = 14 * 24 * 60 * 60 * 1000L;
 
     private interface Part {
@@ -80,6 +83,7 @@ final class LogExport {
             add(report, i == 0 ? "Last session" : "Earlier session " + i, (part) -> part.line(CappedLog.read(session)));
         }
         add(report, "Last installation", (part) -> part.file(UnpackService.getLogFile(), LONGEST_FILE));
+        if (container != null) add(report, "Last update", (part) -> addUpdate(container, part));
         add(report, "Logs of the game and its launcher", (part) -> addGameLogs(settings, container, part));
         if (Build.VERSION.SDK_INT >= 30) add(report, "How this app ended before", (part) -> addEnds(context, part));
         add(report, "Android's log for this app", LogExport::addAndroidLog);
@@ -172,13 +176,28 @@ final class LogExport {
         if (shortcuts != null) for (File shortcut : shortcuts) report.line("--- " + shortcut.getName()).file(shortcut, LONGEST_FILE);
     }
 
+    /** What the mod's launcher reported when it ran last, see UpdateScript. */
+    private static void addUpdate(Container container, LogReport report) {
+        File folder = GameSetup.getScriptFolder(container);
+        File script = new File(folder, UpdateScript.SCRIPT);
+        if (!script.isFile()) {
+            report.line("(none)");
+            return;
+        }
+        report.line("Started", new Date(script.lastModified()));
+        for (String name : new String[]{UpdateScript.RESULT, UpdateScript.LOG}) {
+            File file = new File(folder, name);
+            if (file.isFile()) report.line("--- " + name + ", " + new Date(file.lastModified())).file(file, LONGEST_FILE);
+            else report.line("--- " + name + ": not there");
+        }
+    }
+
     private static void addGameLogs(LauncherSettings settings, Container container, LogReport report) {
         List<File> logs = new ArrayList<>();
         long since = System.currentTimeMillis() - OLDEST_LOG_MS;
         if (container != null) {
             File data = GameSetup.getAppDataFolder(container);
-            File[] files = new File(data, "Launcher Files").listFiles();
-            if (files != null) for (File file : files) report.line("Launcher Files/" + file.getName() + (file.isDirectory() ? "/" : ", " + file.length() + " bytes"));
+            list(new File(data, "Launcher Files"), "Launcher Files/", 2, report);
             logs.addAll(LogReport.findLogs(data, 5, since));
         }
         File game = settings.getGameFolder();
@@ -189,6 +208,14 @@ final class LogExport {
         if (logs.isEmpty()) report.line("(none found)");
         for (File log : logs.subList(0, Math.min(MOST_FILES, logs.size()))) {
             report.line("--- " + log + ", " + new Date(log.lastModified())).file(log, LONGEST_FILE);
+        }
+    }
+
+    private static void list(File folder, String path, int depth, LogReport report) {
+        File[] files = folder.listFiles();
+        if (files != null) for (File file : Arrays.asList(files).subList(0, Math.min(MOST_LISTED, files.length))) {
+            report.line(path + file.getName() + (file.isDirectory() ? "/" : ", " + file.length() + " bytes"));
+            if (file.isDirectory() && depth > 0) list(file, path + file.getName() + "/", depth - 1, report);
         }
     }
 

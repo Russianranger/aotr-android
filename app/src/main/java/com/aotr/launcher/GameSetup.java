@@ -13,6 +13,7 @@ import com.aotr.launcher.core.InstallScript;
 import com.aotr.launcher.core.OptionsIni;
 import com.aotr.launcher.core.RegistryValue;
 import com.aotr.launcher.core.StartCommand;
+import com.aotr.launcher.core.UpdateScript;
 import com.aotr.launcher.core.WinePatch;
 import com.winlator.XServerDisplayActivity;
 import com.winlator.container.Container;
@@ -61,28 +62,33 @@ final class GameSetup {
 
     /** Hands over the request that starts the game, or null if the setup failed. Needs the Windows layer. */
     void prepare(File gameRoot, Callback<Intent> onPrepared) {
-        prepare(gameRoot, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS, false, onPrepared);
+        configure(onPrepared, (container) -> {
+            prepareGame(container, gameRoot, false);
+            return writeShortcut(container, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS);
+        });
     }
 
     /** The same for the mod's own launcher, which updates the game. */
     void prepareUpdate(File gameRoot, Callback<Intent> onPrepared) {
-        prepare(gameRoot, UPDATE_TITLE, StartCommand.UPDATER, "", true, onPrepared);
+        configure(onPrepared, (container) -> {
+            prepareGame(container, gameRoot, true);
+            writeScript(container, UpdateScript.SCRIPT, UpdateScript.write());
+            settings.setUpdating(true);
+            return writeShortcut(container, UPDATE_TITLE, UpdateScript.PROGRAM, UpdateScript.ARGUMENTS);
+        });
     }
 
-    private void prepare(File gameRoot, String title, String program, String arguments, boolean addsFolders, Callback<Intent> onPrepared) {
-        configure(onPrepared, (container) -> {
-            // Each time, because a new version of Winlator would replace the library
-            boolean isTrusted = trustMarkers(activity);
-            if (isTrusted && !gameRoot.equals(settings.getMarkedFolder())) CaseMarkers.add(gameRoot);
-            settings.setMarkedFolder(addsFolders ? null : gameRoot);
-            String drives = GameDrive.with(container.getDrives(), InstallScript.SOURCE_DRIVE, null);
-            container.setDrives(GameDrive.withGame(drives, gameRoot));
-            applyFpsSetting(container);
-            writeRegistry(container, gameRoot);
-            container.saveData();
-            writeSettings(container, gameRoot);
-            return writeShortcut(container, title, program, arguments);
-        });
+    private void prepareGame(Container container, File gameRoot, boolean addsFolders) {
+        // Each time, because a new version of Winlator would replace the library
+        boolean isTrusted = trustMarkers(activity);
+        if (isTrusted && !gameRoot.equals(settings.getMarkedFolder())) CaseMarkers.add(gameRoot);
+        settings.setMarkedFolder(addsFolders ? null : gameRoot);
+        String drives = GameDrive.with(container.getDrives(), InstallScript.SOURCE_DRIVE, null);
+        container.setDrives(GameDrive.withGame(drives, gameRoot));
+        applyFpsSetting(container);
+        writeRegistry(container, gameRoot);
+        container.saveData();
+        writeSettings(container, gameRoot);
     }
 
     /** The same for the mod's installer. The target is a folder that doesn't exist yet. */
@@ -96,10 +102,7 @@ final class GameSetup {
             container.putExtra(REGISTRY_STATE, null);
             container.saveData();
 
-            File folder = getInstallFolder(container);
-            FileUtils.delete(folder);
-            folder.mkdirs();
-            FileUtils.writeString(new File(folder, InstallScript.SCRIPT), InstallScript.write(installer.getName(), target.getName()));
+            writeScript(container, InstallScript.SCRIPT, InstallScript.write(installer.getName(), target.getName()));
             return writeShortcut(container, INSTALL_TITLE, InstallScript.PROGRAM, InstallScript.ARGUMENTS);
         });
     }
@@ -121,10 +124,10 @@ final class GameSetup {
         if (FileUtils.copy(options, new File(folder, OptionsIni.FILE))) options.delete();
     }
 
-    /** Where the last run of the installer left its results. */
-    static File findInstallFolder(Context context) {
+    /** Where the last run of the installer or the mod's launcher left its results. */
+    static File findScriptFolder(Context context) {
         Container container = findContainer(context);
-        return container == null ? new File(context.getFilesDir(), "none") : getInstallFolder(container);
+        return container == null ? new File(context.getFilesDir(), "none") : getScriptFolder(container);
     }
 
     /** The launcher's own container, or null before the first start. */
@@ -137,8 +140,16 @@ final class GameSetup {
         return new File(container.getUserDir(), APP_DATA);
     }
 
-    private static File getInstallFolder(Container container) {
+    static File getScriptFolder(Container container) {
         return new File(container.getRootDir(), ".wine/drive_c/" + InstallScript.FOLDER);
+    }
+
+    /** Puts a script in its folder on drive C, and clears away the results of the last one. */
+    private static void writeScript(Container container, String name, String script) {
+        File folder = getScriptFolder(container);
+        FileUtils.delete(folder);
+        folder.mkdirs();
+        FileUtils.writeString(new File(folder, name), script);
     }
 
     private static Container findContainer(ContainerManager manager) {
@@ -261,7 +272,9 @@ final class GameSetup {
 
     private File writeShortcut(Container container, String title, String program, String arguments) {
         File file = new File(container.getUserDir(), "Desktop/" + title + ".desktop");
-        if (!file.isFile()) FileUtils.writeString(file, StartCommand.shortcut(title, program));
+        String text = StartCommand.shortcut(title, program);
+        // Winlator keeps the player's settings for this start in the same file, so it is only replaced for another program
+        if (!file.isFile() || !FileUtils.readString(file).startsWith(text)) FileUtils.writeString(file, text);
 
         Shortcut shortcut = new Shortcut(container, file);
         shortcut.putExtra("execArgs", arguments);
