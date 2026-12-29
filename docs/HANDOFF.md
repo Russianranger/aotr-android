@@ -8,12 +8,12 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 **The game runs in it on a Thor since 28 December 2026.** Its owner installed version 9.2.0 from the mod's real installer with test build 60, in 14 minutes, and started it. We don't know the FPS yet.
 
-**Updating it doesn't work yet.** The mod's own launcher, in the version that comes with 9.2.0, crashes on the Thor while it compares versions. From build 65 on, the app keeps the error and shows it. Until we know the reason, the way to version 10 is the mod's newest installer.
+**Updating it doesn't work yet.** The mod's own launcher, in the version that comes with 9.2.0, crashes on the Thor while it compares versions. From build 66 on, the app keeps the error and shows it. Until we know the reason, the way to version 10 is the mod's newest installer.
 
 | Goal | State | Proven so far |
 | --- | --- | --- |
 | Use an existing folder | Built | Finds a copy by itself, or lets you pick one |
-| Import a ZIP | Built | Unpacks a tiny made-up copy. Not tried with a real one |
+| Import a ZIP | Built | Unpacks a tiny made-up copy, and the installer from a ZIP of more than 4 GB, like the official one. Not tried with a real one |
 | Install from a link | Built | Downloads and unpacks the same tiny copy. The link has to lead to a ZIP of the installed game or of the mod's installer |
 | Official Windows installer | Built | The app [unpacks it](DEVELOPMENT.md#what-happens-when-you-install), without Windows. Files, times and registry values come out the same as in Windows, for 15 versions of Inno Setup. As many files as the mod has, but smaller ones, took about two minutes on our Android test machine. Also tried: in the background, after an interruption, with missing and damaged parts, from a ZIP, and onto an SD card. **Works on a Thor with the real installer of version 9.2.0** |
 | The same installer in Windows | Built | Only the way out if the app can't unpack it. As many files as the mod has took 15 minutes on the same machine |
@@ -37,7 +37,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 3. Look at the error, under "Last update" in that file:
    - If it comes from what the mod's server sends, such as a value that the old launcher doesn't know, only a newer launcher helps. That one comes with the newest installer.
    - If it comes from something that Windows has and Winlator doesn't, look for a way to add that.
-4. Meanwhile, get version 10 with the ZIP from [ageofthering.net](https://ageofthering.net) and **Import a ZIP**. In December 2026 it held version 10.1.0. Then try **Update the game** once more, because that brings the newer launcher.
+4. Meanwhile, get version 10 with the ZIP from [ageofthering.net](https://ageofthering.net) and **Import a ZIP**. In December 2026 it held version 10.1.0. Keep the old copy until the new one has run. Then try **Update the game** once more, because that brings the newer launcher.
 5. Play for a few minutes, once normally and once in a dense battle, and export the logs again. They have the FPS of every minute.
 6. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if something fails.
 

@@ -27,7 +27,7 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 **If the mod's own launcher crashes during an update, you now see why.** On an Ayn Thor, the one that comes with version 9.2.0 closes after a few seconds. This build doesn't fix that yet, but it shows the error, and **Export logs** includes it. Please send that file along: it is what we need to look for a fix.
 
-**You can get the newest version in another way:** download the ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP**. It gets a folder of its own, and the launcher switches to it. Your saves and settings stay. You need space for the ZIP, for the same amount once more while it installs, and for the game.
+**You can get the newest version in another way:** download the ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP**. It gets a folder of its own, and the launcher switches to it. Your saves and settings stay. You need space for the ZIP, for the same amount once more while it installs, and for the game. Keep the old copy until you have seen the new one run: **Choose the game folder** switches back to it.
 
 From the build before: **Export logs** puts your device and settings, the last installation, and the last four times you played or updated the game in one text file. Nothing is sent anywhere by itself, and serial numbers are left out. It can hold names of files and folders, so look through it before you post it in public.
 

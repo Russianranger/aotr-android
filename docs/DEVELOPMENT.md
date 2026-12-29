@@ -152,7 +152,7 @@ Only errors go to a file. With a file for the normal output too, a test program 
 
 The session stays open as long as any program in it runs, so the mod's launcher can replace itself and start again. The errors of that second start aren't kept. They are when the player opens it the next time.
 
-**On a Thor, the launcher that comes with version 9.2.0 crashes** while it compares versions. Its own log ends with `DataManager.compare_versions - Called`, and Wine reports `Unhandled exception code c0000409`. A test program made with the same tools reports exactly that when its Python code runs into an error that nobody handles. What the error is, we don't know yet: build 65 is the first that keeps it.
+**On a Thor, the launcher that comes with version 9.2.0 crashes** while it compares versions. Its own log ends with `DataManager.compare_versions - Called`, and Wine reports `Unhandled exception code c0000409`. A test program made with the same tools reports exactly that when its Python code runs into an error that nobody handles. What the error is, we don't know yet: build 66 is the first published one that keeps it.
 
 We don't have that launcher, so the try-out opens a stand-in for it. On 27 December 2026 we also ran a test program made with the same tools, Python 3.12 and Qt 6.7, in the app on our Android test machine. Its window opened within 6 seconds, and it reached a website over HTTPS. Watch out for newer versions: from 6.10 on, Qt needs a Windows file that Winlator's Wine doesn't have (`icuuc.dll`).
 
