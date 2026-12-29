@@ -42,7 +42,7 @@ Things the launcher has to handle:
 - **`Options.ini` must exist before the first start.** Without it the game runs a 2005 speed test that [can crash on modern processors][fps].
 - **Registry keys** live under `HKLM\SOFTWARE\WOW6432Node\AotR`. [The full list](#what-the-installer-does).
 - **The original games' keys** are under [`SOFTWARE\Electronic Arts\Electronic Arts`][vs49688]. Another launcher's author says that the mod's launcher [fills them in while it runs][beaconreg]. We write the same values to both places.
-- **The official launcher** is a [64-bit PyQt6 app][aa62] that [may not work under Wine](https://lutris.net/games/the-age-of-the-ring/), so we start the game directly. It uses [Qt 6.7.3][aa209] and [Python 3.12][aa210]. A test program made with the same two [runs in our app](DEVELOPMENT.md#how-the-game-gets-updated).
+- **The official launcher** is a [64-bit PyQt6 app][aa62] that [may not work under Wine](https://lutris.net/games/the-age-of-the-ring/), so we start the game directly. [Beacon](https://github.com/Hearth-Organization/beacon), a launcher for Linux, says the same, and suggests the new installer instead. It uses [Qt 6.7.3][aa209] and [Python 3.12][aa210]. A test program made with the same two runs in our app, but [the launcher from version 9.2.0 crashes on a Thor](DEVELOPMENT.md#how-the-game-gets-updated).
 - **Updates** come through the official launcher, also big ones: version 10.0 [came out there and on ModDB](https://www.moddb.com/mods/the-horse-lords-a-total-modification-for-bfme/news/age-of-the-ring-100-released). It [compares the files](https://www.moddb.com/news/age-of-the-ring-goes-standalone) of an installation with the newest version, then adds, replaces and deletes files to match. One player's copy went from [9.2.2][aa141] to [10.0.0][aa160], [10.0.2][aa1255] and [10.1.1][aa1262] in the same folder. The ZIP is still 10.1.0. We have no documented update feed.
 - **Campaigns started on version 9** need a change to go on in version 10, which added a mission. The official launcher [offers to make it][aa259], but only for the game's own campaign autosaves, not for saves the player named.
 - **Unsettled:** the [60 FPS pack][fpsstart] and a [submod's guide][realms] start the game directly, but [another project's notes][aa634] say it only started reliably with the official launcher open.
@@ -52,7 +52,7 @@ Things the launcher has to handle:
 We read this from the installer of version 9.2.0 itself, on 28 December 2026. Newer versions may differ.
 
 - It was made with Inno Setup 6.1 or 6.2. The program is 5.6 MB, and the ten `.bin` files hold 14.8 GB.
-- Everything is packed with LZMA2 in one piece, so the files can only be unpacked one after another. The game takes up 22.1 GB, in 3,593 folders.
+- Everything is packed with LZMA2 in one piece of 660 blocks. Each block can be unpacked without the others, but we don't use that yet. The game takes up 22.1 GB, in 3,593 folders.
 - First it deletes `aotr`, `rotwk` and `bfme2`, if the folder it was given holds them.
 - Two files go to `%APPDATA%\Age of the Ring`: `Options.ini` and `Launcher Files\config\aotr_settings.ini`.
 - At the end, it is set up to open three web pages and the mod's launcher.

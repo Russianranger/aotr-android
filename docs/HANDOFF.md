@@ -6,7 +6,9 @@ Read this first when picking the project up. Last updated 28 December 2026.
 
 There is a first version of the app, and test builds are on the [Releases page](https://github.com/Russianranger/aotr-android/releases).
 
-**The game runs in it on a Thor since 28 December 2026.** Its owner installed version 9.2.0 from the mod's real installer with test build 60, and started it. We don't know yet how long that took, or the FPS. The update to version 10 comes next.
+**The game runs in it on a Thor since 28 December 2026.** Its owner installed version 9.2.0 from the mod's real installer with test build 60, in 14 minutes, and started it. We don't know the FPS yet.
+
+**Updating it doesn't work yet.** The mod's own launcher, in the version that comes with 9.2.0, crashes on the Thor while it compares versions. From build 65 on, the app keeps the error and shows it. Until we know the reason, the way to version 10 is the mod's newest installer.
 
 | Goal | State | Proven so far |
 | --- | --- | --- |
@@ -16,7 +18,8 @@ There is a first version of the app, and test builds are on the [Releases page](
 | Official Windows installer | Built | The app [unpacks it](DEVELOPMENT.md#what-happens-when-you-install), without Windows. Files, times and registry values come out the same as in Windows, for 15 versions of Inno Setup. As many files as the mod has, but smaller ones, took about two minutes on our Android test machine. Also tried: in the background, after an interruption, with missing and damaged parts, from a ZIP, and onto an SD card. **Works on a Thor with the real installer of version 9.2.0** |
 | The same installer in Windows | Built | Only the way out if the app can't unpack it. As many files as the mod has took 15 minutes on the same machine |
 | Finding files quickly in Windows | Built | [Two changes](DEVELOPMENT.md#why-windows-is-slow-with-big-folders) that should also help the game itself. Only measured with a test program |
-| Updating the game | Built | A row opens the mod's own launcher. A stand-in for it opens, has a network, and leads back to our launcher. [A test program made with the same tools](DEVELOPMENT.md#how-the-game-gets-updated) runs too. Not tried with the real one |
+| Updating with the mod's launcher | **Fails** | [It crashes on the Thor](DEVELOPMENT.md#how-the-game-gets-updated), at least the one from version 9.2.0. With a stand-in: it opens, has a network, can start itself again, and leads back to our launcher. If it crashes, our launcher says why |
+| Updating with a newer installer | Built | It goes into a new folder, and the launcher switches to it. Not tried with the real one of version 10 |
 | Controller play | Built | Menus, pointer, clicks, view, zoom, army groups and leaving the game all work with a made-up gamepad |
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
 | Second screen | Built | Touchpad and buttons work on a simulated one |
@@ -29,11 +32,16 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 ## Next: update the game, and measure it
 
-1. Install the newest test build from the [Releases page](https://github.com/Russianranger/aotr-android/releases) over the old one, in the Thor's browser. Not while the game updates: that would stop it.
-2. Choose **Update the game**. The mod's launcher should open and bring version 9.2.0 to the newest one, 10.1.1.
-3. Start the game and play for a few minutes, once normally and once in a dense battle.
-4. Press **Export logs** and send the file along. It says how long the installation took, whether the mod's launcher reported errors, and the FPS of every minute.
-5. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if something fails.
+1. Install the newest test build from the [Releases page](https://github.com/Russianranger/aotr-android/releases) over the old one, in the Thor's browser.
+2. Choose **Update the game**. The mod's launcher will probably crash again, and then our launcher shows the error. Press **Export logs** there and send the file along.
+3. Look at the error, under "Last update" in that file:
+   - If it comes from what the mod's server sends, such as a value that the old launcher doesn't know, only a newer launcher helps. That one comes with the newest installer.
+   - If it comes from something that Windows has and Winlator doesn't, look for a way to add that.
+4. Meanwhile, get version 10 with the ZIP from [ageofthering.net](https://ageofthering.net) and **Import a ZIP**. In December 2026 it held version 10.1.0. Then try **Update the game** once more, because that brings the newer launcher.
+5. Play for a few minutes, once normally and once in a dense battle, and export the logs again. They have the FPS of every minute.
+6. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if something fails.
+
+To try the mod's launcher without a device, we would need the program itself. It is in the installer, so it needs the owner's yes to download that or a part of it for tests. Never commit it.
 
 If the log doesn't say enough: open **Winlator settings**, then Settings, turn on **Enable Wine debug**, and choose what to report. The next export has that too.
 
@@ -41,13 +49,13 @@ If the log doesn't say enough: open **Winlator settings**, then Settings, turn o
 
 1. **Does the game always start without the mod's own launcher?** It does on the Thor with version 9.2.0. Another project says it wasn't reliable. See [RESEARCH.md](RESEARCH.md#the-mod).
 2. **Which Winlator settings gave 30 FPS on the Thor?** Graphics driver, DX wrapper, Box64 preset, screen size and environment variables.
-3. **Does the Thor's controller show up as a normal gamepad,** and does the lower screen show up as a second display?
+3. **Did Android stop a long session because of low memory?** Its list of how the app ended has one such entry from 27 December, from the installation in Windows. Look out for more in the next exports.
+
+Answered by the first export from the Thor: its controller shows up as a normal gamepad (`2020:0112`), and the lower screen as a second display of 1080 x 1240.
 
 ## Then, in this order
 
-1. Fix what the logs from the Thor show. If installing was slow, the last line of its log says where the time went:
-   - More than one block means that several processor cores could unpack at the same time. We use one for each installer that is packed in one piece, like the mod's.
-   - A lot of time for creating files means that Android's shared storage is the slow part.
+1. Fix what the logs from the Thor show. Installing took ten minutes there, without the four for deleting. Its log says that writing the files mostly waited for unpacking, which runs on one processor core. The installer has 660 blocks, and several cores could unpack them at the same time.
 2. **Saves outside the app.** They sit inside the container now, so uninstalling the app deletes them.
 3. **Dense battles.** Measure first, then try the two speed-up plugins in [RESEARCH.md](RESEARCH.md#performance).
 4. **Better controls.** A command wheel, and selecting without a pointer.
@@ -67,6 +75,7 @@ If the log doesn't say enough: open **Winlator settings**, then Settings, turn o
 | Windows layer fetched during the build | 155 MB of binaries don't belong in the repository |
 | The app unpacks the mod's installer. Windows is only the way out | In Windows it takes many times as long, and it stops when the player leaves the app. Our code follows Inno Setup's source and compares every file with the checksum in the installer, so an unknown format leads to Windows and not to a broken game |
 | We change two places in Wine's `ntdll.so` | Without that, Wine still reads whole folders for most missing files. The change only goes into the exact version of the library it was made for |
+| The mod's launcher runs through a script | Without it, a crash leaves only a number. The script changes nothing else: with a file for its normal output as well, the launcher could crash while printing |
 | In Windows, the installer's questions are not suppressed | With a problem halfway, the player can choose to try again. Suppressed, it would undo everything |
 | The game starts directly | The mod's own launcher is a 64-bit Python app that may not run in Wine |
 | Our own file browser | Works with a controller, opens every folder, and gives the real paths that Windows programs need |

@@ -142,6 +142,18 @@ The launcher doesn't look for new versions of the mod. **Update the game** opens
 
 Nothing in our app contacts the mod team's server. Their launcher does that, as it would on a PC.
 
+The script from `UpdateScript` runs it, because a crash would leave nothing but a number otherwise:
+
+1. It asks Qt, which the mod's launcher is made with, to report errors (`QT_FORCE_STDERR_LOGGING`), and keeps them in `C:\aotr\update.log`.
+2. When the launcher ends, it writes the exit code to `C:\aotr\result.txt`.
+3. If that was a crash, our launcher says so when the player is back (`UpdateResult`), names the error, and points to the way with a newer installer. The log export has both files under "Last update".
+
+Only errors go to a file. With a file for the normal output too, a test program crashed as soon as it printed a letter that isn't in Windows' own alphabet.
+
+The session stays open as long as any program in it runs, so the mod's launcher can replace itself and start again. The errors of that second start aren't kept. They are when the player opens it the next time.
+
+**On a Thor, the launcher that comes with version 9.2.0 crashes** while it compares versions. Its own log ends with `DataManager.compare_versions - Called`, and Wine reports `Unhandled exception code c0000409`. A test program made with the same tools reports exactly that when its Python code runs into an error that nobody handles. What the error is, we don't know yet: build 65 is the first that keeps it.
+
 We don't have that launcher, so the try-out opens a stand-in for it. On 27 December 2026 we also ran a test program made with the same tools, Python 3.12 and Qt 6.7, in the app on our Android test machine. Its window opened within 6 seconds, and it reached a website over HTTPS. Watch out for newer versions: from 6.10 on, Qt needs a Windows file that Winlator's Wine doesn't have (`icuuc.dll`).
 
 A newer installer works too. It puts the game in a new folder next to the old one, and the launcher switches to it. Saves and settings stay, because they are in the container and not in the game folder.
@@ -156,6 +168,7 @@ A newer installer works too. It puts the game in a new folder next to the old on
 | Launcher, Windows settings | Every setting, and the version of the mod |
 | Last sessions | See below. The last four |
 | Last installation | What `install-log.txt` says: how long each part took, or why it failed |
+| Last update | How the mod's launcher ended, and the errors it reported |
 | Logs of the game and its launcher | Text files that changed in the last two weeks, from the game folder and the game's settings folder |
 | How this app ended before | Android's own list, such as "crash" or "low memory". From Android 11 on |
 | Android's log for this app | The last lines, without most of those that repeat |

@@ -6,7 +6,7 @@ Update "What's new" before publishing. tools/publish_test_build.py fills in the 
 
 An early test version of an unofficial Android launcher for [Age of the Ring](https://ageofthering.net). It contains no game files.
 
-**The mod installs and starts with it on an Ayn Thor.** We don't know yet how fast it runs there. Everything else is covered by automated checks on Android 13, which use a small stand-in for the game and its installer.
+**The mod installs and starts with it on an Ayn Thor.** Updating it with the mod's own launcher doesn't work there yet, and we don't know yet how fast the game runs. Everything else is covered by automated checks on Android 13, which use a small stand-in for the game and its installer.
 
 ## Installing
 
@@ -25,13 +25,13 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 ## What's new
 
-**Export logs** collects everything that helps to look into a problem in one text file, and lets you share it or save it somewhere. The button is under **Play**. The file also stays in `Documents/AotR Android`.
+**If the mod's own launcher crashes during an update, you now see why.** On an Ayn Thor, the one that comes with version 9.2.0 closes after a few seconds. This build doesn't fix that yet, but it shows the error, and **Export logs** includes it. Please send that file along: it is what we need to look for a fix.
 
-- It has your device and settings, how the last installation went, and the last four times you played or updated the game
-- The launcher now keeps a log while the game or the mod's own launcher runs: errors, crashes, and how many FPS you got each minute (if **Show FPS** is on)
-- Nothing is sent anywhere by itself, and serial numbers are left out. It can hold names of files and folders, so look through it before you post it in public
+**You can get the newest version in another way:** download the ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP**. It gets a folder of its own, and the launcher switches to it. Your saves and settings stay. You need space for the ZIP, for the same amount once more while it installs, and for the game.
 
-**Don't install this while the game is updating.** That would stop the update.
+From the build before: **Export logs** puts your device and settings, the last installation, and the last four times you played or updated the game in one text file. Nothing is sent anywhere by itself, and serial numbers are left out. It can hold names of files and folders, so look through it before you post it in public.
+
+**Don't install this while the game is updating or installing.** That would stop it.
 
 ## Good to know
 
