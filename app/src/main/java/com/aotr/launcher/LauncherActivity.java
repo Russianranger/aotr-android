@@ -184,7 +184,8 @@ public final class LauncherActivity extends AppCompatActivity {
             .setPositiveButton(R.string.launcher_export, (dialog, which) -> withStorage(this::exportLogs))
             .setNeutralButton(R.string.launcher_website, (dialog, which) -> openWebsite())
             .setNegativeButton(R.string.launcher_close, null)
-            .show();
+            .show()
+            .getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
     }
 
     private void openWebsite() {

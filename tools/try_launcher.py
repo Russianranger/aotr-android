@@ -760,7 +760,7 @@ def try_updating():
     press("A")
     check("It says why the mod's launcher crashed", find("The mod's launcher crashed", 120) is not None and "KeyError: 'made_up'" in screen_text(), screen_text())
     shot("14_update_crashed")
-    check("The D-pad reaches the button for the logs there", reach("Export logs", "DOWN", "RIGHT", "LEFT"), focused())
+    check("The D-pad reaches the button for the logs there", reach("Export logs", "DOWN", "RIGHT"), focused())
     tap("Close")
     shell(f"rm -f {GAME}/crash.txt")
 
