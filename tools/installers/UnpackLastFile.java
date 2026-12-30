@@ -14,11 +14,13 @@ import java.io.InputStream;
  * Unpacks a file at the end of an installer's data without the data before it. That works because LZMA2
  * is packed in blocks that don't need each other. See fetch_last_file.py, which looks for such a block.
  *
+ *   java -cp ... UnpackLastFile installer.exe
  *   java -cp ... UnpackLastFile installer.exe AotR_Launcher.exe
  *   java -cp ... UnpackLastFile installer.exe AotR_Launcher.exe blocks.bin 27600000000 folder
  *
- * The first way says where the file is. The second one takes the packed data from the start of a block on,
- * and the place of that block in the unpacked data. The app's own code does the rest, with the checksum.
+ * The first way lists all files, and the second one says where this one is. The third one takes the packed data
+ * from the start of a block on, and the place of that block in the unpacked data. The app's own code does the
+ * rest, with the checksum. It also unpacks the files for the game's settings folder, if they are there.
  */
 public class UnpackLastFile {
     /** Stands in for everything before the block, which nobody looks at. */
@@ -53,9 +55,17 @@ public class UnpackLastFile {
     public static void main(String[] args) throws Exception {
         InnoSetup setup = new InnoSetup(new File(args[0]));
         InstallPlan plan = new InstallPlan(setup);
+        if (args.length == 1) {
+            for (InstallPlan.Chunk chunk : plan.chunks) for (InstallPlan.Item item : chunk.items) for (String path : item.paths) {
+                System.out.println(item.location.offset + " " + item.location.size + " " + path);
+            }
+            return;
+        }
         InstallPlan.Chunk chunk = plan.chunks.get(plan.chunks.size() - 1);
         InnoSetup.Location start = chunk.start();
-        chunk.items.removeIf((item) -> !item.paths.contains(args[1]));
+        long place = args.length == 2 ? Long.MAX_VALUE : Long.parseLong(args[3]);
+        chunk.items.removeIf((item) -> !item.paths.contains(args[1])
+                                       && (item.location.offset < place || !item.paths.get(0).startsWith(InstallPlan.APP_DATA + "/")));
         if (setup.compression != InnoSetup.Compression.LZMA2 || chunk.items.isEmpty()) {
             System.out.println("FAIL  " + args[1] + " isn't in the last chunk of an installer with LZMA2");
             System.exit(1);
@@ -75,7 +85,7 @@ public class UnpackLastFile {
             // The same formula as in SetupUnpacker
             long dictionary = (2L | properties[0] & 1) << (properties[0] / 2 + 11);
             InputStream blocks = new BufferedInputStream(new FileInputStream(args[2]), 1 << 16);
-            return new Nothing(Long.parseLong(args[3]), new LZMA2InputStream(blocks, (int)dictionary));
+            return new Nothing(place, new LZMA2InputStream(blocks, (int)dictionary));
         }, 2, (done) -> true);
     }
 }

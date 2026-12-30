@@ -2,10 +2,11 @@
 """Opens a real copy of the mod's own launcher in the app, on a connected Android device, and watches it.
 
   tools/start_android.sh
-  python3 tools/try_updater.py app.apk --updater AotR_Launcher.exe --results folder --steps "wait 60; click 960 540; wait 20"
+  python3 tools/try_updater.py app.apk --updater folder --results folder --steps "wait 60; click 960 540; wait 20"
 
-The game around it is made up: a few tiny files, without the engine, like after installing version 10.1. So the
-launcher finds nearly everything missing. Don't let it repair the game, because that would download all of it.
+The first folder holds AotR_Launcher.exe, and maybe the installer's files for the game's settings, in .aotr-appdata.
+The game around it is made up: a few tiny files, without the engine. So the launcher finds nearly everything
+missing. Don't let it repair the game, because that would download all of it.
 
 The steps are separated by semicolons:
   wait SECONDS    goes on earlier if the launcher closes. Keeps a picture whenever the screen has changed
@@ -28,7 +29,7 @@ import try_launcher as device
 from try_launcher import (APP, HOME, NEW_GAME, USER, adb, app_file, check, current_screen, find, open_launcher, options, parser,
                           press, screen_text, shell, tap, wait_for)
 
-parser.add_argument("--updater", required=True, help="the mod's own launcher")
+parser.add_argument("--updater", required=True, type=Path, help="a folder with the mod's own launcher")
 parser.add_argument("--version", default="10.1.0", help="the version of the mod that the registry names")
 parser.add_argument("--results", required=True, type=Path, help="a folder for pictures and logs")
 parser.add_argument("--steps", default="wait 240", help="what to do once it is open")
@@ -150,7 +151,8 @@ def try_updater():
     registry.write_text("Windows Registry Editor Version 5.00\r\n\r\n[HKEY_LOCAL_MACHINE\\Software\\Wow6432Node\\AotR]\r\n"
                         f"\"Version\"=\"{options.version}\"\r\n", newline="")
     adb("push", str(registry), f"{NEW_GAME}/aotr.reg")
-    adb("push", options.updater, f"{NEW_GAME}/AotR_Launcher.exe")
+    for file in options.updater.iterdir():
+        adb("push", str(file), f"{NEW_GAME}/")
     adb("install", options.apk)
     shell("logcat -c", check=False)
 

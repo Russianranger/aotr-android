@@ -106,6 +106,7 @@ def main():
     parser.add_argument("--classes", required=True, help="class path for UnpackLastFile")
     parser.add_argument("--most", type=int, default=80, help="stop before more than so many megabytes")
     parser.add_argument("--kept", type=Path, help="a file with what was read before, and for what is read now")
+    parser.add_argument("--list", type=Path, help="a file for the list of all files in the installer")
     options = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         remote = KeptFile(options.url, Path(temp) / "download.zip", options.most * 1000 * 1000, options.kept)
@@ -140,6 +141,9 @@ def unpack(remote, options, temp):
             out.write(read_start(remote, parts[0], 4096))
             out.truncate(parts[0].file_size)
 
+        if options.list:
+            with open(options.list, "w") as out:
+                subprocess.run(["java", "-cp", options.classes, "UnpackLastFile", program], stdout=out)
         answer = java()
         if answer.returncode != 0:
             sys.exit(answer.stdout or "FAIL  The installer's lists can't be read")
