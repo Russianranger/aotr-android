@@ -33,11 +33,10 @@ class RemoteFile(io.RawIOBase):
     def __init__(self, url, copy, most):
         self.url, self.most = url, most
         self.loaded = self.requests = self.position = 0
-        self.pieces = set()
+        self.pieces, self.size = set(), None
         answer = self.request(0, 0)
         # Where the link leads to, so that not every request goes through it again
         self.url = answer.url
-        self.size = int(answer.headers["Content-Range"].rsplit("/", 1)[1])
         self.type = answer.headers.get("Content-Type")
         self.copy = open(copy, "wb+")
         self.copy.truncate(self.size)
@@ -52,6 +51,10 @@ class RemoteFile(io.RawIOBase):
         if answer.status != 206:
             answer.close()
             sys.exit(f"FAIL  The server doesn't give parts of a file: {answer.status} {answer.headers.get('Content-Type')}")
+        size = int(answer.headers["Content-Range"].rsplit("/", 1)[1])
+        if self.size not in (None, size):
+            sys.exit(f"FAIL  The file has changed: {size} bytes instead of {self.size}")
+        self.size = size
         return answer
 
     def load(self, start, end):

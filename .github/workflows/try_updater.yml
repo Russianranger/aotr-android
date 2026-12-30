@@ -1,0 +1,132 @@
+name: Try the mod's launcher
+
+# Opens the mod's own launcher in the app, to see whether it works in our Windows layer. See "Trying the
+# mod's launcher" in docs/DEVELOPMENT.md. It takes the launcher from the end of the mod's installer on the
+# web. This asks somebody's server for files, so it only runs by hand. Ask the owner of this project first.
+#
+# This repository is public, and the launcher isn't ours. So the results, and the data for the next run, are
+# encrypted with a key that only the one who starts this has:
+#
+#   openssl rand -hex 24 > key
+#   gh workflow run try_updater.yml -f url=https://... -f key=$(cat key) -f steps="wait 60; click 960 540; wait 20"
+#   gh run view ... --log | sed -n 's/.*RESULT //p' | base64 -d \
+#       | openssl enc -d -aes-256-cbc -pbkdf2 -pass file:key | tar -xJ
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: The link to the ZIP with the installer. Without one, this tries our stand-in
+        type: string
+      most:
+        description: Stop before reading more than so many megabytes of it
+        default: '80'
+        type: string
+      key:
+        description: A key for the results
+        required: true
+        type: string
+      steps:
+        description: What to do in the launcher (see tools/try_updater.py)
+        default: wait 240
+        type: string
+      traffic:
+        description: Close the launcher after so many megabytes from the network
+        default: '20'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: Try the mod's launcher on Android 13
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    env:
+      URL: ${{ inputs.url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Not as a variable, because the log shows those
+      - name: Read the key
+        run: |
+          jq -j .inputs.key "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/key"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/key")"
+          mkdir results updater
+
+      - uses: actions/setup-java@v5
+        if: inputs.url
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Look for the data from the last run
+        if: inputs.url
+        uses: actions/cache/restore@v5
+        with:
+          path: kept.enc
+          key: installer-end-${{ github.run_id }}
+          restore-keys: installer-end-
+
+      - name: Get the launcher from the end of the installer
+        if: inputs.url
+        env:
+          MOST: ${{ inputs.most }}
+        run: |
+          crypt() { openssl enc "$@" -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/key"; }
+          if [ -f kept.enc ]; then crypt -d -in kept.enc -out "$RUNNER_TEMP/kept" || rm -f "$RUNNER_TEMP/kept"; fi
+          tools/installers/compile.sh
+          before=$(stat -c %Y "$RUNNER_TEMP/kept" 2> /dev/null || true)
+          code=0
+          python3 tools/fetch_last_file.py --classes "classes:libs/*" --most "$MOST" --kept "$RUNNER_TEMP/kept" "$URL" AotR_Launcher.exe updater 2>&1 | tee try.log || code=1
+          if [ "$(stat -c %Y "$RUNNER_TEMP/kept" 2> /dev/null || true)" != "$before" ]; then
+            crypt -in "$RUNNER_TEMP/kept" -out kept.enc
+            echo "NEW=1" >> "$GITHUB_ENV"
+          fi
+          [ -f updater/AotR_Launcher.exe ]
+
+      - name: Keep the data for the next run
+        if: always() && env.NEW
+        uses: actions/cache/save@v5
+        with:
+          path: kept.enc
+          key: installer-end-${{ github.run_id }}
+
+      - name: Build a stand-in for the launcher
+        if: ${{ !inputs.url }}
+        run: |
+          sudo apt-get install -y -q gcc-mingw-w64-i686 > /dev/null
+          i686-w64-mingw32-gcc -O2 -mwindows -static -o updater/AotR_Launcher.exe tools/made_up_game/made_up_game.c -liphlpapi -lws2_32
+
+      - name: Look into the launcher
+        run: python3 tools/look_into_launcher.py updater/AotR_Launcher.exe results/inside || true
+
+      - name: Fetch the published test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sSfL -o published.apk "$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[].assets[].browser_download_url | select(endswith(".apk"))][0]')"
+
+      - name: Start Android
+        run: tools/start_android.sh 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+
+      - name: Try the launcher
+        env:
+          STEPS: ${{ inputs.steps }}
+          TRAFFIC: ${{ inputs.traffic }}
+        run: |
+          pip install -q pillow
+          # Only which names it looks up, to see which servers it needs
+          sudo apt-get install -y -q tcpdump > /dev/null
+          sudo sh -c 'tcpdump -l -n -i any "udp port 53" > results/names.txt 2> /dev/null' &
+          python3 tools/try_updater.py published.apk --updater updater/AotR_Launcher.exe --results results --steps "$STEPS" --most "$TRAFFIC" 2>&1 | tee -a try.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Print the results, encrypted
+        if: always()
+        run: |
+          sudo pkill tcpdump || true
+          cp try.log results/ || true
+          sudo tar -cJf - results | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/key" -out results.enc
+          ls -l results.enc
+          base64 -w 4000 results.enc | sed 's/^/RESULT /'
