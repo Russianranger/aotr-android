@@ -25,7 +25,7 @@ You need an Android device with a 64-bit Arm processor and Android 8 or newer, a
 3. Open **AotR Android** and choose **Find my copy of the game**. If it finds the installer, it offers to install the game from it.
 4. Press **Play**. The first start takes longer, because it sets up Windows support.
 
-When a new version of the mod comes out, **Update the game** opens the mod's own launcher, which downloads it. The one that comes with version 9.2.0 is too old for that. In this case, download the newest ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP** instead. Since version 10.1, that ZIP leaves out the game's engine. The app then offers to **Get the engine** with the mod's launcher.
+When a new version of the mod comes out, **Update the game** opens the mod's own launcher, which downloads it. The one that comes with version 9.2.0 is too old for that. In this case, download the newest ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP** instead. It gets a folder of its own, and your saves stay.
 
 A newer test build installs over an older one and keeps your saves. Uninstalling the app deletes them.
 

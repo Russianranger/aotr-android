@@ -44,7 +44,7 @@ Things the launcher has to handle:
 - **The original games' keys** are under [`SOFTWARE\Electronic Arts\Electronic Arts`][vs49688]. Another launcher's author says that the mod's launcher [fills them in while it runs][beaconreg]. We write the same values to both places.
 - **The official launcher** is a [64-bit PyQt6 app][aa62] that [may not work under Wine](https://lutris.net/games/the-age-of-the-ring/), so we start the game directly. [Beacon](https://github.com/Hearth-Organization/beacon), a launcher for Linux, says the same, and suggests the new installer instead. It uses [Qt 6.7.3][aa209] and [Python 3.12][aa210]. Both a test program made with the same two and the launcher from version 9.2.0 run in our app. That launcher [can't read the server's answers any more](DEVELOPMENT.md#launchers-that-are-too-old), though. The mod team offers no separate download for a newer one.
 - **The engine has its own version** since [16 December 2026](https://ageofthering.net/changelog/engine/), the day of launcher 2.2.1 and version 10.1.0.
-- **Since then, the installer leaves out `rotwk\game.dat`**, which is that engine. The mod's launcher [installs it separately][aa1264]. So version 10.1 and later need that launcher at least once.
+- **Since then, the installer doesn't put `rotwk\game.dat` into the game's folder**, which is that engine. It is in the folder of the mod's launcher, and that launcher [copies it into the game][aa1264] at its first start. [More about that below](#the-mods-launcher).
 - **Tacitus** (`rotwk\dinput8.dll`) is the client for online matches. Version 10 comes with it. Wine ignores it, because it prefers its own `dinput8.dll`. Matches online would need an override for that.
 - **Updates** come through the official launcher, also big ones: version 10.0 [came out there and on ModDB](https://www.moddb.com/mods/the-horse-lords-a-total-modification-for-bfme/news/age-of-the-ring-100-released). It [compares the files](https://www.moddb.com/news/age-of-the-ring-goes-standalone) of an installation with the newest version, then adds, replaces and deletes files to match. One player's copy went from [9.2.2][aa141] to [10.0.0][aa160], [10.0.2][aa1255] and [10.1.1][aa1262] in the same folder. The ZIP is still 10.1.0. We have no documented update feed.
 - **Campaigns started on version 9** need a change to go on in version 10, which added a mission. The official launcher [offers to make it][aa259], but only for the game's own campaign autosaves, not for saves the player named.
@@ -79,9 +79,23 @@ On 29 December 2026, [our check](DEVELOPMENT.md#checking-a-new-installer) read 9
 | Download | 14.8 GB in ten `.bin` files | 20.5 GB in fourteen, in a ZIP that doesn't compress them |
 | Files | 51,538 | 63,706 |
 | Space for the game | 22.1 GB | 27.7 GB |
-| `rotwk\game.dat` | 11.3 MB | Not there |
+| `rotwk\game.dat` | 11.3 MB | 11.4 MB, in the folder of the mod's launcher |
 | New in `rotwk` | | Tacitus and `d3dx9_27.dll` |
 | `AotR_Launcher.exe` | 69.6 MB, from 30 November 2025 | 51.0 MB, from 13 December 2026 |
+
+The data is packed in blocks of about 1 MB that don't need each other. In version 9.2.0 they had 33 MB. So a file can be unpacked with little more than its own data, and several processor cores could work at the same time.
+
+## The mod's launcher
+
+On 30 December 2026, we [tried version 2.2.1](DEVELOPMENT.md#trying-the-mods-launcher) on our Android test machine. It is the one from the installer of version 10.1.0. **It works in our Windows layer:** it opened, reached its server, and put the engine in place four seconds after its start. It also contains its own source files, which answered some questions:
+
+- **It starts the game with the same command as our app**, `rotwk\lotrbfme2ep1.exe -mod <folder>\aotr` in the folder `rotwk`, and changes nothing in the registry for that. So version 10 doesn't need it to be open.
+- **The engine is in `%APPDATA%\Age of the Ring\Launcher Files\engine\<version>`.** A list, `engine_manifest.json`, has the checksums and says which file is what. In version 1.1.0 there are two: `gamedats\game.dat`, and `gamedats\delayfix.dat` for matches over the internet. Other versions can have files for `rotwk\mss` as well.
+- **At its first start, it installs the version that the registry value `EngineVersion` names**, even without a network. After that it downloads the one that its server names. On that day this was 1.1.1.
+- **It checks each file in `aotr`, `rotwk` and `bfme2`** against a list from its server, and offers to delete the ones it doesn't know. It ignores names with `.git` in them.
+- **It converts campaigns from before version 10.** If it finds such saves when it opens, it asks three questions about the story and changes all of them. This can't be skipped.
+- **Its window has 1200 x 760 pixels.** On a screen of 720 lines, the bar with the button to close it is cut off.
+- **Without the folder `Launcher Files`, it crashes at the start**, because it can't write its log. The installer creates that folder. A copied game folder doesn't bring it along.
 
 ## Why Winlator
 

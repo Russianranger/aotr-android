@@ -10,7 +10,9 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 **Version 9.2.0 can only be updated with the mod's newest installer.** The launcher that comes with it is [too old for the mod's server](DEVELOPMENT.md#launchers-that-are-too-old) and crashes, which we can't change. The app says so and shows the other way.
 
-**Version 10.1 needs the mod's launcher once.** Its installer [leaves out the engine](DEVELOPMENT.md#the-engine-comes-separately), `game.dat`, and that launcher downloads it. From build 68 on, the app accepts such a copy and offers to get the engine. Whether the newer launcher works in Wine on the Thor is the big open question now.
+**Version 10.1 needs build 71 or newer.** Its installer [puts the engine somewhere else](DEVELOPMENT.md#the-engine-comes-separately), and from this build on, the app copies it into the game. Build 68 leaves that to the mod's launcher, and older ones call the copy incomplete. Nobody has installed or played version 10.1 on a device with our app yet.
+
+**The mod's newer launcher works in our Windows layer.** On 30 December 2026 we [tried version 2.2.1](RESEARCH.md#the-mods-launcher) on the Android test machine. We don't know yet how it updates a complete game.
 
 | Goal | State | Proven so far |
 | --- | --- | --- |
@@ -19,9 +21,9 @@ There is a first version of the app, and test builds are on the [Releases page](
 | Install from a link | Built | Downloads and unpacks the same tiny copy. The link has to lead to a ZIP of the installed game or of the mod's installer |
 | Official Windows installer | Built | The app [unpacks it](DEVELOPMENT.md#what-happens-when-you-install), without Windows. Files, times and registry values come out the same as in Windows, for 15 versions of Inno Setup. As many files as the mod has, but smaller ones, took about two minutes on our Android test machine. Also tried: in the background, after an interruption, with missing and damaged parts, from a ZIP, and onto an SD card. **Works on a Thor with the real installer of version 9.2.0** |
 | The same installer in Windows | Built | Only the way out if the app can't unpack it. As many files as the mod has took 15 minutes on the same machine |
-| Finding files quickly in Windows | Built | [Two changes](DEVELOPMENT.md#why-windows-is-slow-with-big-folders) that should also help the game itself. Only measured with a test program |
-| Updating with the mod's launcher | Open | The one from version 9.2.0 [can't do it any more](DEVELOPMENT.md#launchers-that-are-too-old), but on the Thor it opened, found the game and reached its server. Not tried with a newer one. With a stand-in: it can start itself again, and leads back to our launcher. If it crashes, our launcher says why |
-| Updating with a newer installer | Built | It goes into a new folder, and the launcher switches to it. We [checked a part of the real one](RESEARCH.md#the-installer-of-version-1010) of version 10.1.0: the app can read and unpack it. With a stand-in, also the way to the engine works |
+| Finding files quickly in Windows | Built | [Three changes in Wine](DEVELOPMENT.md#why-windows-is-slow-with-big-folders) that should also help the game itself. Only measured with a test program |
+| Updating with the mod's launcher | Open | The one from version 9.2.0 [can't do it any more](DEVELOPMENT.md#launchers-that-are-too-old). Version 2.2.1 opens, reaches its server, and gets the engine, but it had no complete game to update. With a stand-in: it can start itself again, and leads back to our launcher. If it crashes, our launcher says why |
+| Updating with a newer installer | Built | It goes into a new folder, and the launcher switches to it. Of the [real one](RESEARCH.md#the-installer-of-version-1010) of version 10.1.0, we tried the first and the last few files: the app unpacks them, and puts the engine in place |
 | Controller play | Built | Menus, pointer, clicks, view, zoom, army groups and leaving the game all work with a made-up gamepad |
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
 | Second screen | Built | Touchpad and buttons work on a simulated one |
@@ -34,20 +36,20 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 ## Next: get version 10, and measure it
 
-1. Install test build 68 or newer. Older ones call version 10.1 incomplete.
-2. In the Thor's browser, download the ZIP from [ageofthering.net](https://ageofthering.net). In December 2026 it held version 10.1.0, in 20.5 GB. Then choose **Import a ZIP**.
-3. Choose **Get the engine**. That opens the newer launcher in Wine for the first time. It may also update the game to 10.1.1.
-4. Play for a few minutes, once normally and once in a dense battle. Keep the old copy until the new one has run.
-5. Press **Export logs** and send the file along, above all if step 3 fails. It has the errors of the mod's launcher, and the FPS of every minute.
+1. Install test build 71 or newer.
+2. In the Thor's browser, download the ZIP from [ageofthering.net](https://ageofthering.net). In December 2026 it held version 10.1.0, in 20.5 GB. Then choose **Import a ZIP**, and **Play** when it is done.
+3. Play for a few minutes, once normally and once in a dense battle. Keep the old copy until the new one has run.
+4. Try **Update the game**, which should lead to 10.1.1. Checking all files afterwards can take a while.
+5. Press **Export logs** and send the file along. It has the FPS of every minute, and the errors of the mod's launcher.
 6. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if something fails.
 
-If the newer launcher fails, try it without a device. It is at the very end of the installer's packed data, so the last 80 MB or so of the ZIP should hold it, and `try_starts.py` shows how to run Winlator's Wine on GitHub. That needs the owner's yes for the download. Never commit the program, and don't put it into an artifact, because those are public.
+If the mod's launcher fails, [try it without a device](DEVELOPMENT.md#trying-the-mods-launcher). Each download from the mod team's server needs the owner's yes. On 30 December 2026 we used about 70 MB for the end of the ZIP and about 15 MB that the launcher loaded.
 
 If the log doesn't say enough: open **Winlator settings**, then Settings, turn on **Enable Wine debug**, and choose what to report. The next export has that too.
 
 ## Open questions
 
-1. **Does version 10 start without the mod's own launcher?** Version 9.2.0 does on the Thor. Another project says that version 10 wasn't reliable on a PC. A likely reason: that launcher [sets some registry values only while it runs](https://www.moddb.com/mods/the-horse-lords-a-total-modification-for-bfme/news/age-of-the-ring-goes-standalone), and our app writes them for good.
+1. **Does version 10 run on the Thor?** It shouldn't need the mod's own launcher: that one [starts the game with the same command](RESEARCH.md#the-mods-launcher) as our app, and changes nothing in the registry for it.
 2. **Which Winlator settings gave 30 FPS on the Thor?** Graphics driver, DX wrapper, Box64 preset, screen size and environment variables.
 3. **Did Android stop a long session because of low memory?** Its list of how the app ended has one such entry from 27 December, from the installation in Windows. Look out for more in the next exports.
 
@@ -74,10 +76,10 @@ Answered by the first export from the Thor: its controller shows up as a normal 
 | App id `com.aotr.app` | Has to be as long as `com.winlator`. It also lets both apps sit side by side |
 | Windows layer fetched during the build | 155 MB of binaries don't belong in the repository |
 | The app unpacks the mod's installer. Windows is only the way out | In Windows it takes many times as long, and it stops when the player leaves the app. Our code follows Inno Setup's source and compares every file with the checksum in the installer, so an unknown format leads to Windows and not to a broken game |
-| We change two places in Wine's `ntdll.so` | Without that, Wine still reads whole folders for most missing files. The change only goes into the exact version of the library it was made for |
+| We change three places in Wine's `ntdll.so` | Without that, Wine reads whole folders for each missing file. The changes only go into the exact version of the library they were made for |
 | The mod's launcher runs through a script | Without it, a crash leaves only a number. The script changes nothing else: with a file for its normal output as well, the launcher could crash while printing |
 | In Windows, the installer's questions are not suppressed | With a problem halfway, the player can choose to try again. Suppressed, it would undo everything |
-| The game starts directly | The mod's own launcher is a 64-bit Python app that may not run in Wine |
+| The game starts directly | The mod's own launcher does nothing for it that our app doesn't do, and it takes longer |
 | Our own file browser | Works with a controller, opens every folder, and gives the real paths that Windows programs need |
 | The launcher never contacts the mod team's server | Their terms don't cover it. For the first download the player pastes a link, and updates come through the mod's own launcher. Ask the mod team before changing this |
 | Targets Android API 28 | Newer targets can't run programs from the app's own folder. It rules out Google Play |

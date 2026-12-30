@@ -21,7 +21,7 @@ The Windows layer is 155 MB of ready-made archives from Winlator. `tools/prepare
 1. `LauncherActivity` checks that the game folder is still complete.
 2. `RootFSInstaller` unpacks the Windows layer. Only the first time.
 3. `GameSetup` prepares the container, which is a small Windows installation of its own:
-   - the game folder becomes drive `G:`, wherever it really is, and its folders get [markers that make it faster](#why-windows-is-slow-with-big-folders)
+   - the game folder becomes drive `G:`, wherever it really is, and Wine learns [how names work on its storage](#why-windows-is-slow-with-big-folders)
    - the registry gets the values the mod's installer would write (`GameRegistry`)
    - the installer's settings files are copied from `.aotr-appdata` in the game folder, and `Options.ini` gets settings that suit a handheld. Neither replaces a file that is already there
    - the start command and the controller layout are saved as a Winlator shortcut
@@ -73,7 +73,7 @@ Large numbers can bring out other mistakes than small ones. So on 28 December 20
 
 ### Checking a new installer
 
-A new version of the mod can come with an installer that the app can't handle. **Check an installer on the web** (`.github/workflows/check_installer.yml`) finds that out before anybody downloads 20 GB. It reads about 10 MB: the list of files in the ZIP, the installer's program, and the beginning of its data. `tools/check_installer.py` puts them into files that are as large as the real ones but empty otherwise, and the app's own code reads those. Look through the list of programs on the run page, too: that is how we noticed that version 10.1.0 comes without `game.dat`.
+A new version of the mod can come with an installer that the app can't handle. **Check an installer on the web** (`.github/workflows/check_installer.yml`) finds that out before anybody downloads 20 GB. It reads about 10 MB: the list of files in the ZIP, the installer's program, and the beginning of its data. `tools/check_installer.py` puts them into files that are as large as the real ones but empty otherwise, and the app's own code reads those. Look through the list of programs on the run page, too: that is how we noticed that `game.dat` is missing from the game's folder in version 10.1.0. Then look for files in other places. We first overlooked that this one is only somewhere else.
 
 It asks the mod team's server for these parts, so it never runs by itself. Ask the owner first, each time.
 
@@ -109,14 +109,20 @@ Measured with a test program on our Android test machine:
 
 The mod has 25,841 files in one folder.
 
-Android's shared storage ignores upper and lower case by itself, so these searches never find anything. Wine only knows that about folders that hold a file named `.ciopfs`, which comes from another file system with the same habit. So before a start:
+Android's shared storage ignores upper and lower case by itself, so these searches never find anything. Wine only believes that about folders that hold a file named `.ciopfs`, which comes from another file system with the same habit. Even then, it still reads the folder for names of up to eight letters, and when a program lists a single file.
 
-- `CaseMarkers` puts an empty file with that name in each of the game's folders. It first checks that the storage really works this way. It does this once, and again after an update.
-- `WinePatch` changes two decisions in Wine's `ntdll.so`. By itself, Wine still reads marked folders for names of up to eight letters, and when a program lists a single file.
+So before each start, `WinePatch` makes three changes in Wine's `ntdll.so`. One of them replaces the name `.ciopfs` by `.`, which is there in every folder. `LetterCase` first tries out whether the storage of the game really ignores upper and lower case. If not, that name stays as it is. Wine only asks this about storage behind FUSE, such as Android's shared storage and SD cards.
+
+Test builds up to 68 put a file named `.ciopfs` in each of the game's folders instead. The mod's launcher called these 3,600 files unknown, and offered to delete them. The next start removes them.
 
 Winlator doesn't publish the source of its Wine, so `WinePatch` changes the finished library. It leaves any other version of the library alone. In [Wine's source](https://github.com/wine-mirror/wine/blob/wine-10.10/dlls/ntdll/unix/file.c), the changes look like this:
 
 ```diff
+ static BOOLEAN get_dir_case_sensitivity_stat( ... )
+              stfs.f_type == 0x65735546 /* FUSE_SUPER_MAGIC */ &&
+-             fstatat( fd, ".ciopfs", &st, AT_NO_AUTOMOUNT ) == 0)
++             fstatat( fd, ".", &st, AT_NO_AUTOMOUNT ) == 0)
+
  static NTSTATUS find_file_in_dir( ... )
      is_name_8_dot_3 = is_legal_8dot3_name( name, length );
 -#ifndef VFAT_IOCTL_READDIR_BOTH
@@ -138,7 +144,7 @@ Winlator doesn't publish the source of its Wine, so `WinePatch` changes the fini
 +    }
 ```
 
-Nothing else depends on the markers. Without them, everything works as before, only slower. If a new version of Winlator brings another `ntdll.so`, the try-out fails at "Windows quickly finds out that a file isn't there".
+Without these changes, everything works as before, only slower. If a new version of Winlator brings another `ntdll.so`, the try-out fails at "Windows quickly finds out that a file isn't there".
 
 To measure this again, run [Measure on Android](https://github.com/Russianranger/aotr-android/actions/workflows/measure.yml) with the id of a build's run. If you add the id of a run of "Unpack installers", it measures a whole installation instead.
 
@@ -162,9 +168,11 @@ The session stays open as long as any program in it runs, so the mod's launcher 
 
 ### The engine comes separately
 
-Since version 10.1, the mod's installer leaves out `rotwk\game.dat`, the engine. The mod's launcher downloads it. On a PC, the installer opens that launcher at the end.
+Since version 10.1, the mod's installer puts the engine, `game.dat`, into the folder of the mod's launcher instead of the game's. On a PC, it opens that launcher at the end, which copies the engine into the game.
 
-A copy in which only this file is missing counts as installed (`GameFolder.Status.NEEDS_DOWNLOAD`), if the mod's launcher is there. The main button then says **Get the engine** instead of **Play**, and opens that launcher in the same way as **Update the game**. Once the file is there, the game is ready.
+Our app does that itself. `InstallPlan` puts the files for the settings folder into `.aotr-appdata`, inside the game's folder. If `game.dat` is all that is missing, `GameFolder.complete` looks for an engine there (`EngineBuild`), compares its checksums, and copies it to `rotwk`. It does that whenever the start screen looks at the folder, so it also completes copies from test build 68. The registry gets the engine's version, like from the installer. The mod's launcher then installs the same engine once more when it first starts, and a newer one if there is one.
+
+A copy without an engine in either place counts as installed too, if the mod's launcher is there (`GameFolder.Status.NEEDS_DOWNLOAD`). The main button then says **Get the engine** instead of **Play**, and opens that launcher in the same way as **Update the game**. It downloads the engine by itself.
 
 ### Launchers that are too old
 
@@ -181,9 +189,19 @@ So this has nothing to do with Wine or the device, and should happen on a PC as 
 
 We don't change the mod team's launcher or its answers to get around this. They can: if the server left those two values out for old launchers, those would work again. Otherwise it takes the newest installer, which brings a newer launcher.
 
-### Testing it
+### Trying the mod's launcher
 
-We don't have that launcher, so the try-out opens a stand-in for it. On 27 December 2026 we also ran a test program made with the same tools, Python 3.12 and Qt 6.7, in the app on our Android test machine. Its window opened within 6 seconds, and it reached a website over HTTPS. Watch out for newer versions: from 6.10 on, Qt needs a Windows file that Winlator's Wine doesn't have (`icuuc.dll`).
+The try-out of each build opens a stand-in for that launcher. **Try the mod's launcher** (`.github/workflows/try_updater.yml`) opens the real one, in the app on the same Android test machine. It takes that program from the end of the mod's installer on the web, which takes about 70 MB instead of 20 GB:
+
+- `tools/fetch_last_file.py` goes backwards through the packed data until there is a place where unpacking can start. The app's own code does the unpacking.
+- `tools/look_into_launcher.py` lists what the program is made of.
+- `tools/try_updater.py` puts it into a made-up copy of the game and opens it. It keeps pictures and logs, and can click.
+
+**Ask the owner before you run it with a link.** It asks the mod team's server for files, and the launcher itself loads about 15 MB at its first start. What the first run has read is kept for a week, so later ones don't ask for it again. With `traffic` set to 0, Android gets no network at all.
+
+The results belong to the mod team, and this repository is public. So they are printed encrypted, with a key that you choose. The workflow says how to read them. Never publish them, and never let that launcher repair the made-up game: it would download all of it.
+
+Watch out for newer launchers. The one we tried is made with Python 3.12 and Qt 6.7. From Qt 6.10 on, that needs a Windows file that Winlator's Wine doesn't have (`icuuc.dll`).
 
 A newer installer works too. It puts the game in a new folder next to the old one, and the launcher switches to it. Saves and settings stay, because they are in the container and not in the game folder.
 
@@ -276,7 +294,7 @@ Nothing is published by itself. `.github/workflows/publish.yml` puts one build o
 
 | Check | What it covers | How |
 | --- | --- | --- |
-| Unit tests | Folder check, search, ZIP, unpacking an installer, folder markers, registry, settings file, drives, start command, logs and keyboard table | `./gradlew testDebugUnitTest` |
+| Unit tests | Folder check, search, ZIP, unpacking an installer, the engine, upper and lower case, registry, settings file, drives, start command, logs and keyboard table | `./gradlew testDebugUnitTest` |
 | Real installers | Unpacking installers from 15 versions of Inno Setup, compared with what they do in Windows | Runs when that code changes. `.github/workflows/installers.yml` |
 | Try-out on Android 13 | The whole app up to and including Windows programs, on an Arm machine | Runs after every build. `tools/try_launcher.py` runs it on any connected device, but erases this app's data there |
 | SD card on Android 14 | Finding the installer on an SD card, choosing between the card and the device, and installing to the card | Runs after every build, on an emulator. `tools/try_card.py` |
