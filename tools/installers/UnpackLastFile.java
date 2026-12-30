@@ -20,7 +20,7 @@ import java.io.InputStream;
  *
  * The first way lists all files, and the second one says where this one is. The third one takes the packed data
  * from the start of a block on, and the place of that block in the unpacked data. The app's own code does the
- * rest, with the checksum. It also unpacks the files for the game's settings folder, if they are there.
+ * rest, with the checksum. It also unpacks what comes after that file, but nothing from the game's own folders.
  */
 public class UnpackLastFile {
     /** Stands in for everything before the block, which nobody looks at. */
@@ -65,7 +65,7 @@ public class UnpackLastFile {
         InnoSetup.Location start = chunk.start();
         long place = args.length == 2 ? Long.MAX_VALUE : Long.parseLong(args[3]);
         chunk.items.removeIf((item) -> !item.paths.contains(args[1])
-                                       && (item.location.offset < place || !item.paths.get(0).startsWith(InstallPlan.APP_DATA + "/")));
+                                       && (item.location.offset < place || item.paths.get(0).matches("(aotr|bfme2|rotwk)/.*")));
         if (setup.compression != InnoSetup.Compression.LZMA2 || chunk.items.isEmpty()) {
             System.out.println("FAIL  " + args[1] + " isn't in the last chunk of an installer with LZMA2");
             System.exit(1);

@@ -72,13 +72,15 @@ jobs:
         if: inputs.url
         env:
           MOST: ${{ inputs.most }}
+          # The installer puts the settings of the mod's launcher and the engine right before the launcher itself
+          FIRST: .aotr-appdata/Launcher Files/config/aotr_settings.ini
         run: |
           crypt() { openssl enc "$@" -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/key"; }
           if [ -f kept.enc ]; then crypt -d -in kept.enc -out "$RUNNER_TEMP/kept" || rm -f "$RUNNER_TEMP/kept"; fi
           tools/installers/compile.sh
           before=$(stat -c %Y "$RUNNER_TEMP/kept" 2> /dev/null || true)
           code=0
-          python3 tools/fetch_last_file.py --classes "classes:libs/*" --most "$MOST" --kept "$RUNNER_TEMP/kept" --list results/installer.txt "$URL" AotR_Launcher.exe updater 2>&1 | tee try.log || code=1
+          python3 tools/fetch_last_file.py --classes "classes:libs/*" --most "$MOST" --kept "$RUNNER_TEMP/kept" --list results/installer.txt "$URL" "$FIRST" updater 2>&1 | tee try.log || code=1
           if [ "$(stat -c %Y "$RUNNER_TEMP/kept" 2> /dev/null || true)" != "$before" ]; then
             crypt -in "$RUNNER_TEMP/kept" -out kept.enc
             echo "NEW=1" >> "$GITHUB_ENV"

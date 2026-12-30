@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gets a file from the end of an installer on the web, without downloading all of it.
+"""Gets the last files of an installer on the web, from the given one on, without downloading all of it.
 
   tools/installers/compile.sh
   python tools/fetch_last_file.py --classes "classes:libs/*" https://example.com/installer.zip AotR_Launcher.exe folder
@@ -101,7 +101,7 @@ def find_blocks(data, unpacked_end):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("url")
-    parser.add_argument("name", help="its path in the game's folder")
+    parser.add_argument("name", help="the path of the first one in the game's folder")
     parser.add_argument("folder", help="where to put it")
     parser.add_argument("--classes", required=True, help="class path for UnpackLastFile")
     parser.add_argument("--most", type=int, default=80, help="stop before more than so many megabytes")
