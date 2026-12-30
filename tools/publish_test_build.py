@@ -70,6 +70,14 @@ def check_build(repo: str, run: dict):
         refuse(f"Build {number} did not pass: {', '.join(sorted(not_passed))}.")
 
 
+def check_workflows(repo: str, run: dict):
+    """GitHub doesn't let a workflow tag a commit whose workflow files are different from the ones on main."""
+    files = json.loads(gh("api", f"repos/{repo}/compare/{run['head_sha']}...main"))["files"]
+    changed = sorted(file["filename"] for file in files if file["filename"].startswith(".github/workflows/"))
+    if changed:
+        refuse(f"These files are newer than build {run['run_number']}, so GitHub wouldn't allow it. Start a new build first: {', '.join(changed)}")
+
+
 def read_version(apk: Path) -> str:
     """The version that Android shows for this app."""
     folders = (Path(os.environ["ANDROID_HOME"]) / "build-tools").iterdir()
@@ -121,6 +129,7 @@ def main():
             print(f"::notice title=Build {number} is published already::https://github.com/{repo}/releases/tag/{tag}")
             return
     check_build(repo, run)
+    check_workflows(repo, run)
 
     with tempfile.TemporaryDirectory() as folder:
         gh("run", "download", str(run["id"]), "--repo", repo, "--name", f"aotr-android-dev-{number}", "--dir", folder)
