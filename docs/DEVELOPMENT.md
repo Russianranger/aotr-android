@@ -259,7 +259,7 @@ Everything we changed in `com.winlator` is marked with `AotR` in a comment, apar
 
 | File | Change |
 | --- | --- |
-| `XServerDisplayActivity` | Sticks reach the controller mapping even if the game looks for gamepads. Select opens the side menu, and the controller can move through it |
+| `XServerDisplayActivity` | Sticks reach the controller mapping even if the game looks for gamepads. Select opens the side menu, and the controller can move through it. Two threads can no longer stop a session at the same time. That crashed the app once in builds 66 to 72, when the player chose Exit in the moment the last program ended |
 | `InputControlsView`, `GamepadState`, `ExternalControllerBindingsActivity` | Analog triggers work, and stay down while a stick moves. A fast flick of a stick no longer leaves the first direction pressed |
 | `RootFSInstaller` | Any screen can start the first install and is told when it is done |
 | `Keyboard`, `KeyboardRequests` | Windows programs get the whole list of keys. [Why](#starts-that-failed) |

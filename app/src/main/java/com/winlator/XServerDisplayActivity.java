@@ -107,6 +107,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private InputControlsView inputControlsView;
     private TouchpadView touchpadView;
     private XEnvironment environment;
+    private final Object stopLock = new Object();
     private DrawerLayout drawerLayout;
     private Container container;
     private XServer xServer;
@@ -341,8 +342,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     @Override
     protected void onDestroy() {
-        winHandler.stop();
-        if (environment != null) environment.stopEnvironmentComponents();
+        stopEnvironment();
         ForegroundService.stopSession(this);
         super.onDestroy();
     }
@@ -427,9 +427,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         return preferences;
     }
 
+    /** AotR: the last program can end in the same moment as the player chooses Exit. Without the lock, two threads stopped the same things then, which could crash. */
+    private void stopEnvironment() {
+        synchronized (stopLock) {
+            winHandler.stop();
+            if (environment != null) environment.stopEnvironmentComponents();
+        }
+    }
+
     private void exit() {
-        winHandler.stop();
-        if (environment != null) environment.stopEnvironmentComponents();
+        stopEnvironment();
 
         Intent intent = getIntent();
         if (intent.hasExtra("exec_path")) {
