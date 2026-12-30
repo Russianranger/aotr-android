@@ -1,6 +1,6 @@
 # Handoff
 
-Read this first when picking the project up. Last updated 28 December 2026.
+Read this first when picking the project up. Last updated 29 December 2026.
 
 ## Current state
 
@@ -8,7 +8,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 **The game runs in it on a Thor since 28 December 2026.** Its owner installed version 9.2.0 from the mod's real installer with test build 60, in 14 minutes, and started it. We don't know the FPS yet.
 
-**Updating it doesn't work yet.** The mod's own launcher, in the version that comes with 9.2.0, crashes on the Thor while it compares versions. From build 66 on, the app keeps the error and shows it. Until we know the reason, the way to version 10 is the mod's newest installer.
+**Version 9.2.0 can only be updated with the mod's newest installer.** The launcher that comes with it is [too old for the mod's server](DEVELOPMENT.md#launchers-that-are-too-old) and crashes, which we can't change. The app says so and shows the other way. Whether the newer launcher in that installer works, we don't know yet.
 
 | Goal | State | Proven so far |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 | Official Windows installer | Built | The app [unpacks it](DEVELOPMENT.md#what-happens-when-you-install), without Windows. Files, times and registry values come out the same as in Windows, for 15 versions of Inno Setup. As many files as the mod has, but smaller ones, took about two minutes on our Android test machine. Also tried: in the background, after an interruption, with missing and damaged parts, from a ZIP, and onto an SD card. **Works on a Thor with the real installer of version 9.2.0** |
 | The same installer in Windows | Built | Only the way out if the app can't unpack it. As many files as the mod has took 15 minutes on the same machine |
 | Finding files quickly in Windows | Built | [Two changes](DEVELOPMENT.md#why-windows-is-slow-with-big-folders) that should also help the game itself. Only measured with a test program |
-| Updating with the mod's launcher | **Fails** | [It crashes on the Thor](DEVELOPMENT.md#how-the-game-gets-updated), at least the one from version 9.2.0. With a stand-in: it opens, has a network, can start itself again, and leads back to our launcher. If it crashes, our launcher says why |
+| Updating with the mod's launcher | Open | The one from version 9.2.0 [can't do it any more](DEVELOPMENT.md#launchers-that-are-too-old), but on the Thor it opened, found the game and reached its server. Not tried with a newer one. With a stand-in: it can start itself again, and leads back to our launcher. If it crashes, our launcher says why |
 | Updating with a newer installer | Built | It goes into a new folder, and the launcher switches to it. Not tried with the real one of version 10 |
 | Controller play | Built | Menus, pointer, clicks, view, zoom, army groups and leaving the game all work with a made-up gamepad |
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
@@ -30,15 +30,13 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 "Proven" means the automated try-outs, which use a small stand-in for the game: the whole app on Android 13, and the SD card on Android 14. [DEVELOPMENT.md](DEVELOPMENT.md) explains how the app works and how it is tested.
 
-## Next: update the game, and measure it
+## Next: get version 10, and measure it
 
-1. Install the newest test build from the [Releases page](https://github.com/Russianranger/aotr-android/releases) over the old one, in the Thor's browser.
-2. Choose **Update the game**. The mod's launcher will probably crash again, and then our launcher shows the error. Press **Export logs** there and send the file along.
-3. Look at the error, under "Last update" in that file:
-   - If it comes from what the mod's server sends, such as a value that the old launcher doesn't know, only a newer launcher helps. That one comes with the newest installer.
-   - If it comes from something that Windows has and Winlator doesn't, look for a way to add that.
-4. Meanwhile, get version 10 with the ZIP from [ageofthering.net](https://ageofthering.net) and **Import a ZIP**. In December 2026 it held version 10.1.0. Keep the old copy until the new one has run. Then try **Update the game** once more, because that brings the newer launcher.
-5. Play for a few minutes, once normally and once in a dense battle, and export the logs again. They have the FPS of every minute.
+1. In the Thor's browser, download the ZIP from [ageofthering.net](https://ageofthering.net). In December 2026 it held version 10.1.0, in 20.5 GB. Then choose **Import a ZIP**. If the app can't unpack that installer, its log says why.
+2. Start the game. Keep the old copy until the new one has run.
+3. Choose **Update the game** to get from 10.1.0 to 10.1.1. That tries the newer launcher in Wine for the first time.
+4. Play for a few minutes, once normally and once in a dense battle.
+5. Press **Export logs** and send the file along. It has the errors of the mod's launcher, and the FPS of every minute.
 6. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if something fails.
 
 To try the mod's launcher without a device, we would need the program itself. It is in the installer, so it needs the owner's yes to download that or a part of it for tests. Never commit it.
@@ -47,7 +45,7 @@ If the log doesn't say enough: open **Winlator settings**, then Settings, turn o
 
 ## Open questions
 
-1. **Does the game always start without the mod's own launcher?** It does on the Thor with version 9.2.0. Another project says it wasn't reliable. See [RESEARCH.md](RESEARCH.md#the-mod).
+1. **Does version 10 start without the mod's own launcher?** Version 9.2.0 does on the Thor. Another project says that version 10 wasn't reliable on a PC. A likely reason: that launcher [sets some registry values only while it runs](https://www.moddb.com/mods/the-horse-lords-a-total-modification-for-bfme/news/age-of-the-ring-goes-standalone), and our app writes them for good.
 2. **Which Winlator settings gave 30 FPS on the Thor?** Graphics driver, DX wrapper, Box64 preset, screen size and environment variables.
 3. **Did Android stop a long session because of low memory?** Its list of how the app ended has one such entry from 27 December, from the installation in Windows. Look out for more in the next exports.
 

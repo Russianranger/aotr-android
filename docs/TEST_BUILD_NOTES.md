@@ -25,11 +25,11 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 ## What's new
 
-**If the mod's own launcher crashes during an update, you now see why.** On an Ayn Thor, the one that comes with version 9.2.0 closes after a few seconds. This build doesn't fix that yet, but it shows the error, and **Export logs** includes it. Please send that file along: it is what we need to look for a fix.
+**The app now tells you if the mod's own launcher is too old to update the game.** The one that comes with version 9.2.0 is: the mod's server has changed, and that launcher crashes when it gets an answer. Your device isn't the problem, and a new build of this app can't fix it.
 
-**You can get the newest version in another way:** download the ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP**. It gets a folder of its own, and the launcher switches to it. Your saves and settings stay. You need space for the ZIP, for the same amount once more while it installs, and for the game. Keep the old copy until you have seen the new one run: **Choose the game folder** switches back to it.
+**You can still get the newest version:** download the ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP**. It gets a folder of its own, and the launcher switches to it. It also brings a newer launcher for later updates. Your saves and settings stay. You need space for the ZIP, for the same amount once more while it installs, and for the game. Keep the old copy until you have seen the new one run: **Choose the game folder** switches back to it. A campaign that you started in version 9 may not go on properly in version 10, which has one more mission.
 
-From the build before: **Export logs** puts your device and settings, the last installation, and the last four times you played or updated the game in one text file. Nothing is sent anywhere by itself, and serial numbers are left out. It can hold names of files and folders, so look through it before you post it in public.
+**Export logs** puts your device and settings, the last installation, and the last four times you played or updated the game in one text file. Nothing is sent anywhere by itself, and serial numbers are left out. It can hold names of files and folders, so look through it before you post it in public. In this build, lines that repeat many times are left out.
 
 **Don't install this while the game is updating or installing.** That would stop it.
 

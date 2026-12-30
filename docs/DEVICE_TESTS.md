@@ -4,7 +4,8 @@ Results from real hardware. Add a row for every run, newest first, including the
 
 | Date | Device | App and version | Game | Scene | Result |
 | --- | --- | --- | --- | --- | --- |
-| 28 Dec 2026 | Ayn Thor, 16 GB of memory, 1 TB of storage, Android 13 | AotR Android, test build 64 | Version 9.2.0 | Updating the game | The mod's launcher crashes about 15 seconds after the start. It reaches its server, which offers version 10.1.1, and stops while it compares the versions. Builds up to 64 can't say why |
+| 29 Dec 2026 | Ayn Thor, 16 GB of memory, 1 TB of storage, Android 13 | AotR Android, test build 66 | Version 9.2.0 | Updating the game | The same crash, now with its reason: [this launcher is too old](DEVELOPMENT.md#launchers-that-are-too-old) for what the mod's server sends. Everything before that worked |
+| 28 Dec 2026 | Same | AotR Android, test build 64 | Version 9.2.0 | Updating the game | The mod's launcher crashes about 15 seconds after the start. It reaches its server, which offers version 10.1.1, and stops while it compares the versions. Builds up to 64 can't say why |
 | 28 Dec 2026 | Same | AotR Android, test build 60 | Version 9.2.0, from the mod's own installer | Installing, and the first start | Both work. 51,540 files and 22.1 GB in 14 minutes, 4 of them for deleting an unfinished installation. FPS not recorded |
 | 28 Dec 2026 | Same | AotR Android, test build 47 or 48 | Installer of version 9.2.0, on the SD card, run in Windows | Installing | Too slow to use: after 5 hours it was about two thirds through, at the sounds. [Why](DEVELOPMENT.md#why-windows-is-slow-with-big-folders) |
 | 27 Dec 2026 | Same | Same | Same | Same | It runs. About halfway done when reported, and much slower than on a PC |

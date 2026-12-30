@@ -146,13 +146,28 @@ The script from `UpdateScript` runs it, because a crash would leave nothing but 
 
 1. It asks Qt, which the mod's launcher is made with, to report errors (`QT_FORCE_STDERR_LOGGING`), and keeps them in `C:\aotr\update.log`.
 2. When the launcher ends, it writes the exit code to `C:\aotr\result.txt`.
-3. If that was a crash, our launcher says so when the player is back (`UpdateResult`), names the error, and points to the way with a newer installer. The log export has both files under "Last update".
+3. If that was a crash, our launcher says so when the player is back (`UpdateResult`). It names the error, or says that the mod's launcher is too old, and points to the way with a newer installer. The log export has both files under "Last update".
 
 Only errors go to a file. With a file for the normal output too, a test program crashed as soon as it printed a letter that isn't in Windows' own alphabet.
 
 The session stays open as long as any program in it runs, so the mod's launcher can replace itself and start again. The errors of that second start aren't kept. They are when the player opens it the next time.
 
-**On a Thor, the launcher that comes with version 9.2.0 crashes** while it compares versions. Its own log ends with `DataManager.compare_versions - Called`, and Wine reports `Unhandled exception code c0000409`. A test program made with the same tools reports exactly that when its Python code runs into an error that nobody handles. What the error is, we don't know yet: build 66 is the first published one that keeps it.
+### Launchers that are too old
+
+**The launcher that comes with version 9.2.0 can't update the game any more.** It crashes as soon as the mod's server answers. We know that from a Thor, since 29 December 2026:
+
+```
+  File "app\data_manager.py", line 246, in compare_versions
+TypeError: Version.__init__() takes 5 positional arguments but 7 were given
+```
+
+The server sends six values: the versions of the game and the launcher, a checksum, the number of the latest news, and the version and checksum of the engine. That launcher takes only the first four (the fifth argument is the object itself). The other two must have come with the engine's own version numbers, which start on [16 December 2026](https://ageofthering.net/changelog/engine/).
+
+So this has nothing to do with Wine or the device, and should happen on a PC as well. Up to that point, the launcher worked on the Thor: its window, the registry, its settings and the connection. Our app recognizes the error (`UpdateResult.isTooOld`) and says that the launcher is too old.
+
+We don't change the mod team's launcher or its answers to get around this. They can: if the server left those two values out for old launchers, those would work again. Otherwise it takes the newest installer, which brings a newer launcher.
+
+### Testing it
 
 We don't have that launcher, so the try-out opens a stand-in for it. On 27 December 2026 we also ran a test program made with the same tools, Python 3.12 and Qt 6.7, in the app on our Android test machine. Its window opened within 6 seconds, and it reached a website over HTTPS. Watch out for newer versions: from 6.10 on, Qt needs a Windows file that Winlator's Wine doesn't have (`icuuc.dll`).
 
