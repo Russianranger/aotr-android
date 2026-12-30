@@ -52,6 +52,17 @@ public class LogReportTest {
     }
 
     @Test
+    public void keepsShortAndEmptyLines() throws Exception {
+        StringBuilder log = new StringBuilder("2026-12-30 03:35:25,310 - INFO - Completed.\n");
+        for (int i = 0; i < 100; i++) log.append("qt: iCCP\n");
+        for (int i = 0; i < 5; i++) log.append("\nLine ").append(i).append('\n');
+        log.append("2026-12-30 03:35:28,859 - INFO - Completed.\nKeyError: 1");
+        String text = new LogReport().file(write("update.log", log.toString().getBytes(StandardCharsets.UTF_8)), 10_000).toString();
+        assertEquals("2026-12-30 03:35:25,310 - INFO - Completed.\nqt: iCCP\nqt: iCCP\nqt: iCCP\n\nLine 0\n\nLine 1\n\nLine 2\n\nLine 3\n\nLine 4\n"
+                     + "2026-12-30 03:35:28,859 - INFO - Completed.\nKeyError: 1\n(97 lines are left out, because the same came up 3 times before)\n", text);
+    }
+
+    @Test
     public void findsWhatProgramsLeftBehind() throws Exception {
         long now = System.currentTimeMillis();
         write("Options.ini", new byte[1]);

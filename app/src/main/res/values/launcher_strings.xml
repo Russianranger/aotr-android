@@ -68,12 +68,14 @@
 \nTo come back here, close the mod\'s launcher, or press Select and choose Exit.</string>
     <string name="launcher_update_offline">Play offline gets turned off for this.</string>
     <string name="launcher_update_start">Open</string>
+    <string name="launcher_update_too_old_title">The mod\'s launcher is too old</string>
+    <string name="launcher_update_too_old">The mod\'s server has changed, and the launcher that came with your version can\'t handle its answers any more. Your device isn\'t the problem.</string>
     <string name="launcher_update_failed_title">The mod\'s launcher crashed</string>
     <string name="launcher_update_crashed">It stopped because of this error:
 \n
 \n%1$s</string>
     <string name="launcher_update_crashed_silently">It didn\'t say why.</string>
-    <string name="launcher_update_other_way">You can still get the newest version. Download it as a ZIP from the mod\'s website, then choose Import a ZIP here. It gets a folder of its own, and your saves and settings stay.</string>
+    <string name="launcher_update_other_way">You can still get the newest version. Download it as a ZIP from the mod\'s website, then choose Import a ZIP here. It gets a folder of its own, and your saves and settings stay. It also brings a newer launcher.</string>
     <string name="launcher_website">Open website</string>
     <string name="launcher_close">Close</string>
 

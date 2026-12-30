@@ -188,12 +188,18 @@ static int start_again(void) {
     return CreateProcessA(program, command, NULL, NULL, FALSE, 0, NULL, NULL, &start, &process) ? 0 : 1;
 }
 
-/* Like a program made with Python and Qt: it says why, but without a console only if it is told to. */
+/*
+ * Like a program made with Python and Qt: it says why, but without a console only if it is told to.
+ * The reason can stand in crash.txt.
+ */
 static void crash(void) {
-    const char *reason = "Traceback (most recent call last):\r\n  File \"made_up.py\", line 1, in update\r\nKeyError: 'made_up'\r\n";
+    char reason[200] = "KeyError: 'made_up'", text[400];
     EXCEPTION_RECORD error = {0xc0000409, EXCEPTION_NONCONTINUABLE};
+    FILE *file = fopen("G:\\crash.txt", "r");
     DWORD written;
-    if (getenv("QT_FORCE_STDERR_LOGGING")) WriteFile(GetStdHandle(STD_ERROR_HANDLE), reason, strlen(reason), &written, NULL);
+    if (file) fgets(reason, sizeof(reason), file);
+    snprintf(text, sizeof(text), "Traceback (most recent call last):\r\n  File \"made_up.py\", line 1, in update\r\n%s\r\n", reason);
+    if (getenv("QT_FORCE_STDERR_LOGGING")) WriteFile(GetStdHandle(STD_ERROR_HANDLE), text, strlen(text), &written, NULL);
     RaiseFailFastException(&error, NULL, 0);
 }
 

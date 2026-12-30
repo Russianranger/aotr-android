@@ -41,6 +41,21 @@ public class UpdateResultTest {
     }
 
     @Test
+    public void noticesALauncherThatIsTooOld() {
+        // From the launcher of version 9.2.0 on an Ayn Thor, on 29 December 2026
+        UpdateResult result = read(CRASHED, "2026-12-30 03:35:28,859 - INFO     - DataManager.compare_versions     - Called: {'game_version': '10.1.1'}\r\n"
+            + "Traceback (most recent call last):\r\n"
+            + "  File \"app\\utils.py\", line 23, in wrapper\r\n"
+            + "  File \"app\\data_manager.py\", line 246, in compare_versions\r\n"
+            + "TypeError: Version.__init__() takes 5 positional arguments but 7 were given\r\n");
+        assertEquals("TypeError: Version.__init__() takes 5 positional arguments but 7 were given", result.problem);
+        assertTrue(result.isTooOld);
+        assertFalse(read(CRASHED, PYTHON).isTooOld);
+        assertFalse(read(CRASHED, null).isTooOld);
+        assertFalse(read("code 0 \r\n", null).isTooOld);
+    }
+
+    @Test
     public void takesTheLastOfSeveralReports() {
         String second = "\r\nDuring handling of the above exception, another exception occurred:\r\n\r\n"
             + "Traceback (most recent call last):\r\n  File \"main.py\", line 3, in <module>\r\n    int('x')\r\n    ~~~^^^^^\r\nValueError: two\r\nlines";

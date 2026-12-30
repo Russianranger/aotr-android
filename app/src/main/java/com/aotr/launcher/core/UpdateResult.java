@@ -1,20 +1,29 @@
 package com.aotr.launcher.core;
 
 import java.util.Arrays;
+import java.util.regex.Pattern;
 
 /** How the mod's own launcher ended, from what {@link UpdateScript} wrote down. */
 public final class UpdateResult {
     private static final String PYTHON_ERROR = "Traceback (most recent call last):";
     private static final int LONGEST_PROBLEM = 300;
+    /**
+     * The launcher that comes with version 9.2.0 takes four values from the mod's server. Since December 2026, the
+     * server sends six: the engine got a version and a checksum of its own.
+     */
+    private static final Pattern TOO_MANY_VALUES = Pattern.compile("TypeError: Version\\.__init__\\(\\) takes \\d+ positional arguments but \\d+ were given");
 
     /** True if it crashed. False if it was closed, or if the player left before that. */
     public final boolean crashed;
     /** The error it reported at last, or null if it didn't report any. */
     public final String problem;
+    /** True if it can't read what the mod's server sends today. No setting helps then, only a newer launcher. */
+    public final boolean isTooOld;
 
     private UpdateResult(boolean crashed, String problem) {
         this.crashed = crashed;
         this.problem = problem;
+        this.isTooOld = problem != null && TOO_MANY_VALUES.matcher(problem).find();
     }
 
     /** Takes the contents of the two files, or null for one that isn't there. */

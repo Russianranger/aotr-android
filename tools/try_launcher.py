@@ -752,8 +752,20 @@ def try_updating():
     check("A click closed the mod's launcher", dict(seen_by_windows("updater.txt")).get("End") == "closed normally", seen_by_windows("updater.txt"))
     check("It says nothing about a crash then", find("launcher crashed", 4) is None, screen_text())
 
-    # The launcher of version 9.2.0 did this on an Ayn Thor
-    shell(f"rm -f {GAME}/restart.txt; touch {GAME}/crash.txt")
+    # The launcher of version 9.2.0 stopped like this on an Ayn Thor, because the mod's server sends more than it can handle
+    reason = "TypeError: Version.__init__() takes 5 positional arguments but 7 were given"
+    shell(f"rm -f {GAME}/restart.txt; echo '{reason}' > {GAME}/crash.txt")
+    press("RIGHT")
+    choose("Update the game")
+    reach("Open", "DOWN", "RIGHT")
+    press("A")
+    check("It says when the mod's launcher is too old", find("The mod's launcher is too old", 120) is not None and "Import a ZIP" in screen_text(), screen_text())
+    shot("14_update_too_old")
+    check("The D-pad reaches the button for the mod's website", reach("Open website", "DOWN", "RIGHT"), focused())
+    tap("Close")
+
+    # Any other error
+    shell(f"rm {GAME}/crash.txt; touch {GAME}/crash.txt")
     press("RIGHT")
     choose("Update the game")
     reach("Open", "DOWN", "RIGHT")

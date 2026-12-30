@@ -171,21 +171,27 @@ public final class LauncherActivity extends AppCompatActivity {
             File results = GameSetup.findScriptFolder(this);
             UpdateResult result = UpdateResult.read(FileUtils.read(new File(results, UpdateScript.RESULT)),
                                                     FileUtils.read(new File(results, UpdateScript.LOG)));
-            if (result.crashed) runOnUiThread(() -> showUpdateFailure(result.problem));
+            if (result.crashed) runOnUiThread(() -> showUpdateFailure(result));
         });
     }
 
-    private void showUpdateFailure(String problem) {
+    private void showUpdateFailure(UpdateResult result) {
         if (isFinishing()) return;
-        String error = problem == null ? getString(R.string.launcher_update_crashed_silently) : getString(R.string.launcher_update_crashed, problem);
-        new AlertDialog.Builder(this)
-            .setTitle(R.string.launcher_update_failed_title)
-            .setMessage(error + "\n\n" + getString(R.string.launcher_update_other_way))
-            .setPositiveButton(R.string.launcher_export, (dialog, which) -> withStorage(this::exportLogs))
-            .setNeutralButton(R.string.launcher_website, (dialog, which) -> openWebsite())
-            .setNegativeButton(R.string.launcher_close, null)
-            .show()
-            .getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+        AlertDialog.Builder message = new AlertDialog.Builder(this).setNegativeButton(R.string.launcher_close, null);
+        String otherWay = "\n\n" + getString(R.string.launcher_update_other_way);
+        if (result.isTooOld) {
+            message.setTitle(R.string.launcher_update_too_old_title)
+                .setMessage(getString(R.string.launcher_update_too_old) + otherWay)
+                .setPositiveButton(R.string.launcher_website, (dialog, which) -> openWebsite());
+        }
+        else {
+            message.setTitle(R.string.launcher_update_failed_title)
+                .setMessage((result.problem == null ? getString(R.string.launcher_update_crashed_silently)
+                                                    : getString(R.string.launcher_update_crashed, result.problem)) + otherWay)
+                .setPositiveButton(R.string.launcher_export, (dialog, which) -> withStorage(this::exportLogs))
+                .setNeutralButton(R.string.launcher_website, (dialog, which) -> openWebsite());
+        }
+        message.show().getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
     }
 
     private void openWebsite() {
