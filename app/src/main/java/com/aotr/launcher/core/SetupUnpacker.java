@@ -211,6 +211,8 @@ public final class SetupUnpacker {
                     stop();
                 }
             }
+            // The last ones can finish between two looks
+            if (!progress.update(done.get())) wasStopped = true;
         }
         catch (InterruptedException e) {
             wasStopped = true;

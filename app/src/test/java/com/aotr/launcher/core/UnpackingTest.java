@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 
 public class UnpackingTest {
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
@@ -85,6 +86,21 @@ public class UnpackingTest {
     @Test
     public void installsFilesThatArentPacked() throws Exception {
         checkInstallation(installer(false, InnoSetup.Compression.STORED, false));
+    }
+
+    @Test
+    public void reportsTheWholeAmountAtTheEnd() throws Exception {
+        // With a large file at the end, writing takes longer than unpacking
+        InnoSetup setup = new InnoSetup(installer(false, InnoSetup.Compression.LZMA2, true).add("{app}\\last.big", large).write(folder.newFolder()));
+        InstallPlan plan = new InstallPlan(setup);
+        long[] last = {0};
+        SetupUnpacker.unpack(setup, plan, folder.newFolder(), SetupUnpacker.LZMA_IN_JAVA, 4, (done) -> {
+            last[0] = done;
+            // Everything else is done before the next look at it
+            LockSupport.parkNanos(500_000_000);
+            return true;
+        });
+        assertEquals(plan.size, last[0]);
     }
 
     @Test
