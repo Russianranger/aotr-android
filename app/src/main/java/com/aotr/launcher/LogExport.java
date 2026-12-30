@@ -20,8 +20,10 @@ import androidx.core.content.FileProvider;
 import androidx.preference.PreferenceManager;
 
 import com.aotr.launcher.core.CappedLog;
+import com.aotr.launcher.core.EngineBuild;
 import com.aotr.launcher.core.GameFolder;
 import com.aotr.launcher.core.GameRegistry;
+import com.aotr.launcher.core.InstallPlan;
 import com.aotr.launcher.core.LogReport;
 import com.aotr.launcher.core.Unpacking;
 import com.aotr.launcher.core.UpdateScript;
@@ -170,7 +172,8 @@ final class LogExport {
                 File file = new File(folder, name);
                 report.line(name, file.isFile() ? file.length() + " bytes, " + new Date(file.lastModified()) : "not there");
             }
-            list(new File(folder, "aotr/zGameDats"), "aotr/zGameDats/", 0, report);
+            String engines = InstallPlan.APP_DATA + "/" + EngineBuild.FOLDER;
+            list(new File(folder, engines), engines + "/", 2, report);
         }
         for (Map.Entry<String, Object> setting : settings.getAll().entrySet()) report.line(setting.getKey(), setting.getValue());
         Unpacking running = UnpackService.getCurrent();

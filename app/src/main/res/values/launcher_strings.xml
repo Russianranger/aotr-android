@@ -65,10 +65,10 @@
     <string name="launcher_update_title">Look for an update?</string>
     <string name="launcher_update_confirm">This opens the mod\'s own launcher. It compares your copy with the newest version and downloads what has changed, which can be many gigabytes.</string>
     <string name="launcher_engine_title">Get the game\'s engine?</string>
-    <string name="launcher_engine_confirm">Since version 10.1, the mod\'s installer leaves out one part: the engine, in the file game.dat. This opens the mod\'s own launcher, which downloads it. Follow its steps, and wait until it is done.</string>
+    <string name="launcher_engine_confirm">This copy has no engine, the file game.dat. This opens the mod\'s own launcher, which downloads it by itself. That is done when the line at the bottom of its window names an engine version.</string>
     <string name="launcher_update_advice">Keep this app on the screen and the device plugged in. The download pauses when you switch away.
 \n
-\nTo come back here, close the mod\'s launcher, or press Select and choose Exit.</string>
+\nTo come back here, close the mod\'s launcher at its top right, or press Select and choose Exit.</string>
     <string name="launcher_update_offline">Play offline gets turned off for this.</string>
     <string name="launcher_update_start">Open</string>
     <string name="launcher_update_too_old_title">The mod\'s launcher is too old</string>

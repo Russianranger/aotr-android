@@ -39,7 +39,7 @@ parser.add_argument("apk")
 parser.add_argument("--starter", help="the compiled stand-in for the game")
 parser.add_argument("--installer", help="a folder with the stand-in for the mod's installer")
 parser.add_argument("--slow", help="a folder with a second one, which takes a while")
-parser.add_argument("--new", help="a folder with a third one, which leaves out game.dat like the real one since version 10.1")
+parser.add_argument("--new", help="a folder with a third one, which puts game.dat somewhere else like the real one since version 10.1")
 parser.add_argument("--published", help="the newest test build from the Releases page, to update from")
 parser.add_argument("--screens", help="a folder for screenshots")
 options = argparse.Namespace()
@@ -424,13 +424,18 @@ def try_installer():
     check("It unpacks the installer and offers to install the game", find("Install the game?", 60) is not None
           and "Age of the Ring 2." in screen_text(), screen_text())
     tap("Install")
-    check("It says that the engine is still missing", find("Almost done", 120) is not None and "Get the engine" in screen_text(), screen_text())
-    shot("6_almost_done")
+    check("The newer version gets installed", find("The game is installed", 120) is not None, screen_text())
+    shot("6_new_version")
     tap("Delete")
-    check("The start screen offers to get the engine", find("Almost ready", 30) is not None and find("Get the engine", 5) is not None
-          and setting("game_folder") == "/storage/emulated/0/Age of the Ring 2", f"{setting('game_folder')}, {screen_text()}")
+    engine = shell(f"cat '{NEW_GAME} 2/rotwk/game.dat'", check=False)
+    check("It is ready, with the engine from the mod's launcher", find("Ready to play", 30) is not None and engine == "MZ made up engine"
+          and setting("game_folder") == "/storage/emulated/0/Age of the Ring 2", f"{setting('game_folder')}, {engine}, {screen_text()}")
     check("The unpacked installer is gone", wait_for(lambda: "AotR installer" not in shell("ls /sdcard"), 30) is not None, shell("ls /sdcard"))
-    shot("6_needs_engine")
+    # A copy from test build 68 still waits for it
+    shell(f"rm '{NEW_GAME} 2/rotwk/game.dat'")
+    open_launcher()
+    check("It also completes a copy that is there already", find("Ready to play", 30) is not None
+          and "game.dat" in shell(f"ls '{NEW_GAME} 2/rotwk'"), screen_text())
     shell(f"rm -rf {source} '{NEW_GAME} 2' /sdcard/Download/official.zip")
     return True
 
@@ -612,6 +617,8 @@ def try_launcher():
 
     # A folder with many files, like the real game has
     shell(f"mkdir -p {GAME}/aotr/data; cd {GAME}/aotr/data && for i in $(seq 3000); do echo $i > Sound$i.wav; done")
+    # Test builds up to 68 left these in each folder
+    shell(f"cd {GAME} && touch .ciopfs aotr/.ciopfs aotr/data/.ciopfs rotwk/.ciopfs")
     # Start: installs the Windows layer, creates the container and prepares the game
     shell("logcat -c", check=False)
     tap("Play")
@@ -629,11 +636,8 @@ def try_launcher():
     check("Wine's esync is on", "WINEESYNC=1" in container, container[:700])
     drives = json.loads(container or "{}").get("drives", "")
     check("The game folder is drive G, without the installer's drive", drives.endswith("G:/storage/emulated/0/Games/AotR") and "I:" not in drives, drives)
-    marked = [folder for folder in ("", "/aotr", "/aotr/data", "/rotwk") if ".ciopfs" in shell(f"ls -A {GAME}{folder}").split()]
-    if ignores_case():
-        check("The game's folders are marked", len(marked) == 4, marked)
-    else:
-        check("Folders aren't marked if upper and lower case matter", not marked, marked)
+    hidden = shell(f"cd {GAME} && ls -A . aotr aotr/data rotwk | grep -E 'ciopfs|aotr-case'", check=False).split()
+    check("The files from older test builds are gone", not hidden, hidden)
     settings = app_file(USER + "/AppData/Roaming/Age of the Ring/Options.ini") or ""
     check("The settings file is written", "Resolution = 1280 720" in settings and "ModelLOD = Medium" in settings, settings[:900])
     if installed:
@@ -747,6 +751,7 @@ def try_updating():
     press("A")
     seen = wait_for(lambda: next((s for s in [dict(seen_by_windows("updater.txt"))] if "Window" in s), None), 120) or {}
     check("The mod's launcher opens in the game's folder", (seen.get("Window"), seen.get("Folder"), seen.get("StandalonePath")) == ("open", "G:\\", "G:\\"), seen)
+    check("The mod's launcher gets a larger screen", seen.get("Screen width") == "1366", seen.get("Screen width"))
     check("The mod's launcher has a network", seen.get("Finding a server") == "works" and setting("offline") == "false", seen)
     check("The start from an older build is replaced", "wscript.exe" in (app_file(shortcut) or ""), app_file(shortcut))
     # A session ends a few seconds after its last program

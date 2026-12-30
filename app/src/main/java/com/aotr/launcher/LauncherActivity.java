@@ -122,7 +122,7 @@ public final class LauncherActivity extends AppCompatActivity {
 
         File folder = settings.getGameFolder();
         if (folder != null) background.execute(() -> {
-            GameFolder found = GameFolder.inspect(folder);
+            GameFolder found = GameFolder.complete(folder);
             runOnUiThread(() -> showGame(found));
         });
     }
@@ -154,7 +154,7 @@ public final class LauncherActivity extends AppCompatActivity {
         start(new GameSetup(this, settings)::prepare);
     }
 
-    /** Opens the mod's own launcher, to get a newer version or the part that its installer leaves out. */
+    /** Opens the mod's own launcher, to get a newer version or an engine that is missing. */
     private void askToUpdate() {
         String text = getString(isReady() ? R.string.launcher_update_confirm : R.string.launcher_engine_confirm)
                     + "\n\n" + getString(R.string.launcher_update_advice);
@@ -177,7 +177,7 @@ public final class LauncherActivity extends AppCompatActivity {
             File results = GameSetup.findScriptFolder(this);
             UpdateResult result = UpdateResult.read(FileUtils.read(new File(results, UpdateScript.RESULT)),
                                                     FileUtils.read(new File(results, UpdateScript.LOG)));
-            // Without its engine, this copy comes from the newest installer already
+            // A copy without an engine comes from a newer version already
             boolean isReady = GameFolder.inspect(settings.getGameFolder()).isReady();
             int otherWay = isReady ? R.string.launcher_update_other_way : R.string.launcher_engine_other_way;
             if (result.crashed) runOnUiThread(() -> showUpdateFailure(result, getString(otherWay)));
@@ -270,7 +270,7 @@ public final class LauncherActivity extends AppCompatActivity {
 
     private void useFolder(File picked) {
         background.execute(() -> {
-            GameFolder found = GameFolder.inspect(picked);
+            GameFolder found = GameFolder.complete(picked);
             runOnUiThread(() -> {
                 if (found.isInstalled() && GameDrive.canHold(found.root)) {
                     settings.setGameFolder(found.root);

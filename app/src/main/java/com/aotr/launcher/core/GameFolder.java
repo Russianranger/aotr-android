@@ -12,8 +12,8 @@ public final class GameFolder {
     public enum Status {
         READY,
         /**
-         * Only game.dat is missing, the engine. The mod's own launcher is here, and downloads it. The mod's
-         * installer leaves copies like this since version 10.1.
+         * Only game.dat is missing, the engine. The mod's own launcher is here, and downloads it. Normally
+         * {@link #complete} puts it in place before anyone sees this.
          */
         NEEDS_DOWNLOAD,
         /** Nothing was picked, or it can't be read. */
@@ -95,6 +95,24 @@ public final class GameFolder {
             if (installer != null) return new GameFolder(Status.ONLY_INSTALLER, null, 0, false, installer);
         }
         return new GameFolder(Status.NOT_FOUND, null, 0, false, null);
+    }
+
+    /**
+     * The same, but puts the engine in place first if that is all that is missing. Since version 10.1, the mod's
+     * installer leaves this to the mod's own launcher, see {@link EngineBuild}.
+     */
+    public static synchronized GameFolder complete(File picked) {
+        GameFolder found = inspect(picked);
+        EngineBuild engine = found.status == Status.NEEDS_DOWNLOAD ? EngineBuild.find(new File(found.root, InstallPlan.APP_DATA)) : null;
+        if (engine == null) return found;
+        try {
+            engine.install(found.root);
+        }
+        catch (IOException e) {
+            // The mod's launcher can still download it
+            return found;
+        }
+        return inspect(found.root);
     }
 
     /** Checks one folder, given the files in it, without looking further. */

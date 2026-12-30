@@ -90,6 +90,11 @@ public final class GameRegistry {
         return RegistryValue.text(AOTR, VERSION, version);
     }
 
+    /** The installer also writes this. The mod's launcher looks for an engine of this version when it has none yet. */
+    public static RegistryValue engineVersion(String version) {
+        return RegistryValue.text(AOTR, "EngineVersion", version);
+    }
+
     public static boolean isVersion(RegistryValue value) {
         return value.key.equalsIgnoreCase(AOTR) && VERSION.equalsIgnoreCase(value.name);
     }

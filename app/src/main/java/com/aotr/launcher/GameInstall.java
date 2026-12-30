@@ -270,7 +270,7 @@ final class GameInstall {
 
     private void finishUnpacked(Unpacking unpacking) {
         Executors.newSingleThreadExecutor().execute(() -> {
-            GameFolder found = GameFolder.inspect(unpacking.target);
+            GameFolder found = GameFolder.complete(unpacking.target);
             long size = new GameInstaller(unpacking.program).size;
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing()) return;
@@ -329,13 +329,13 @@ final class GameInstall {
 
             // The installer should use the folder it was given, but drive C is worth a look too
             File found = result.succeeded ? GameFinder.find(Arrays.asList(target, results.getParentFile())) : null;
-            GameFolder game = found != null ? GameFolder.inspect(found) : null;
-            boolean isInstalled = game != null && game.isInstalled();
+            boolean isInstalled = found != null && GameFolder.inspect(found).isInstalled();
             if (isInstalled) {
                 // With its registry values next to it, this copy also works after the app was reinstalled
                 FileUtils.copy(new File(results, InstallScript.REGISTRY), new File(found, GameRegistry.EXPORT));
                 GameSetup.moveSettings(activity, found);
             }
+            GameFolder game = isInstalled ? GameFolder.complete(found) : null;
 
             long size = new GameInstaller(program).size;
             activity.runOnUiThread(() -> {

@@ -81,6 +81,8 @@ tasks.configureEach { task ->
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    // Part of Android itself, but only as an empty shell in tests that run on a computer
+    testImplementation 'org.json:json:20240303'
     implementation 'androidx.appcompat:appcompat:1.4.0'
     implementation 'androidx.preference:preference:1.2.1'
     implementation 'com.google.android.material:material:1.4.0'

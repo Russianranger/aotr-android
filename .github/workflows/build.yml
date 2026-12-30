@@ -98,9 +98,19 @@ jobs:
           echo mod > files/aotr/mod.big
           head -c 14000000 /dev/zero > files/bfme2/art.big
           echo "MZ made up" | tee files/AotR_Launcher.exe files/rotwk/game.dat > files/rotwk/lotrbfme2ep1.exe
-          # Since version 10.1, the real installer leaves game.dat to the mod's launcher
+          # Since version 10.1, the real installer puts game.dat into the folder of the mod's launcher instead
           cp -r files new_files
           rm new_files/rotwk/game.dat
+          mkdir -p "new_files/settings/Launcher Files/engine/1.1.0/gamedats"
+          python -c "
+          import hashlib, json, pathlib
+          folder = pathlib.Path('new_files/settings/Launcher Files/engine/1.1.0')
+          files = {'gamedats/game.dat': b'MZ made up engine', 'gamedats/delayfix.dat': b'MZ made up engine for matches'}
+          for name, data in files.items(): (folder / name).write_bytes(data)
+          (folder / 'engine_manifest.json').write_text(json.dumps({
+              'format': 1, 'version': '1.1.0', 'game_dat': 'gamedats/game.dat', 'delayfix_dat': 'gamedats/delayfix.dat', 'ini': None,
+              'files': {name: {'checksum': hashlib.sha256(data).hexdigest(), 'file_size': len(data)} for name, data in files.items()}}))
+          "
           # And one that takes a while to unpack
           cp -r files slow_files
           mkdir slow_files/aotr/data
