@@ -1,0 +1,39 @@
+name: Check an installer on the web
+
+# Reads about 10 MB of an installer, to see whether the app could unpack all of it. See "Unpacking the
+# installer" in docs/DEVELOPMENT.md. This asks somebody's server for files, so it only runs by hand. Ask
+# the owner of this project first.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: The link to the ZIP with the installer
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the installer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile the unpacker
+        run: tools/installers/compile.sh
+
+      - name: Check the installer
+        env:
+          URL: ${{ inputs.url }}
+        run: python3 tools/check_installer.py --classes "classes:libs/*" "$URL" 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
+
+      - name: Show the result on the run page
+        if: always()
+        run: touch try.log; python3 tools/show_result.py try.log "Installer check"
