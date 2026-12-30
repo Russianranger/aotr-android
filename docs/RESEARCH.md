@@ -44,14 +44,15 @@ Things the launcher has to handle:
 - **The original games' keys** are under [`SOFTWARE\Electronic Arts\Electronic Arts`][vs49688]. Another launcher's author says that the mod's launcher [fills them in while it runs][beaconreg]. We write the same values to both places.
 - **The official launcher** is a [64-bit PyQt6 app][aa62] that [may not work under Wine](https://lutris.net/games/the-age-of-the-ring/), so we start the game directly. [Beacon](https://github.com/Hearth-Organization/beacon), a launcher for Linux, says the same, and suggests the new installer instead. It uses [Qt 6.7.3][aa209] and [Python 3.12][aa210]. Both a test program made with the same two and the launcher from version 9.2.0 run in our app. That launcher [can't read the server's answers any more](DEVELOPMENT.md#launchers-that-are-too-old), though. The mod team offers no separate download for a newer one.
 - **The engine has its own version** since [16 December 2026](https://ageofthering.net/changelog/engine/), the day of launcher 2.2.1 and version 10.1.0.
-- **Tacitus** (`rotwk\dinput8.dll`) is the client for online matches. The mod's launcher adds it if "BFME Online" is on. Wine ignores it, because it prefers its own `dinput8.dll`. Matches online would need an override for that.
+- **Since then, the installer leaves out `rotwk\game.dat`**, which is that engine. The mod's launcher [installs it separately][aa1264]. So version 10.1 and later need that launcher at least once.
+- **Tacitus** (`rotwk\dinput8.dll`) is the client for online matches. Version 10 comes with it. Wine ignores it, because it prefers its own `dinput8.dll`. Matches online would need an override for that.
 - **Updates** come through the official launcher, also big ones: version 10.0 [came out there and on ModDB](https://www.moddb.com/mods/the-horse-lords-a-total-modification-for-bfme/news/age-of-the-ring-100-released). It [compares the files](https://www.moddb.com/news/age-of-the-ring-goes-standalone) of an installation with the newest version, then adds, replaces and deletes files to match. One player's copy went from [9.2.2][aa141] to [10.0.0][aa160], [10.0.2][aa1255] and [10.1.1][aa1262] in the same folder. The ZIP is still 10.1.0. We have no documented update feed.
 - **Campaigns started on version 9** need a change to go on in version 10, which added a mission. The official launcher [offers to make it][aa259], but only for the game's own campaign autosaves, not for saves the player named.
 - **Unsettled:** the [60 FPS pack][fpsstart] and a [submod's guide][realms] start the game directly, but [another project's notes][aa634] say it only started reliably with the official launcher open.
 
 ### What the installer does
 
-We read this from the installer of version 9.2.0 itself, on 28 December 2026. Newer versions may differ.
+We read this from the installer of version 9.2.0 itself, on 28 December 2026. [What is different in version 10.1.0](#the-installer-of-version-1010) comes below.
 
 - It was made with Inno Setup 6.1 or 6.2. The program is 5.6 MB, and the ten `.bin` files hold 14.8 GB.
 - Everything is packed with LZMA2 in one piece of 660 blocks. Each block can be unpacked without the others, but we don't use that yet. The game takes up 22.1 GB, in 3,593 folders.
@@ -68,6 +69,19 @@ These registry values come from the installer's own program, not from its lists,
 | The same, `\lotrbfme2.exe` | Default = `{app}\bfme2\lotrbfme2.exe`, `Path` = `{app}\bfme2` |
 | `Standalone\The Lord of the Rings, The Rise of the Witch-king` | `InstallPath` = `{app}\rotwk`, `Language` = `English`, `MapPackVersion` = 65536, `UseLocalUserMaps` = 0, `UserDataLeafName` = `Age of the Ring`, `Version` = 65539 |
 | `\ergc` in each of these two | Default = 20 random letters and digits, made up during the installation |
+
+### The installer of version 10.1.0
+
+On 29 December 2026, [our check](DEVELOPMENT.md#checking-a-new-installer) read 9.9 MB of the official download: the list of files in the ZIP, the installer's program, and the first 2 MB of its data. The app recognizes the ZIP and its parts, reads the lists, and unpacked the first file correctly. It is made in the same way as the one before: Inno Setup 6.1, LZMA2 in one piece, and nothing that the app can't do.
+
+| | Version 9.2.0 | Version 10.1.0 |
+| --- | --- | --- |
+| Download | 14.8 GB in ten `.bin` files | 20.5 GB in fourteen, in a ZIP that doesn't compress them |
+| Files | 51,538 | 63,706 |
+| Space for the game | 22.1 GB | 27.7 GB |
+| `rotwk\game.dat` | 11.3 MB | Not there |
+| New in `rotwk` | | Tacitus and `d3dx9_27.dll` |
+| `AotR_Launcher.exe` | 69.6 MB, from 30 November 2025 | 51.0 MB, from 13 December 2026 |
 
 ## Why Winlator
 
@@ -142,6 +156,7 @@ This is a summary of public information, not legal advice.
 [aa259]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L259
 [aa1255]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L1255
 [aa1262]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L1262
+[aa1264]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L1264
 [aa143]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L143
 [aa634]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L634
 [aa1313]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L1313

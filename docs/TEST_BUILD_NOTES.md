@@ -18,18 +18,20 @@ You need Android 8 or newer on a 64-bit Arm processor, and your own copy of the 
 2. Open this page in the device's browser and tap the download above. Keep the file if the browser warns that this type can be harmful: it says so for every app.
 3. Open the file. The first time, Android asks you to allow installs from your browser.
 4. Android may warn that the app was made for an older version. That is on purpose, because newer versions don't let an app run Windows programs this way. Look for **More details**, then **Install anyway**.
-5. Open **AotR Android** and choose **Find my copy of the game**. If it finds the installer, it offers to install the game from it. The game takes up more space than the installer: 22 GB instead of 15 for version 9.2.0.
+5. Open **AotR Android** and choose **Find my copy of the game**. If it finds the installer, it offers to install the game from it. The game takes up more space than the installer: 22 GB instead of 15 for version 9.2.0, and 28 instead of 21 for version 10.1.0.
 6. Press **Play**.
 
 A newer test build installs over an older one and keeps your saves. **Uninstalling the app deletes them.**
 
 ## What's new
 
-**The app now tells you if the mod's own launcher is too old to update the game.** The one that comes with version 9.2.0 is: the mod's server has changed, and that launcher crashes when it gets an answer. Your device isn't the problem, and a new build of this app can't fix it.
+**You need this build for version 10.1 of the mod.** Its installer leaves out one part, the game's engine, and older test builds would call the installation incomplete. This one offers to **Get the engine**: that opens the mod's own launcher, which downloads it. We haven't seen that launcher run on a real device yet. If it doesn't, please send the logs.
 
-**You can still get the newest version:** download the ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP**. It gets a folder of its own, and the launcher switches to it. It also brings a newer launcher for later updates. Your saves and settings stay. You need space for the ZIP, for the same amount once more while it installs, and for the game. Keep the old copy until you have seen the new one run: **Choose the game folder** switches back to it. A campaign that you started in version 9 may not go on properly in version 10, which has one more mission.
+**How to get version 10.1:** download the ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP**. It gets a folder of its own, and the launcher switches to it. Your saves and settings stay. You need about 70 GB while it installs: 20.5 for the ZIP, the same again for what is in it, and 28 for the game. Keep the old copy until you have seen the new one run: **Choose the game folder** switches back to it. A campaign that you started in version 9 may not go on properly in version 10, which has one more mission.
 
-**Export logs** puts your device and settings, the last installation, and the last four times you played or updated the game in one text file. Nothing is sent anywhere by itself, and serial numbers are left out. It can hold names of files and folders, so look through it before you post it in public. In this build, lines that repeat many times are left out.
+**You can't update version 9.2.0 with its own launcher any more.** The mod's server has changed, and that launcher crashes when it gets an answer. Your device isn't the problem. The app now says so.
+
+**Export logs** puts your device and settings, the last installation, and the last four times you played or updated the game in one text file. Nothing is sent anywhere by itself, and serial numbers are left out. It can hold names of files and folders, so look through it before you post it in public.
 
 **Don't install this while the game is updating or installing.** That would stop it.
 

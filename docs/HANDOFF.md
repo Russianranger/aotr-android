@@ -8,7 +8,9 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 **The game runs in it on a Thor since 28 December 2026.** Its owner installed version 9.2.0 from the mod's real installer with test build 60, in 14 minutes, and started it. We don't know the FPS yet.
 
-**Version 9.2.0 can only be updated with the mod's newest installer.** The launcher that comes with it is [too old for the mod's server](DEVELOPMENT.md#launchers-that-are-too-old) and crashes, which we can't change. The app says so and shows the other way. Whether the newer launcher in that installer works, we don't know yet.
+**Version 9.2.0 can only be updated with the mod's newest installer.** The launcher that comes with it is [too old for the mod's server](DEVELOPMENT.md#launchers-that-are-too-old) and crashes, which we can't change. The app says so and shows the other way.
+
+**Version 10.1 needs the mod's launcher once.** Its installer [leaves out the engine](DEVELOPMENT.md#the-engine-comes-separately), `game.dat`, and that launcher downloads it. From build 68 on, the app accepts such a copy and offers to get the engine. Whether the newer launcher works in Wine on the Thor is the big open question now.
 
 | Goal | State | Proven so far |
 | --- | --- | --- |
@@ -19,7 +21,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 | The same installer in Windows | Built | Only the way out if the app can't unpack it. As many files as the mod has took 15 minutes on the same machine |
 | Finding files quickly in Windows | Built | [Two changes](DEVELOPMENT.md#why-windows-is-slow-with-big-folders) that should also help the game itself. Only measured with a test program |
 | Updating with the mod's launcher | Open | The one from version 9.2.0 [can't do it any more](DEVELOPMENT.md#launchers-that-are-too-old), but on the Thor it opened, found the game and reached its server. Not tried with a newer one. With a stand-in: it can start itself again, and leads back to our launcher. If it crashes, our launcher says why |
-| Updating with a newer installer | Built | It goes into a new folder, and the launcher switches to it. Not tried with the real one of version 10 |
+| Updating with a newer installer | Built | It goes into a new folder, and the launcher switches to it. We [checked a part of the real one](RESEARCH.md#the-installer-of-version-1010) of version 10.1.0: the app can read and unpack it. With a stand-in, also the way to the engine works |
 | Controller play | Built | Menus, pointer, clicks, view, zoom, army groups and leaving the game all work with a made-up gamepad |
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
 | Second screen | Built | Touchpad and buttons work on a simulated one |
@@ -32,14 +34,14 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 ## Next: get version 10, and measure it
 
-1. In the Thor's browser, download the ZIP from [ageofthering.net](https://ageofthering.net). In December 2026 it held version 10.1.0, in 20.5 GB. Then choose **Import a ZIP**. If the app can't unpack that installer, its log says why.
-2. Start the game. Keep the old copy until the new one has run.
-3. Choose **Update the game** to get from 10.1.0 to 10.1.1. That tries the newer launcher in Wine for the first time.
-4. Play for a few minutes, once normally and once in a dense battle.
-5. Press **Export logs** and send the file along. It has the errors of the mod's launcher, and the FPS of every minute.
+1. Install test build 68 or newer. Older ones call version 10.1 incomplete.
+2. In the Thor's browser, download the ZIP from [ageofthering.net](https://ageofthering.net). In December 2026 it held version 10.1.0, in 20.5 GB. Then choose **Import a ZIP**.
+3. Choose **Get the engine**. That opens the newer launcher in Wine for the first time. It may also update the game to 10.1.1.
+4. Play for a few minutes, once normally and once in a dense battle. Keep the old copy until the new one has run.
+5. Press **Export logs** and send the file along, above all if step 3 fails. It has the errors of the mod's launcher, and the FPS of every minute.
 6. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md), also if something fails.
 
-To try the mod's launcher without a device, we would need the program itself. It is in the installer, so it needs the owner's yes to download that or a part of it for tests. Never commit it.
+If the newer launcher fails, try it without a device. It is at the very end of the installer's packed data, so the last 80 MB or so of the ZIP should hold it, and `try_starts.py` shows how to run Winlator's Wine on GitHub. That needs the owner's yes for the download. Never commit the program, and don't put it into an artifact, because those are public.
 
 If the log doesn't say enough: open **Winlator settings**, then Settings, turn on **Enable Wine debug**, and choose what to report. The next export has that too.
 

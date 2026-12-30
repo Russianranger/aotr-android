@@ -71,6 +71,14 @@ LZMA doesn't decide much here, because there is so little of it. For 14.8 GB, ex
 
 Large numbers can bring out other mistakes than small ones. So on 28 December 2026 we also unpacked an installer with one piece of 4.9 GB, spread over four parts, and a file of 4.4 GB in it. Every file was right.
 
+### Checking a new installer
+
+A new version of the mod can come with an installer that the app can't handle. **Check an installer on the web** (`.github/workflows/check_installer.yml`) finds that out before anybody downloads 20 GB. It reads about 10 MB: the list of files in the ZIP, the installer's program, and the beginning of its data. `tools/check_installer.py` puts them into files that are as large as the real ones but empty otherwise, and the app's own code reads those. Look through the list of programs on the run page, too: that is how we noticed that version 10.1.0 comes without `game.dat`.
+
+It asks the mod team's server for these parts, so it never runs by itself. Ask the owner first, each time.
+
+### Copies that aren't complete
+
 Until an installation is done, its folder holds a file named `.aotr-unfinished`. The launcher doesn't take such a folder for a copy of the game, and deletes it when the installation starts again. The same goes for a folder with an empty `unins000.dat`, which an interrupted installer leaves behind.
 
 ### If the app can't read an installer
@@ -151,6 +159,12 @@ The script from `UpdateScript` runs it, because a crash would leave nothing but 
 Only errors go to a file. With a file for the normal output too, a test program crashed as soon as it printed a letter that isn't in Windows' own alphabet.
 
 The session stays open as long as any program in it runs, so the mod's launcher can replace itself and start again. The errors of that second start aren't kept. They are when the player opens it the next time.
+
+### The engine comes separately
+
+Since version 10.1, the mod's installer leaves out `rotwk\game.dat`, the engine. The mod's launcher downloads it. On a PC, the installer opens that launcher at the end.
+
+A copy in which only this file is missing counts as installed (`GameFolder.Status.NEEDS_DOWNLOAD`), if the mod's launcher is there. The main button then says **Get the engine** instead of **Play**, and opens that launcher in the same way as **Update the game**. Once the file is there, the game is ready.
 
 ### Launchers that are too old
 
