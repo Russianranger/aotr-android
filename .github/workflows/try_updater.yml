@@ -30,12 +30,16 @@ on:
         default: wait 240
         type: string
       traffic:
-        description: Close the launcher after so many megabytes from the network
+        description: Close the launcher after so many megabytes from the network. With 0, it gets no network
         default: '20'
+        type: string
+      build:
+        description: The id of a run of "Build", to try that one instead of the published test build
         type: string
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   try:
@@ -104,13 +108,27 @@ jobs:
         run: python3 tools/look_into_launcher.py updater/AotR_Launcher.exe results/inside || true
 
       - name: Fetch the published test build
+        if: ${{ !inputs.build }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl -sSfL -o published.apk "$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[].assets[].browser_download_url | select(endswith(".apk"))][0]')"
+          mkdir apk
+          curl -sSfL -o apk/published.apk "$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[].assets[].browser_download_url | select(endswith(".apk"))][0]')"
+
+      - name: Fetch the app from a build
+        if: inputs.build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+        run: gh run download "$BUILD" --repo "$GITHUB_REPOSITORY" --pattern 'aotr-android-dev-*' --dir apk && mv apk/*/*.apk apk/
 
       - name: Start Android
         run: tools/start_android.sh 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+
+      # The connection from this machine to Android stays
+      - name: Cut Android off from the network
+        if: inputs.traffic == '0'
+        run: sudo iptables -I DOCKER-USER -i docker0 ! -o docker0 -j DROP
 
       - name: Try the launcher
         env:
@@ -121,7 +139,7 @@ jobs:
           # Only which names it looks up, to see which servers it needs
           sudo apt-get install -y -q tcpdump > /dev/null
           sudo sh -c 'tcpdump -l -n -i any "udp port 53" > results/names.txt 2> /dev/null' &
-          python3 tools/try_updater.py published.apk --updater updater --results results --steps "$STEPS" --most "$TRAFFIC" 2>&1 | tee -a try.log
+          python3 tools/try_updater.py apk/*.apk --updater updater --results results --steps "$STEPS" --most "$TRAFFIC" 2>&1 | tee -a try.log
           exit ${PIPESTATUS[0]}
 
       - name: Print the results, encrypted

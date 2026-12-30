@@ -26,14 +26,14 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 import try_launcher as device
-from try_launcher import (APP, HOME, NEW_GAME, USER, adb, app_file, check, current_screen, find, open_launcher, options, parser,
-                          press, screen_text, shell, tap, wait_for)
+from try_launcher import (APP, HOME, NEW_GAME, USER, adb, app_file, check, choose, current_screen, find, open_launcher, options,
+                          parser, press, screen_text, shell, tap, wait_for)
 
 parser.add_argument("--updater", required=True, type=Path, help="a folder with the mod's own launcher")
 parser.add_argument("--version", default="10.1.0", help="the version of the mod that the registry names")
 parser.add_argument("--results", required=True, type=Path, help="a folder for pictures and logs")
 parser.add_argument("--steps", default="wait 240", help="what to do once it is open")
-parser.add_argument("--most", type=int, default=20, help="stop after so many megabytes from the network")
+parser.add_argument("--most", type=int, default=20, help="stop after so many megabytes from the network, or never with 0")
 began = time.monotonic()
 pictures = []
 
@@ -159,12 +159,23 @@ def try_updater():
     open_launcher()
     tap("Find my copy of the game")
     tap("Allow")
-    if not check("The app says that only the engine is missing", find("Almost ready", 60) is not None, screen_text()):
+    # With the installer's own copy of the engine, the app needs no launcher for it
+    has_engine = any(options.updater.glob(".aotr-appdata/Launcher Files/engine/*/gamedats/game.dat"))
+    if not check("The game is ready with the installer's engine" if has_engine else "The app says that only the engine is missing",
+                 find("Ready to play" if has_engine else "Almost ready", 60) is not None, screen_text()):
         return
-    tap("Get the engine")
-    find("Get the game's engine?", 20)
+    size = shell(f"cd '{NEW_GAME}' && stat -c %s rotwk/game.dat; sha256sum rotwk/game.dat .aotr-appdata/*/engine/*/gamedats/* | cut -c1-90", check=False)
+    say("The engine: " + size.replace("\n", " | "))
+    if has_engine:
+        press("RIGHT")
+        choose("Update the game")
+        find("Look for an update?", 20)
+    else:
+        tap("Get the engine")
+        find("Get the game's engine?", 20)
     start_bytes = received()
-    threading.Thread(target=guard, daemon=True).start()
+    if options.most:
+        threading.Thread(target=guard, daemon=True).start()
     tap("Open")
     check("The Windows layer installs", wait_for(lambda: app_file("files/rootfs/.winlator/.rfs_version"), 900) is not None)
     check("The session opens", wait_for(is_open, 300) is not None, current_screen())
