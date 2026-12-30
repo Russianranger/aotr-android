@@ -42,10 +42,9 @@ class RemoteFile(io.RawIOBase):
         self.copy.truncate(self.size)
 
     def request(self, first, last):
-        self.loaded += last - first + 1
         self.requests += 1
-        if self.loaded > self.most:
-            sys.exit(f"FAIL  This would take more than {self.most >> 20} MB")
+        if self.loaded + last - first + 1 > self.most:
+            sys.exit(f"FAIL  This would take more than {self.most / 1e6:.0f} MB")
         request = urllib.request.Request(self.url, headers={"Range": f"bytes={first}-{last}", "User-Agent": AGENT})
         answer = urllib.request.urlopen(request, timeout=60)
         if answer.status != 206:
@@ -60,18 +59,27 @@ class RemoteFile(io.RawIOBase):
     def load(self, start, end):
         """Makes sure that this part is there, with as few requests as possible."""
         end = min(end, self.size)
-        missing = [n for n in range(start // PIECE, -(-end // PIECE)) if n not in self.pieces]
-        while missing:
+        problems = 0
+        while missing := [n for n in range(start // PIECE, -(-end // PIECE)) if n not in self.pieces]:
             count = next((i for i in range(1, len(missing)) if missing[i] != missing[0] + i), len(missing))
             first, last = missing[0] * PIECE, min(self.size, (missing[0] + count) * PIECE) - 1
-            with self.request(first, last) as answer:
-                data = answer.read()
-            if len(data) != last - first + 1:
-                sys.exit(f"FAIL  The server sent {len(data)} bytes instead of {last - first + 1}")
-            self.copy.seek(first)
-            self.copy.write(data)
-            self.pieces.update(missing[:count])
-            del missing[:count]
+            try:
+                with self.request(first, last) as answer:
+                    for number in missing[:count]:
+                        length = min(PIECE, self.size - number * PIECE)
+                        data = answer.read(length)
+                        self.loaded += len(data)
+                        if len(data) != length:
+                            raise OSError(f"The server sent {len(data)} bytes instead of {length}")
+                        self.copy.seek(number * PIECE)
+                        self.copy.write(data)
+                        self.pieces.add(number)
+            except OSError as error:
+                problems += 1
+                if problems > 3:
+                    raise
+                print(f"      {error}, trying again", flush=True)
+                time.sleep(10 * problems)
 
     def seekable(self):
         return True
