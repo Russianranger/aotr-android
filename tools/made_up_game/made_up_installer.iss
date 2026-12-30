@@ -4,6 +4,7 @@
 ;
 ; iscc made_up_installer.iss
 ; iscc /Oslow_installer /DFiles=slow_files /DMethod=bzip/9 /DPart=60000000 made_up_installer.iss
+; iscc /Onew_installer /DFiles=new_files /DVersion=0.0.2 made_up_installer.iss
 
 #ifndef Files
 #define Files "files"
@@ -14,14 +15,17 @@
 #ifndef Part
 #define Part "4000000"
 #endif
+#ifndef Version
+#define Version "0.0.1"
+#endif
 
 [Setup]
 AppId=Age of the Ring Standalone
 AppName=Age of the Ring Standalone
-AppVersion=0.0.1
+AppVersion={#Version}
 DefaultDirName={sd}\AgeoftheRing
 OutputDir=installer
-OutputBaseFilename=AotR_Standalone_0.0.1_Installer
+OutputBaseFilename=AotR_Standalone_{#Version}_Installer
 Compression={#Method}
 DiskSpanning=yes
 SlicesPerDisk=2
@@ -37,7 +41,7 @@ Name: "{autodesktop}\Age of the Ring Launcher"; Filename: "{app}\AotR_Launcher.e
 [Registry]
 Root: HKLM32; Subkey: "SOFTWARE\AotR"; ValueType: string; ValueName: "StandalonePath"; ValueData: "{app}"
 Root: HKLM32; Subkey: "SOFTWARE\AotR"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}\aotr"
-Root: HKLM32; Subkey: "SOFTWARE\AotR"; ValueType: string; ValueName: "Version"; ValueData: "0.0.1"
+Root: HKLM32; Subkey: "SOFTWARE\AotR"; ValueType: string; ValueName: "Version"; ValueData: "{#Version}"
 ; Unlike our own reconstruction, so that the try-out can tell which one is used
 Root: HKLM32; Subkey: "SOFTWARE\AotR\Standalone\The Lord of the Rings, The Rise of the Witch-king"; ValueType: dword; ValueName: "Version"; ValueData: "$20009"
 Root: HKLM32; Subkey: "SOFTWARE\AotR\Standalone\The Lord of the Rings, The Rise of the Witch-king"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}\rotwk\"

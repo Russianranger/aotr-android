@@ -39,6 +39,7 @@ parser.add_argument("apk")
 parser.add_argument("--starter", help="the compiled stand-in for the game")
 parser.add_argument("--installer", help="a folder with the stand-in for the mod's installer")
 parser.add_argument("--slow", help="a folder with a second one, which takes a while")
+parser.add_argument("--new", help="a folder with a third one, which leaves out game.dat like the real one since version 10.1")
 parser.add_argument("--published", help="the newest test build from the Releases page, to update from")
 parser.add_argument("--screens", help="a folder for screenshots")
 options = argparse.Namespace()
@@ -411,8 +412,8 @@ def try_installer():
     if not check_installed("The game gets installed in Windows", "Installation process succeeded"):
         return False
 
-    # The same installer in a ZIP, like the official download
-    push_large_zip(files, "/sdcard/Download/official.zip")
+    # A newer installer in a ZIP, like the official download
+    push_large_zip(sorted(Path(options.new).glob("*Installer*")), "/sdcard/Download/official.zip")
     size = shell("stat -c %s /sdcard/Download/official.zip").strip()
     check("The ZIP is larger than the old format allows", int(size) > 1 << 32, size)
     tap("Import a ZIP")
@@ -422,8 +423,15 @@ def try_installer():
     tap("Import")
     check("It unpacks the installer and offers to install the game", find("Install the game?", 60) is not None
           and "Age of the Ring 2." in screen_text(), screen_text())
-    tap("Cancel")
-    shell(f"rm -rf {source} '/sdcard/AotR installer' /sdcard/Download/official.zip")
+    tap("Install")
+    check("It says that the engine is still missing", find("Almost done", 120) is not None and "Get the engine" in screen_text(), screen_text())
+    shot("6_almost_done")
+    tap("Delete")
+    check("The start screen offers to get the engine", find("Almost ready", 30) is not None and find("Get the engine", 5) is not None
+          and setting("game_folder") == "/storage/emulated/0/Age of the Ring 2", f"{setting('game_folder')}, {screen_text()}")
+    check("The unpacked installer is gone", wait_for(lambda: "AotR installer" not in shell("ls /sdcard"), 30) is not None, shell("ls /sdcard"))
+    shot("6_needs_engine")
+    shell(f"rm -rf {source} '{NEW_GAME} 2' /sdcard/Download/official.zip")
     return True
 
 
@@ -723,15 +731,17 @@ def try_updating():
     old = ("[Desktop Entry]\nName=Update Age of the Ring\nExec=wine G:" + "\\" * 4 + "AotR_Launcher.exe\nType=Application\n"
            "StartupWMClass=AotR_Launcher.exe\n\n[Extra Data]\nexecArgs=\n")
     shell(f"echo {base64.b64encode(old.encode()).decode()} | run-as {APP} sh -c 'base64 -d > \"{shortcut}\"'")
-    # The stand-in closes and starts itself again, like after an update of its own
-    shell(f"rm -f {GAME}/updater.txt; touch {GAME}/restart.txt")
+    # A copy from a newer installer has no game.dat, and the mod's launcher downloads it. The stand-in also closes
+    # and starts itself again, like after an update of its own
+    shell(f"rm -f {GAME}/updater.txt; touch {GAME}/restart.txt; mv {GAME}/rotwk/game.dat {GAME}/engine.new")
     open_launcher()
-    find("Ready to play", 30)
+    check("It says that only the engine is missing", find("Almost ready", 30) is not None, screen_text())
     if setting("offline") != "true":
         tap("Play offline")
-    press("RIGHT")
-    choose("Update the game")
-    check("It says that an update turns the offline switch off", find("Play offline gets turned off", 10) is not None, screen_text())
+    check("The D-pad reaches the button for the engine", reach("Get the engine", "LEFT", "LEFT", "UP"), focused())
+    press("A")
+    check("It says that this turns the offline switch off", find("Play offline gets turned off", 10) is not None
+          and "Get the game's engine?" in screen_text(), screen_text())
     shot("13_update")
     check("The D-pad reaches the button for the mod's launcher", reach("Open", "DOWN", "RIGHT"), focused())
     press("A")
@@ -748,7 +758,8 @@ def try_updating():
     gamepad.tilt(0, 1)
     gamepad.tilt(1, 1, 0.6)
     press("A")
-    check("The launcher comes back when it closes", find("Ready to play", 60) is not None and "LauncherActivity" in current_screen(), current_screen())
+    check("With the engine, the game is ready", find("Ready to play", 60) is not None and "LauncherActivity" in current_screen()
+          and seen.get("Engine") == "installed", f"{seen}, {current_screen()}, {screen_text()}")
     check("A click closed the mod's launcher", dict(seen_by_windows("updater.txt")).get("End") == "closed normally", seen_by_windows("updater.txt"))
     check("It says nothing about a crash then", find("launcher crashed", 4) is None, screen_text())
 
@@ -757,6 +768,7 @@ def try_updating():
     shell(f"rm -f {GAME}/restart.txt; echo '{reason}' > {GAME}/crash.txt")
     press("RIGHT")
     choose("Update the game")
+    check("It asks before an update, too", find("Look for an update?", 10) is not None, screen_text())
     reach("Open", "DOWN", "RIGHT")
     press("A")
     check("It says when the mod's launcher is too old", find("The mod's launcher is too old", 120) is not None and "Import a ZIP" in screen_text(), screen_text())

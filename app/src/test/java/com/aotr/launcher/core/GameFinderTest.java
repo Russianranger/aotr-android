@@ -79,6 +79,19 @@ public class GameFinderTest {
     }
 
     @Test
+    public void prefersACopyThatIsReady() throws IOException {
+        assertTrue(new File(card, "LoTRBFME").mkdir());
+        assertTrue(new File(card, "LoTRBFME/AotR_Standalone_10.1.0_Installer.exe").createNewFile());
+        File almostReady = game(new File(internal, "Age of the Ring 2"));
+        assertTrue(new File(almostReady, "rotwk/game.dat").delete());
+        assertTrue(new File(almostReady, "AotR_Launcher.exe").createNewFile());
+        assertEquals("Rather than the installer", almostReady, GameFinder.find(Arrays.asList(card, internal)));
+
+        File ready = game(new File(internal, "a/b/c"));
+        assertEquals(ready, GameFinder.find(Arrays.asList(card, internal)));
+    }
+
+    @Test
     public void copesWithAPlaceThatIsGone() {
         assertNull(GameFinder.find(Collections.singletonList(new File(internal, "missing"))));
         assertNull(GameFinder.find(Collections.<File>emptyList()));

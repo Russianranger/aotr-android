@@ -270,13 +270,13 @@ final class GameInstall {
 
     private void finishUnpacked(Unpacking unpacking) {
         Executors.newSingleThreadExecutor().execute(() -> {
-            boolean isReady = GameFolder.inspect(unpacking.target).isReady();
+            GameFolder found = GameFolder.inspect(unpacking.target);
             long size = new GameInstaller(unpacking.program).size;
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing()) return;
-                if (isReady) {
+                if (found.isInstalled()) {
                     onInstalled.call(unpacking.target);
-                    showSuccess(unpacking.target, unpacking.program.getParentFile(), size);
+                    showSuccess(found, unpacking.program.getParentFile(), size);
                 }
                 else showFailure(unpacking.program, activity.getString(R.string.launcher_install_not_there, unpacking.target.getPath()), true);
             });
@@ -329,18 +329,19 @@ final class GameInstall {
 
             // The installer should use the folder it was given, but drive C is worth a look too
             File found = result.succeeded ? GameFinder.find(Arrays.asList(target, results.getParentFile())) : null;
-            File game = found != null && GameFolder.inspect(found).isReady() ? found : null;
-            if (game != null) {
+            GameFolder game = found != null ? GameFolder.inspect(found) : null;
+            boolean isInstalled = game != null && game.isInstalled();
+            if (isInstalled) {
                 // With its registry values next to it, this copy also works after the app was reinstalled
-                FileUtils.copy(new File(results, InstallScript.REGISTRY), new File(game, GameRegistry.EXPORT));
-                GameSetup.moveSettings(activity, game);
+                FileUtils.copy(new File(results, InstallScript.REGISTRY), new File(found, GameRegistry.EXPORT));
+                GameSetup.moveSettings(activity, found);
             }
 
             long size = new GameInstaller(program).size;
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing()) return;
-                if (game != null) {
-                    onInstalled.call(game);
+                if (isInstalled) {
+                    onInstalled.call(found);
                     showSuccess(game, program.getParentFile(), size);
                     return;
                 }
@@ -353,15 +354,18 @@ final class GameInstall {
 
     // The result
 
-    private void showSuccess(File game, File installerFolder, long size) {
-        AlertDialog.Builder message = new AlertDialog.Builder(activity).setTitle(R.string.launcher_install_done_title);
+    private void showSuccess(GameFolder game, File installerFolder, long size) {
+        AlertDialog.Builder message = new AlertDialog.Builder(activity)
+            .setTitle(game.isReady() ? R.string.launcher_install_done_title : R.string.launcher_install_almost_title);
+        String text = activity.getString(R.string.launcher_install_done, game.root.getPath()) + "\n\n";
+        if (!game.isReady()) text += activity.getString(R.string.launcher_install_almost) + "\n\n";
         if (installerFolder.equals(ZipImport.INSTALLER_FOLDER)) {
             // The launcher unpacked these files itself, so it can clean them up too
-            message.setMessage(activity.getString(R.string.launcher_install_done_clean, game.getPath(), size(size)))
+            message.setMessage(text + activity.getString(R.string.launcher_install_clean, size(size)))
                 .setPositiveButton(R.string.launcher_delete, (dialog, which) -> delete(installerFolder))
                 .setNegativeButton(R.string.launcher_keep, null);
         }
-        else message.setMessage(activity.getString(R.string.launcher_install_done, game.getPath(), installerFolder.getPath(), size(size)))
+        else message.setMessage(text + activity.getString(R.string.launcher_install_clean_yourself, installerFolder.getPath(), size(size)))
                 .setPositiveButton(android.R.string.ok, null);
         message.show();
     }

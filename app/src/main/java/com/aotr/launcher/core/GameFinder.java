@@ -13,26 +13,28 @@ public final class GameFinder {
     private GameFinder() {}
 
     /**
-     * Searches the given places level by level, so the copy nearest the top wins. Returns the
-     * folder with the copy or with the installer, or null if there is neither.
+     * Searches the given places level by level, so the copy nearest the top wins. Returns the folder with
+     * the copy, or else one with a copy that still needs a download, or with the installer. Null if there is neither.
      */
     public static File find(List<File> places) {
         List<File> level = new ArrayList<>(places);
-        File installerFolder = null;
+        File installerFolder = null, almostReady = null;
         int searched = 0;
         for (int depth = 0; depth <= MAX_LEVELS && !level.isEmpty(); depth++) {
             List<File> next = new ArrayList<>();
             for (File folder : level) {
-                if (searched++ == MAX_FOLDERS) return installerFolder;
+                if (searched++ == MAX_FOLDERS) return almostReady != null ? almostReady : installerFolder;
                 File[] files = folder.listFiles();
                 if (files == null) continue;
-                if (GameFolder.check(folder, files).isReady()) return folder;
+                GameFolder found = GameFolder.check(folder, files);
+                if (found.isReady()) return folder;
+                if (almostReady == null && found.isInstalled()) almostReady = folder;
                 if (installerFolder == null && GameInstaller.find(files) != null) installerFolder = folder;
                 for (File file : files) if (file.isDirectory() && isWorthSearching(file.getName())) next.add(file);
             }
             level = next;
         }
-        return installerFolder;
+        return almostReady != null ? almostReady : installerFolder;
     }
 
     /** Other apps' folders under Android/ can't be read, and hidden folders hold caches. */

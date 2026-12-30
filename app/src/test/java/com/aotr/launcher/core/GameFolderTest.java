@@ -84,6 +84,29 @@ public class GameFolderTest {
     }
 
     @Test
+    public void theModsLauncherCanGetTheEngine() throws IOException {
+        // What the installer of version 10.1.0 leaves behind
+        assertTrue(new File(game, "rotwk/game.dat").delete());
+        assertTrue(new File(game, "AotR_Launcher.exe").createNewFile());
+        GameFolder found = GameFolder.inspect(game.getParentFile());
+        assertEquals(GameFolder.Status.NEEDS_DOWNLOAD, found.status);
+        assertEquals(game, found.root);
+        assertTrue(found.isInstalled());
+        assertFalse(found.isReady());
+
+        assertTrue(new File(game, "rotwk/lotrbfme2ep1.exe").delete());
+        assertEquals("That one is always in the installer", GameFolder.Status.MISSING_ENGINE, GameFolder.inspect(game).status);
+        assertTrue(new File(game, "rotwk/lotrbfme2ep1.exe").createNewFile());
+        assertTrue(new File(game, "aotr").delete());
+        assertEquals(GameFolder.Status.MISSING_MOD, GameFolder.inspect(game).status);
+        assertFalse(GameFolder.inspect(game).isInstalled());
+        assertTrue(new File(game, "aotr").mkdir());
+        assertTrue(new File(game, "rotwk/game.dat").createNewFile());
+        assertTrue(GameFolder.inspect(game).isReady());
+        assertTrue(GameFolder.inspect(game).isInstalled());
+    }
+
+    @Test
     public void recognizesTheInstallerAndUnrelatedFolders() throws IOException {
         File downloads = temp.newFolder("Downloads");
         assertEquals(GameFolder.Status.NOT_FOUND, GameFolder.inspect(downloads).status);

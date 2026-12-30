@@ -83,7 +83,7 @@ public final class LauncherActivity extends AppCompatActivity {
         statusView = findViewById(R.id.launcher_status);
         folderView = findViewById(R.id.launcher_folder);
         playButton = findViewById(R.id.launcher_play);
-        playButton.setOnClickListener((view) -> withStorage(isReady() ? this::play : this::findGame));
+        playButton.setOnClickListener((view) -> withStorage(isReady() ? this::play : isInstalled() ? this::askToUpdate : this::findGame));
         playButton.requestFocus();
         exportButton = findViewById(R.id.launcher_export);
         exportButton.setOnClickListener((view) -> withStorage(this::exportLogs));
@@ -146,15 +146,21 @@ public final class LauncherActivity extends AppCompatActivity {
         return game != null && game.isReady();
     }
 
+    private boolean isInstalled() {
+        return game != null && game.isInstalled();
+    }
+
     private void play() {
         start(new GameSetup(this, settings)::prepare);
     }
 
+    /** Opens the mod's own launcher, to get a newer version or the part that its installer leaves out. */
     private void askToUpdate() {
-        String text = getString(R.string.launcher_update_confirm);
+        String text = getString(isReady() ? R.string.launcher_update_confirm : R.string.launcher_engine_confirm)
+                    + "\n\n" + getString(R.string.launcher_update_advice);
         if (settings.isOffline()) text += "\n\n" + getString(R.string.launcher_update_offline);
         new AlertDialog.Builder(this)
-            .setTitle(R.string.launcher_update_title)
+            .setTitle(isReady() ? R.string.launcher_update_title : R.string.launcher_engine_title)
             .setMessage(text)
             .setPositiveButton(R.string.launcher_update_start, (dialog, which) -> {
                 ((CompoundButton)findViewById(R.id.launcher_offline)).setChecked(false);
@@ -171,23 +177,25 @@ public final class LauncherActivity extends AppCompatActivity {
             File results = GameSetup.findScriptFolder(this);
             UpdateResult result = UpdateResult.read(FileUtils.read(new File(results, UpdateScript.RESULT)),
                                                     FileUtils.read(new File(results, UpdateScript.LOG)));
-            if (result.crashed) runOnUiThread(() -> showUpdateFailure(result));
+            // Without its engine, this copy comes from the newest installer already
+            boolean isReady = GameFolder.inspect(settings.getGameFolder()).isReady();
+            int otherWay = isReady ? R.string.launcher_update_other_way : R.string.launcher_engine_other_way;
+            if (result.crashed) runOnUiThread(() -> showUpdateFailure(result, getString(otherWay)));
         });
     }
 
-    private void showUpdateFailure(UpdateResult result) {
+    private void showUpdateFailure(UpdateResult result, String otherWay) {
         if (isFinishing()) return;
         AlertDialog.Builder message = new AlertDialog.Builder(this).setNegativeButton(R.string.launcher_close, null);
-        String otherWay = "\n\n" + getString(R.string.launcher_update_other_way);
         if (result.isTooOld) {
             message.setTitle(R.string.launcher_update_too_old_title)
-                .setMessage(getString(R.string.launcher_update_too_old) + otherWay)
+                .setMessage(getString(R.string.launcher_update_too_old) + "\n\n" + otherWay)
                 .setPositiveButton(R.string.launcher_website, (dialog, which) -> openWebsite());
         }
         else {
             message.setTitle(R.string.launcher_update_failed_title)
                 .setMessage((result.problem == null ? getString(R.string.launcher_update_crashed_silently)
-                                                    : getString(R.string.launcher_update_crashed, result.problem)) + otherWay)
+                                                    : getString(R.string.launcher_update_crashed, result.problem)) + "\n\n" + otherWay)
                 .setPositiveButton(R.string.launcher_export, (dialog, which) -> withStorage(this::exportLogs))
                 .setNeutralButton(R.string.launcher_website, (dialog, which) -> openWebsite());
         }
@@ -224,14 +232,15 @@ public final class LauncherActivity extends AppCompatActivity {
     private void showGame(GameFolder found) {
         game = found;
         statusView.setText(found == null ? R.string.launcher_status_none : describe(found.status));
-        folderView.setText(isReady() ? found.root.getPath() : null);
-        playButton.setText(isReady() ? R.string.launcher_play : R.string.launcher_find);
-        updateRow.setVisibility(isReady() && found.hasUpdater ? View.VISIBLE : View.GONE);
+        folderView.setText(isInstalled() ? found.root.getPath() : null);
+        playButton.setText(isReady() ? R.string.launcher_play : isInstalled() ? R.string.launcher_get_engine : R.string.launcher_find);
+        updateRow.setVisibility(isInstalled() && found.hasUpdater ? View.VISIBLE : View.GONE);
     }
 
     private static int describe(GameFolder.Status status) {
         switch (status) {
             case READY: return R.string.launcher_status_ready;
+            case NEEDS_DOWNLOAD: return R.string.launcher_status_needs_download;
             case NOT_A_FOLDER: return R.string.launcher_status_unreadable;
             case ONLY_INSTALLER: return R.string.launcher_status_installer;
             case UNFINISHED: return R.string.launcher_status_unfinished;
@@ -263,7 +272,7 @@ public final class LauncherActivity extends AppCompatActivity {
         background.execute(() -> {
             GameFolder found = GameFolder.inspect(picked);
             runOnUiThread(() -> {
-                if (found.isReady() && GameDrive.canHold(found.root)) {
+                if (found.isInstalled() && GameDrive.canHold(found.root)) {
                     settings.setGameFolder(found.root);
                     showGame(found);
                 }
@@ -272,7 +281,7 @@ public final class LauncherActivity extends AppCompatActivity {
                     else installation.start(found.installer);
                 }
                 else {
-                    int problem = found.isReady() ? R.string.launcher_status_bad_path : describe(found.status);
+                    int problem = found.isInstalled() ? R.string.launcher_status_bad_path : describe(found.status);
                     Messages.show(this, R.string.launcher_folder_problem_title, getText(problem));
                 }
             });

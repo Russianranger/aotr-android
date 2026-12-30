@@ -3,12 +3,14 @@
     <string name="launcher_title">Age of the Ring</string>
     <string name="launcher_play">Play</string>
     <string name="launcher_find">Find my copy of the game</string>
+    <string name="launcher_get_engine">Get the engine</string>
     <string name="launcher_preparing">Getting the game ready…</string>
     <string name="launcher_stop">Stop</string>
     <string name="launcher_delete">Delete</string>
 
     <string name="launcher_status_none">Bring your own copy of Age of the Ring, or the mod\'s installer, to get started.</string>
     <string name="launcher_status_ready">Ready to play</string>
+    <string name="launcher_status_needs_download">Almost ready. Only the game\'s engine is missing, and the mod\'s own launcher downloads it.</string>
     <string name="launcher_status_searching">Looking through your storage…</string>
     <string name="launcher_status_unreadable">The launcher can\'t open the game folder. If it is on an SD card, check that the card is in.</string>
     <string name="launcher_status_not_found">There is no copy of the game in that folder. Look for the folder that holds aotr, bfme2 and rotwk.</string>
@@ -61,9 +63,10 @@
 \nTo change it, open Winlator settings, then Input Controls.</string>
 
     <string name="launcher_update_title">Look for an update?</string>
-    <string name="launcher_update_confirm">This opens the mod\'s own launcher. It compares your copy with the newest version and downloads what has changed, which can be many gigabytes.
-\n
-\nKeep this app on the screen and the device plugged in. The download pauses when you switch away.
+    <string name="launcher_update_confirm">This opens the mod\'s own launcher. It compares your copy with the newest version and downloads what has changed, which can be many gigabytes.</string>
+    <string name="launcher_engine_title">Get the game\'s engine?</string>
+    <string name="launcher_engine_confirm">Since version 10.1, the mod\'s installer leaves out one part: the engine, in the file game.dat. This opens the mod\'s own launcher, which downloads it. Follow its steps, and wait until it is done.</string>
+    <string name="launcher_update_advice">Keep this app on the screen and the device plugged in. The download pauses when you switch away.
 \n
 \nTo come back here, close the mod\'s launcher, or press Select and choose Exit.</string>
     <string name="launcher_update_offline">Play offline gets turned off for this.</string>
@@ -76,6 +79,7 @@
 \n%1$s</string>
     <string name="launcher_update_crashed_silently">It didn\'t say why.</string>
     <string name="launcher_update_other_way">You can still get the newest version. Download it as a ZIP from the mod\'s website, then choose Import a ZIP here. It gets a folder of its own, and your saves and settings stay. It also brings a newer launcher.</string>
+    <string name="launcher_engine_other_way">This copy can\'t start without its engine. If you have the same version on a PC, copy the file game.dat from its rotwk folder into the rotwk folder of this copy. To play an older copy in the meantime, choose its folder with Choose the game folder.</string>
     <string name="launcher_website">Open website</string>
     <string name="launcher_close">Close</string>
 
@@ -146,12 +150,11 @@
 \n
 \nCopy them again, next to the others, and try once more.</string>
     <string name="launcher_install_done_title">The game is installed</string>
-    <string name="launcher_install_done">It is in %1$s.
-\n
-\nYou don\'t need the installer any more. Deleting it from %2$s frees %3$s.</string>
-    <string name="launcher_install_done_clean">It is in %1$s.
-\n
-\nDelete the unpacked installer? That frees %2$s.</string>
+    <string name="launcher_install_almost_title">Almost done</string>
+    <string name="launcher_install_done">The game is in %1$s.</string>
+    <string name="launcher_install_almost">One part is still missing: the game\'s engine, which the mod\'s own launcher downloads. Choose Get the engine on the start screen.</string>
+    <string name="launcher_install_clean_yourself">You don\'t need the installer any more. Deleting it from %1$s frees %2$s.</string>
+    <string name="launcher_install_clean">Delete the unpacked installer? That frees %1$s.</string>
     <string name="launcher_install_failed_title">The game isn\'t installed yet</string>
     <string name="launcher_install_problem">The installer stopped after this message:
 \n

@@ -57,6 +57,7 @@ final class LogExport {
     private static final int LONGEST_ANDROID_LOG = 200 << 10;
     private static final int MOST_FILES = 8;
     private static final int MOST_LISTED = 20;
+    private static final String[] PROGRAMS = {"AotR_Launcher.exe", "rotwk/lotrbfme2ep1.exe", "rotwk/game.dat"};
     private static final long OLDEST_LOG_MS = 14 * 24 * 60 * 60 * 1000L;
 
     private interface Part {
@@ -163,6 +164,14 @@ final class LogExport {
     private static void addLauncher(Context context, LauncherSettings settings, LogReport report) {
         File folder = settings.getGameFolder();
         report.line("Game folder", folder == null ? "none" : folder + ", " + GameFolder.inspect(folder).status);
+        if (folder != null) {
+            // Which version the parts are from that the mod's launcher replaces
+            for (String name : PROGRAMS) {
+                File file = new File(folder, name);
+                report.line(name, file.isFile() ? file.length() + " bytes, " + new Date(file.lastModified()) : "not there");
+            }
+            list(new File(folder, "aotr/zGameDats"), "aotr/zGameDats/", 0, report);
+        }
         for (Map.Entry<String, Object> setting : settings.getAll().entrySet()) report.line(setting.getKey(), setting.getValue());
         Unpacking running = UnpackService.getCurrent();
         if (running != null) report.line("An installation is on the screen or running:").line(running.describe());

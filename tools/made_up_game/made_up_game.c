@@ -10,7 +10,8 @@
  *
  * Two copies with other names do something else: AotR_Launcher.exe stands in for the mod's own
  * launcher, which updates the game, and look.exe describes all windows, for try_starts.py. With a
- * file named restart.txt, the first one starts itself again, like after an update of its own.
+ * file named restart.txt, the first one starts itself again, like after an update of its own. It also
+ * puts engine.new in place as game.dat, which the real one downloads.
  *
  * i686-w64-mingw32-gcc -O2 -mwindows -static -o lotrbfme2ep1.exe made_up_game.c -liphlpapi -lws2_32
  */
@@ -215,6 +216,7 @@ static int open_updater(HINSTANCE instance, const char *arguments) {
     out = fopen("G:\\updater.txt", "w");
     if (!out) return 1;
     say("Arguments", arguments);
+    say("Engine", MoveFileA("G:\\engine.new", "G:\\rotwk\\game.dat") ? "installed" : "unchanged");
     GetCurrentDirectoryA(sizeof(folder), folder);
     say("Folder", folder);
     read_registry("StandalonePath", "SOFTWARE\\AotR", "StandalonePath");

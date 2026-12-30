@@ -11,6 +11,11 @@ import java.util.Locale;
 public final class GameFolder {
     public enum Status {
         READY,
+        /**
+         * Only game.dat is missing, the engine. The mod's own launcher is here, and downloads it. The mod's
+         * installer leaves copies like this since version 10.1.
+         */
+        NEEDS_DOWNLOAD,
         /** Nothing was picked, or it can't be read. */
         NOT_A_FOLDER,
         /** The folder holds the mod team's Windows installer, which still has to be run. */
@@ -19,7 +24,7 @@ public final class GameFolder {
         UNFINISHED,
         /** Nothing here looks like the game. */
         NOT_FOUND,
-        /** rotwk, or the program in it, is missing. */
+        /** rotwk, or a program in it, is missing. */
         MISSING_ENGINE,
         /** aotr, the mod itself, is missing. */
         MISSING_MOD,
@@ -59,6 +64,11 @@ public final class GameFolder {
         return status == Status.READY;
     }
 
+    /** True if the installer has done its work here, even if the game can't start yet. */
+    public boolean isInstalled() {
+        return isReady() || status == Status.NEEDS_DOWNLOAD;
+    }
+
     /**
      * Accepts the game's own folder, the folder around it, or one of the three folders inside it,
      * because all three are easy to pick by mistake.
@@ -91,7 +101,9 @@ public final class GameFolder {
     static GameFolder check(File folder, File[] files) {
         File engineFolder = find(files, ENGINE, true);
         File[] engineFiles = engineFolder == null ? null : engineFolder.listFiles();
-        boolean engine = find(engineFiles, PROGRAM, false) != null && find(engineFiles, STARTER, false) != null;
+        boolean updater = find(files, UPDATER, false) != null;
+        boolean program = find(engineFiles, PROGRAM, false) != null;
+        boolean engine = find(engineFiles, STARTER, false) != null && (program || updater);
         boolean mod = find(files, MOD, true) != null;
         boolean baseGame = find(files, BASE_GAME, true) != null;
 
@@ -101,8 +113,9 @@ public final class GameFolder {
                       : !engine ? Status.MISSING_ENGINE
                       : !mod ? Status.MISSING_MOD
                       : !baseGame ? Status.MISSING_BASE_GAME
+                      : !program ? Status.NEEDS_DOWNLOAD
                       : Status.READY;
-        return new GameFolder(status, parts == 0 ? null : folder, parts, find(files, UPDATER, false) != null, null);
+        return new GameFolder(status, parts == 0 ? null : folder, parts, updater, null);
     }
 
     /** True if the installer started on a folder with these files, but didn't get to its end. */
