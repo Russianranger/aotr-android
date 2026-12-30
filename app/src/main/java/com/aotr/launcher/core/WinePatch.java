@@ -6,11 +6,15 @@ import java.io.RandomAccessFile;
 import java.util.Arrays;
 
 /**
- * Makes Winlator's copy of Wine trust the folders that {@link CaseMarkers} marked in all cases. By itself it
- * still reads the whole folder for names of up to eight letters, and when a program lists a single file.
+ * Makes Windows programs find files faster in Android's shared storage.
+ *
+ * Windows ignores upper and lower case in names. When a program asks for a file that isn't there, Wine therefore
+ * reads the whole folder, to see if the file is there under another spelling. In a folder with thousands of files
+ * that takes a tenth of a second, every time. Android's shared storage ignores upper and lower case by itself, so
+ * there is nothing to find that way. This tells Wine, and makes it skip that in all cases.
  *
  * Wine is open source, but Winlator doesn't publish its own version of it, so this changes the finished
- * library. docs/DEVELOPMENT.md shows the same change in Wine's source.
+ * library. docs/DEVELOPMENT.md shows the same changes in Wine's source.
  */
 public final class WinePatch {
     /** Inside the folder that holds the Windows layer. */
@@ -40,25 +44,42 @@ public final class WinePatch {
             "c684048002000000488db424c00000004c89f7e8edbffeff85c0741e488d351f380500bf9cffffffe878b3ffff84c00f8558feffffe9d7110000")
     };
 
+    /**
+     * Wine only believes that a folder ignores upper and lower case if it holds a file named .ciopfs. That comes from
+     * another file system with the same habit. With this, Wine looks for "." instead, and that is every folder. It
+     * only asks this about storage that goes through FUSE, like Android's shared storage and SD cards.
+     */
+    private static final Change EVERY_FOLDER = new Change(0x73e44, "2e63696f70667300", "2e00696f70667300");
+
     private WinePatch() {}
 
-    /** Returns true if the library has the changes now. Leaves other versions of it alone. */
-    public static boolean apply(File library) {
+    /**
+     * Changes the library, or changes it back for storage that tells upper and lower case apart. Returns true if it
+     * is as it should be now. Leaves other versions of it alone.
+     */
+    public static boolean apply(File library, boolean ignoresCase) {
         try (RandomAccessFile file = new RandomAccessFile(library, "rw")) {
-            for (Change change : CHANGES) {
-                byte[] found = read(file, change);
-                if (!Arrays.equals(found, change.before) && !Arrays.equals(found, change.after)) return false;
-            }
-            for (Change change : CHANGES) {
-                if (Arrays.equals(read(file, change), change.after)) continue;
-                file.seek(change.position);
-                file.write(change.after);
-            }
+            if (!isKnown(file, EVERY_FOLDER)) return false;
+            for (Change change : CHANGES) if (!isKnown(file, change)) return false;
+            // These two only matter in folders that ignore upper and lower case
+            for (Change change : CHANGES) write(file, change, change.after);
+            write(file, EVERY_FOLDER, ignoresCase ? EVERY_FOLDER.after : EVERY_FOLDER.before);
             return true;
         }
         catch (IOException e) {
             return false;
         }
+    }
+
+    private static boolean isKnown(RandomAccessFile file, Change change) throws IOException {
+        byte[] found = read(file, change);
+        return Arrays.equals(found, change.before) || Arrays.equals(found, change.after);
+    }
+
+    private static void write(RandomAccessFile file, Change change, byte[] wanted) throws IOException {
+        if (Arrays.equals(read(file, change), wanted)) return;
+        file.seek(change.position);
+        file.write(wanted);
     }
 
     private static byte[] read(RandomAccessFile file, Change change) throws IOException {

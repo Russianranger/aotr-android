@@ -227,6 +227,7 @@ static int open_updater(HINSTANCE instance, const char *arguments) {
     type.hCursor = LoadCursor(NULL, IDC_ARROW);
     type.hbrBackground = CreateSolidBrush(RGB(60, 40, 18));
     RegisterClassA(&type);
+    say_number("Screen width", GetSystemMetrics(SM_CXSCREEN));
     window = CreateWindowExA(0, "MadeUpUpdater", "Age of the Ring Launcher", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 60, 1080, 600,
                              NULL, NULL, instance, NULL);
     say("Window", window ? "open" : "failed");

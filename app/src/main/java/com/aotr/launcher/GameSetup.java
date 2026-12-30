@@ -5,11 +5,12 @@ import android.content.Intent;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.aotr.launcher.core.CaseMarkers;
+import com.aotr.launcher.core.EngineBuild;
 import com.aotr.launcher.core.GameDrive;
 import com.aotr.launcher.core.GameRegistry;
 import com.aotr.launcher.core.InstallPlan;
 import com.aotr.launcher.core.InstallScript;
+import com.aotr.launcher.core.LetterCase;
 import com.aotr.launcher.core.OptionsIni;
 import com.aotr.launcher.core.RegistryValue;
 import com.aotr.launcher.core.StartCommand;
@@ -50,6 +51,10 @@ final class GameSetup {
     private static final String REGISTRY_STATE = "aotrRegistry";
     private static final String REGISTRY_INSTALLATION = "aotrInstallation";
     private static final String APP_DATA = "AppData/Roaming/" + OptionsIni.FOLDER;
+    /** Where the mod's launcher keeps its own files, inside that folder. */
+    private static final String UPDATER_FILES = "Launcher Files";
+    /** The window of the mod's launcher has 1200 x 760 pixels, which doesn't fit on the game's screen. */
+    private static final String UPDATER_SCREEN = "1366x768";
     private static final String APP_DATA_WINDOWS = "C:\\users\\" + RootFS.USER + "\\" + APP_DATA.replace('/', '\\');
 
     private final AppCompatActivity activity;
@@ -63,26 +68,26 @@ final class GameSetup {
     /** Hands over the request that starts the game, or null if the setup failed. Needs the Windows layer. */
     void prepare(File gameRoot, Callback<Intent> onPrepared) {
         configure(onPrepared, (container) -> {
-            prepareGame(container, gameRoot, false);
-            return writeShortcut(container, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS);
+            prepareGame(container, gameRoot);
+            return writeShortcut(container, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS, null);
         });
     }
 
     /** The same for the mod's own launcher, which updates the game. */
     void prepareUpdate(File gameRoot, Callback<Intent> onPrepared) {
         configure(onPrepared, (container) -> {
-            prepareGame(container, gameRoot, true);
+            prepareGame(container, gameRoot);
+            // The mod's launcher keeps its log in there, and crashes without this folder. The installer brings it along
+            new File(getAppDataFolder(container), UPDATER_FILES).mkdirs();
             writeScript(container, UpdateScript.SCRIPT, UpdateScript.write());
             settings.setUpdating(true);
-            return writeShortcut(container, UPDATE_TITLE, UpdateScript.PROGRAM, UpdateScript.ARGUMENTS);
+            return writeShortcut(container, UPDATE_TITLE, UpdateScript.PROGRAM, UpdateScript.ARGUMENTS, UPDATER_SCREEN);
         });
     }
 
-    private void prepareGame(Container container, File gameRoot, boolean addsFolders) {
-        // Each time, because a new version of Winlator would replace the library
-        boolean isTrusted = trustMarkers(activity);
-        if (isTrusted && !gameRoot.equals(settings.getMarkedFolder())) CaseMarkers.add(gameRoot);
-        settings.setMarkedFolder(addsFolders ? null : gameRoot);
+    private void prepareGame(Container container, File gameRoot) {
+        speedUpWine(gameRoot);
+        LetterCase.removeMarkers(gameRoot);
         String drives = GameDrive.with(container.getDrives(), InstallScript.SOURCE_DRIVE, null);
         container.setDrives(GameDrive.withGame(drives, gameRoot));
         applyFpsSetting(container);
@@ -94,8 +99,7 @@ final class GameSetup {
     /** The same for the mod's installer. The target is a folder that doesn't exist yet. */
     void prepareInstall(File installer, File target, Callback<Intent> onPrepared) {
         configure(onPrepared, (container) -> {
-            // LauncherApp marks the folders while the installer creates them
-            trustMarkers(activity);
+            speedUpWine(target.getParentFile());
             String drives = GameDrive.withGame(container.getDrives(), target.getParentFile());
             container.setDrives(GameDrive.with(drives, InstallScript.SOURCE_DRIVE, installer.getParentFile()));
             // The installer replaces some of our registry values, so the next start has to write them again
@@ -103,24 +107,30 @@ final class GameSetup {
             container.saveData();
 
             writeScript(container, InstallScript.SCRIPT, InstallScript.write(installer.getName(), target.getName()));
-            return writeShortcut(container, INSTALL_TITLE, InstallScript.PROGRAM, InstallScript.ARGUMENTS);
+            return writeShortcut(container, INSTALL_TITLE, InstallScript.PROGRAM, InstallScript.ARGUMENTS, null);
         });
     }
 
-    /** Makes sure that the markers from CaseMarkers have their full effect. Needs the Windows layer. */
-    static boolean trustMarkers(Context context) {
-        return WinePatch.apply(new File(RootFS.find(context).getRootDir(), WinePatch.LIBRARY));
+    /**
+     * Lets Windows programs find files quickly on the storage that this folder is on. Before each start, because a
+     * new version of Winlator would replace the library, and the game can move to other storage.
+     */
+    private void speedUpWine(File folder) {
+        WinePatch.apply(new File(RootFS.find(activity).getRootDir(), WinePatch.LIBRARY), LetterCase.isIgnored(folder));
     }
 
     /**
      * An installer that ran in Windows put its settings file where the game looks for it. That is meant for a PC,
-     * so this moves it to where the next start takes it from, together with the settings for a handheld.
+     * so this moves it to where the next start takes it from, together with the settings for a handheld. It also
+     * puts the game's engine where {@link GameFolder#complete} takes it from.
      */
     static void moveSettings(Context context, File gameRoot) {
         Container container = findContainer(context);
-        File options = container == null ? null : new File(getAppDataFolder(container), OptionsIni.FILE);
-        File folder = new File(gameRoot, InstallPlan.APP_DATA);
-        if (options == null || !options.isFile() || !folder.isDirectory() && !folder.mkdirs()) return;
+        if (container == null) return;
+        File settings = getAppDataFolder(container), folder = new File(gameRoot, InstallPlan.APP_DATA);
+        copyMissing(new File(settings, EngineBuild.FOLDER), new File(folder, EngineBuild.FOLDER));
+        File options = new File(settings, OptionsIni.FILE);
+        if (!options.isFile() || !folder.isDirectory() && !folder.mkdirs()) return;
         if (FileUtils.copy(options, new File(folder, OptionsIni.FILE))) options.delete();
     }
 
@@ -211,6 +221,8 @@ final class GameSetup {
 
     private static void writeRegistry(Container container, File gameRoot) {
         List<RegistryValue> values = GameRegistry.forGame(FileUtils.read(new File(gameRoot, GameRegistry.EXPORT)), APP_DATA_WINDOWS);
+        EngineBuild engine = EngineBuild.find(new File(gameRoot, InstallPlan.APP_DATA));
+        if (engine != null) values.add(GameRegistry.engineVersion(engine.version));
         // The mod's launcher changes the version when it updates the game. After that, ours only counts for another installation
         String installation = gameRoot.getPath();
         for (RegistryValue value : values) if (GameRegistry.isVersion(value)) installation += " " + value.data;
@@ -270,7 +282,8 @@ final class GameSetup {
         }
     }
 
-    private File writeShortcut(Container container, String title, String program, String arguments) {
+    /** The screen size is for programs that need another one than the game. */
+    private File writeShortcut(Container container, String title, String program, String arguments, String screenSize) {
         File file = new File(container.getUserDir(), "Desktop/" + title + ".desktop");
         String text = StartCommand.shortcut(title, program);
         // Winlator keeps the player's settings for this start in the same file, so it is only replaced for another program
@@ -278,6 +291,7 @@ final class GameSetup {
 
         Shortcut shortcut = new Shortcut(container, file);
         shortcut.putExtra("execArgs", arguments);
+        if (screenSize != null && shortcut.getExtra("screenSize").isEmpty()) shortcut.putExtra("screenSize", screenSize);
         int layout = ControllerLayout.apply(activity);
         if (!ControllerLayout.exists(activity, shortcut.getExtra("controlsProfile"))) {
             shortcut.putExtra("controlsProfile", String.valueOf(layout));

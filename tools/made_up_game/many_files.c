@@ -1,8 +1,6 @@
 /*
  * Measures how fast a Windows program can create and find files on the game's drive, for
- * tools/measure_files.py. It takes the place of the game's starter, and does the same things in
- * G:\marked, which holds the file .ciopfs, and in G:\plain, which doesn't. The second one gets fewer
- * files, because 12,000 of them took 48 minutes.
+ * tools/measure_files.py. It takes the place of the game's starter, and works in the folder G:\many.
  *
  * i686-w64-mingw32-gcc -O2 -mwindows -static -o lotrbfme2ep1.exe many_files.c
  */
@@ -77,8 +75,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     out = fopen("G:\\measured.txt", "w");
     if (!out) return 1;
     CreateWindowExA(0, "STATIC", "Measuring", WS_POPUP | WS_VISIBLE, 440, 260, 400, 200, NULL, NULL, instance, NULL);
-    measure("G:\\marked", 12000);
-    measure("G:\\plain", 4000);
+    measure("G:\\many", 12000);
     fprintf(out, "Done\n");
     fclose(out);
     return 0;
