@@ -75,6 +75,8 @@ Large numbers can bring out other mistakes than small ones. So on 28 December 20
 
 A new version of the mod can come with an installer that the app can't handle. **Check an installer on the web** (`.github/workflows/check_installer.yml`) finds that out before anybody downloads 20 GB. It reads about 10 MB: the list of files in the ZIP, the installer's program, and the beginning of its data. `tools/check_installer.py` puts them into files that are as large as the real ones but empty otherwise, and the app's own code reads those. Look through the list of programs on the run page, too: that is how we noticed that `game.dat` is missing from the game's folder in version 10.1.0. Then look for files in other places. We first overlooked that this one is only somewhere else.
 
+The installer writes most of its registry values from a small program of its own. `tools/installers/show_code.py` shows its steps, from the installer's program file alone. If they change, `GameRegistry` has to change too.
+
 It asks the mod team's server for these parts, so it never runs by itself. Ask the owner first, each time.
 
 ### Copies that aren't complete

@@ -70,6 +70,8 @@ These registry values come from the installer's own program, not from its lists,
 | `Standalone\The Lord of the Rings, The Rise of the Witch-king` | `InstallPath` = `{app}\rotwk`, `Language` = `English`, `MapPackVersion` = 65536, `UseLocalUserMaps` = 0, `UserDataLeafName` = `Age of the Ring`, `Version` = 65539 |
 | `\ergc` in each of these two | Default = 20 random letters and digits, made up during the installation |
 
+The installer of version 10.1.0 writes the same ones. It only adds `EngineVersion` = `1.1.0` next to the mod's own version. `tools/installers/show_code.py` shows what an installer's program does.
+
 ### The installer of version 10.1.0
 
 On 29 December 2026, [our check](DEVELOPMENT.md#checking-a-new-installer) read 9.9 MB of the official download: the list of files in the ZIP, the installer's program, and the first 2 MB of its data. The app recognizes the ZIP and its parts, reads the lists, and unpacked the first file correctly. It is made in the same way as the one before: Inno Setup 6.1, LZMA2 in one piece, and nothing that the app can't do.

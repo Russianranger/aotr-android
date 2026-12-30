@@ -10,7 +10,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 **Version 9.2.0 can only be updated with the mod's newest installer.** The launcher that comes with it is [too old for the mod's server](DEVELOPMENT.md#launchers-that-are-too-old) and crashes, which we can't change. The app says so and shows the other way.
 
-**Version 10.1 needs build 71 or newer.** Its installer [puts the engine somewhere else](DEVELOPMENT.md#the-engine-comes-separately), and from this build on, the app copies it into the game. Build 68 leaves that to the mod's launcher, and older ones call the copy incomplete. Nobody has installed or played version 10.1 on a device with our app yet.
+**Version 10.1 needs build 72 or newer.** Its installer [puts the engine somewhere else](DEVELOPMENT.md#the-engine-comes-separately), and from this build on, the app copies it into the game. Build 68 leaves that to the mod's launcher, and older ones call the copy incomplete. Nobody has installed or played version 10.1 on a device with our app yet.
 
 **The mod's newer launcher works in our Windows layer.** On 30 December 2026 we [tried version 2.2.1](RESEARCH.md#the-mods-launcher) on the Android test machine. We don't know yet how it updates a complete game.
 
@@ -36,7 +36,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 ## Next: get version 10, and measure it
 
-1. Install test build 71 or newer.
+1. Install test build 72 or newer.
 2. In the Thor's browser, download the ZIP from [ageofthering.net](https://ageofthering.net). In December 2026 it held version 10.1.0, in 20.5 GB. Then choose **Import a ZIP**, and **Play** when it is done.
 3. Play for a few minutes, once normally and once in a dense battle. Keep the old copy until the new one has run.
 4. Try **Update the game**, which should lead to 10.1.1. Checking all files afterwards can take a while.
