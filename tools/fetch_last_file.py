@@ -14,6 +14,7 @@ publish what it gets: it belongs to the mod team. With --kept, it writes down wh
 stops early, and doesn't ask for that again the next time.
 """
 import argparse
+import lzma
 import re
 import struct
 import subprocess
@@ -24,6 +25,9 @@ import zipfile
 from pathlib import Path
 
 from check_installer import PIECE, RemoteFile, read_start
+
+sys.path.append(str(Path(__file__).resolve().parent / "installers"))
+from show_code import show  # noqa: E402
 
 STEP = 2 << 20
 # Stop looking if there is no place to start in this much data. The blocks of the known installers are smaller
@@ -106,7 +110,7 @@ def main():
     parser.add_argument("--classes", required=True, help="class path for UnpackLastFile")
     parser.add_argument("--most", type=int, default=80, help="stop before more than so many megabytes")
     parser.add_argument("--kept", type=Path, help="a file with what was read before, and for what is read now")
-    parser.add_argument("--list", type=Path, help="a file for the list of all files in the installer")
+    parser.add_argument("--list", type=Path, help="a file for the list of all files in the installer. Its own program goes next to it")
     options = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         remote = KeptFile(options.url, Path(temp) / "download.zip", options.most * 1000 * 1000, options.kept)
@@ -144,6 +148,10 @@ def unpack(remote, options, temp):
         if options.list:
             with open(options.list, "w") as out:
                 subprocess.run(["java", "-cp", options.classes, "UnpackLastFile", program], stdout=out)
+            try:
+                options.list.with_name("installer code.txt").write_text(show(program.read_bytes()))
+            except (ValueError, struct.error, lzma.LZMAError) as error:
+                print(f"      The installer's own program can't be read: {error}")
         answer = java()
         if answer.returncode != 0:
             sys.exit(answer.stdout or "FAIL  The installer's lists can't be read")
