@@ -1,0 +1,24 @@
+No more freezes in front of a protected page, for Box64 0.4.4.
+
+Box64 takes away the right to write from pages with programs that it has translated, so that it notices when one
+changes, and notes that down. That can go wrong: one thread gets new memory at the moment when another one
+translates a program that reaches into the same page. Then the page is protected, but Box64's notes say that it
+isn't. Whoever writes there next gets stuck: Box64 thinks that the problem is already solved, and tries again
+forever. The program freezes, with one thread at full load.
+
+With this change, Box64 sets the page to what its notes say when the second try fails, too. Versions up to 0.4.6
+have the same problem. Found with tools/made_up_game/battle.c: see "What froze" in docs/DEVELOPMENT.md.
+
+diff --git a/src/libtools/signals.c b/src/libtools/signals.c
+index 2745893b5..2e4865063 100644
+--- a/src/libtools/signals.c
++++ b/src/libtools/signals.c
+@@ -1034,6 +1034,8 @@ else dynarec_log(LOG_INFO, "SIGILL at %p/%p for Dynablock (%p, x64addr=%p) with
+                 return; // try again
+             }
+ dynarec_log(/*LOG_DEBUG*/LOG_INFO, "%04d|Repeated SIGSEGV with Access error on %p for %p, db=%p, prot=0x%x\n", tid, pc, addr, db, prot);
++            // AotR: the page is still protected, although that isn't noted any more. Without this, it would be tried forever
++            refreshProtection((uintptr_t)addr);
+             glitch_pc = NULL;
+             glitch_addr = NULL;
+             glitch_prot = 0;
