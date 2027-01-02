@@ -1,0 +1,253 @@
+Two threads no longer get the same memory, for Box64 0.4.4.
+
+Box64 chooses the place for new memory itself. When two threads asked at the same moment, both could get the same
+place, and the second one silently replaced what the first one had there. A program then froze or went wrong, for
+example when the graphics driver got a buffer ready while another thread loaded something. This is Box64's own
+commit f9d58352e937c8448a921f978b81da8cd86419c7 from 16 September 2026, "[CUSTOMMEM] Fixed race between concurrent
+mmaps silently overwriting guest mappings" by Yang Liu (MIT licence), fitted to version 0.4.4: looking for a free
+place is a loop there, and not a function of its own.
+
+diff --git a/src/custommem.c b/src/custommem.c
+index d0519984a..62b773478 100644
+--- a/src/custommem.c
++++ b/src/custommem.c
+@@ -57,21 +57,30 @@ static uintptr_t           box64_jmptbldefault0[1<<JMPTABL_SHIFT0];
+ // lock addresses
+ KHASH_SET_INIT_INT64(lockaddress)
+ static kh_lockaddress_t    *lockaddress = NULL;
++// Lock order: mutex_mmap must be taken before mutex_prot.
++// No code path holding mutex_prot may ever try to take mutex_mmap, or the two would deadlock.
+ #ifdef USE_CUSTOM_MUTEX
+ uint32_t            mutex_prot;
+ uint32_t            mutex_blocks;
++uint32_t            mutex_mmap;
+ #else
+ pthread_mutex_t     mutex_prot;
+ pthread_mutex_t     mutex_blocks;
++pthread_mutex_t     mutex_mmap;
+ #endif
+ #else
+ pthread_mutex_t     mutex_prot;
+ pthread_mutex_t     mutex_blocks;
++pthread_mutex_t     mutex_mmap;
+ #endif
+ //#define TRACE_MEMSTAT
+ rbtree_t* memprot = NULL;
+ int have48bits = 0;
+ static int inited = 0;
++
++void lockMmapMutex(void)   { mutex_lock(&mutex_mmap);   }
++void unlockMmapMutex(void) { mutex_unlock(&mutex_mmap); }
++
+ typedef enum {
+     MEM_UNUSED = 0,
+     MEM_ALLOCATED = 1,
+@@ -2750,12 +2759,16 @@ void loadProtectionFromMap()
+         if(sscanf(buf, "%lx-%lx %c%c%c", &s, &e, &r, &w, &x)==5) {
+             uint32_t val;
+             uintptr_t endb; 
+-            if(prev!=s && rb_get_end(mapallmem, prev, &val, &endb)) {
+-                if(endb>s) endb = s;
+-                if(val==MEM_EXTERNAL) {
+-                    // free the place, it's not longer taken
+-                    rb_unset(mapallmem, prev, endb);
++            if(prev!=s) {
++                LOCK_PROT();
++                if(rb_get_end(mapallmem, prev, &val, &endb)) {
++                    if(endb>s) endb = s;
++                    if(val==MEM_EXTERNAL) {
++                        // free the place, it's not longer taken
++                        rb_unset(mapallmem, prev, endb);
++                    }
+                 }
++                UNLOCK_PROT();
+             }
+             prev = e;
+             int prot = ((r=='r')?PROT_READ:0)|((w=='w')?PROT_WRITE:0)|((x=='x')?PROT_EXEC:0);
+@@ -2864,25 +2877,33 @@ void* find31bitBlockNearHint(void* hint_, size_t size, uintptr_t mask)
+     uintptr_t upper = 0xc0000000LL;
+     if(cur>upper) upper = 0x100000000LL;
+     if(!mask) mask = 0xffff;
++    LOCK_PROT_READ();
+     while(cur<upper) {
+         if(!rb_get_end(mapallmem, cur, &prot, &bend)) {
+-            if(bend-cur>=size)
++            if(bend-cur>=size) {
++                UNLOCK_PROT_READ();
+                 return (void*)cur;
++            }
+         }
+         // granularity 0x10000
+         cur = (bend+mask)&~mask;
+     }
++    UNLOCK_PROT_READ();
+     if(hint_)
+         return NULL;
+     cur = (uintptr_t)LOWEST;
++    LOCK_PROT_READ();
+     while(cur<(uintptr_t)hint) {
+         if(!rb_get_end(mapallmem, cur, &prot, &bend)) {
+-            if(bend-cur>=size)
++            if(bend-cur>=size) {
++                UNLOCK_PROT_READ();
+                 return (void*)cur;
++            }
+         }
+         // granularity 0x10000
+         cur = (bend+mask)&~mask;
+     }
++    UNLOCK_PROT_READ();
+     return NULL;
+ }
+ 
+@@ -2912,14 +2933,18 @@ void* find47bitBlockNearHint(void* hint, size_t size, uintptr_t mask)
+     uintptr_t bend = 0;
+     uintptr_t cur = (uintptr_t)hint;
+     if(!mask) mask = 0xffff;
++    LOCK_PROT_READ();
+     while(bend<0x800000000000LL) {
+         if(!rb_get_end(mapallmem, cur, &prot, &bend)) {
+-            if(bend-cur>=size)
++            if(bend-cur>=size) {
++                UNLOCK_PROT_READ();
+                 return (void*)cur;
++            }
+         }
+         // granularity 0x10000
+         cur = (bend+mask)&~mask;
+     }
++    UNLOCK_PROT_READ();
+     return NULL;
+ }
+ void* find47bitBlockElf(size_t size, int mainbin, uintptr_t mask)
+@@ -2959,11 +2984,14 @@ int isBlockFree(void* hint, size_t size)
+     uint32_t prot;
+     uintptr_t bend = 0;
+     uintptr_t cur = (uintptr_t)hint;
++    int ret = 0;
++    LOCK_PROT_READ();
+     if(!rb_get_end(mapallmem, cur, &prot, &bend)) {
+         if(bend-cur>=size)
+-            return 1;
++            ret = 1;
+     }
+-    return 0;
++    UNLOCK_PROT_READ();
++    return ret;
+ }
+ 
+ void relockCustommemMutex(int locks)
+@@ -2982,12 +3010,14 @@ static void init_mutexes(void)
+ #ifdef USE_CUSTOM_MUTEX
+     native_lock_store(&mutex_blocks, 0);
+     native_lock_store(&mutex_prot, 0);
++    native_lock_store(&mutex_mmap, 0);
+ #else
+     pthread_mutexattr_t attr;
+     pthread_mutexattr_init(&attr);
+     pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_ERRORCHECK);
+     pthread_mutex_init(&mutex_blocks, &attr);
+     pthread_mutex_init(&mutex_prot, &attr);
++    pthread_mutex_init(&mutex_mmap, &attr);
+ 
+     pthread_mutexattr_destroy(&attr);
+ #endif
+@@ -3274,6 +3304,7 @@ void getLockAddressRange(uintptr_t start, size_t size, uintptr_t addrs[])
+ #endif
+ EXPORT void* box_mmap(void *addr, size_t length, int prot, int flags, int fd, ssize_t offset)
+ {
++    mutex_lock(&mutex_mmap);
+     if(prot&PROT_WRITE)
+         prot|=PROT_READ;    // PROT_READ is implicit with PROT_WRITE on i386
+     int new_flags = flags;
+@@ -3323,6 +3354,12 @@ EXPORT void* box_mmap(void *addr, size_t length, int prot, int flags, int fd, ss
+         }
+     }
+     #endif
++    if(ret!=MAP_FAILED) {
++        LOCK_PROT();
++        rb_set(mapallmem, (uintptr_t)ret, ALIGN((uintptr_t)ret + length), MEM_RESERVED);
++        UNLOCK_PROT();
++    }
++    mutex_unlock(&mutex_mmap);
+     return ret;
+ }
+ 
+diff --git a/src/elfs/elfloader.c b/src/elfs/elfloader.c
+index 89c248e8e..c67cbd8c1 100644
+--- a/src/elfs/elfloader.c
++++ b/src/elfs/elfloader.c
+@@ -253,6 +253,7 @@ int AllocLoadElfMemory(box64context_t* context, elfheader_t* head, int mainbin)
+             ++head->multiblock_n;
+         }
+ 
++    lockMmapMutex();
+     if(!head->vaddr && BOX64ENV(load_addr)) {
+         offs = (uintptr_t)find47bitBlockNearHint((void*)((BOX64ENV(load_addr)+max_align)&~max_align), head->memsz+head->align, max_align);
+         BOX64ENV(load_addr) = offs + head->memsz;
+@@ -283,6 +284,7 @@ int AllocLoadElfMemory(box64context_t* context, elfheader_t* head, int mainbin)
+         offs = (uintptr_t)image;
+         if(((uintptr_t)image)&max_align) {
+             InternalMunmap(raw, sz);
++            unlockMmapMutex();
+             return 1;   // that's an error, alocated memory is not aligned properly
+         }
+     }
+@@ -293,8 +295,10 @@ int AllocLoadElfMemory(box64context_t* context, elfheader_t* head, int mainbin)
+         } else {
+             printf_log_prefix(0, LOG_NONE, " got %p\n", image);
+         }
+-        if(image==MAP_FAILED)
++        if(image==MAP_FAILED) {
++            unlockMmapMutex();
+             return 1;
++        }
+         offs = (uintptr_t)image-head->vaddr;
+     }
+     printf_dump(log_level, "Pre-allocated 0x%zx byte at %p for %s\n", head->memsz, image, head->name);
+@@ -305,6 +309,7 @@ int AllocLoadElfMemory(box64context_t* context, elfheader_t* head, int mainbin)
+     head->raw = raw;
+     head->raw_size = sz;
+     setProtection_elf((uintptr_t)raw, sz, 0);
++    unlockMmapMutex();
+ 
+     head->multiblocks = (multiblock_t*)box_calloc(head->multiblock_n, sizeof(multiblock_t));
+     head->tlsbase = AddTLSPartition(context, head->tlssize);
+diff --git a/src/include/custommem.h b/src/include/custommem.h
+index 1aa4d4214..aa42a1ca8 100644
+--- a/src/include/custommem.h
++++ b/src/include/custommem.h
+@@ -3,9 +3,12 @@
+ #include <unistd.h>
+ #include <stdint.h>
+ 
+-
+ typedef struct box64context_s box64context_t;
+ 
++// Never call these while holding mutex_prot: lock order is mutex_mmap -> mutex_prot.
++void lockMmapMutex(void);
++void unlockMmapMutex(void);
++
+ void* customMalloc(size_t size);
+ void* customMalloc32(size_t size);
+ void* customCalloc(size_t n, size_t size);
+diff --git a/src/wrapped/wrappedlibc.c b/src/wrapped/wrappedlibc.c
+index c995a0cc5..363cb4594 100644
+--- a/src/wrapped/wrappedlibc.c
++++ b/src/wrapped/wrappedlibc.c
+@@ -3687,6 +3687,7 @@ EXPORT void* my_mremap(x64emu_t* emu, void* old_addr, size_t old_size, size_t ne
+     last_mmap_0_len = 0;
+     #endif
+     (void)emu;
++    lockMmapMutex();
+     if((emu || box64_is32bits) && (BOX64ENV(log)>=LOG_DEBUG || BOX64ENV(dynarec_log)>=LOG_DEBUG)) {printf_log(LOG_NONE, "mremap(%p, %lu, %lu, %d, %p)=>", old_addr, old_size, new_size, flags, new_addr);}
+     void* ret = mremap(old_addr, old_size, new_size, flags, new_addr);
+     if((emu || box64_is32bits) && (BOX64ENV(log)>=LOG_DEBUG || BOX64ENV(dynarec_log)>=LOG_DEBUG)) {printf_log(LOG_NONE, "%p\n", ret);}
+@@ -3731,6 +3732,7 @@ EXPORT void* my_mremap(x64emu_t* emu, void* old_addr, size_t old_size, size_t ne
+             #endif
+         }
+     }
++    unlockMmapMutex();
+     return ret;
+ }
+ 

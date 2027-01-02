@@ -131,10 +131,49 @@ Things to try next, in order:
 1. **The Thor's own settings.** In the first match we have a log of, the fastest core never ran above 2.5 of its 3.2 GHz.
    - A higher performance mode, with the fan on Smart. [A guide for its sister device, the Odin 2](https://joeysretrohandhelds.com/guides/ayn-odin-2-setup-guide/), recommends that fan setting for High Performance. On a Thor, though, [one tester saw no difference](https://averagetechnerds.com/android-handheld-setup-lessons-fixes/) between the modes in two benchmarks.
    - Only one screen. [A reviewer measured](https://droix.net/blogs/en-gb/ayn-thor-handheld-review/) a noticeably slower processor with both of them on.
-2. **[BFME2 Accelerator](https://github.com/OhadBaehr/bfme2-accelerator)** (MIT) moves drawing to a second processor core. Its author counts [about a fifth of a battle's frame][accelshare] for that part. It also gets textures ready on several cores. On an engine it doesn't know, such as the mod's 1.1.1, it only uses its more general parts. Its loader starts the mod through [`AotR_Launcher.exe`][accelgames], so we would have to load it ourselves. We haven't run it yet.
+2. **The [BFME2 Accelerator](#the-bfme2-accelerator)** (MIT), an add-on by someone else. It works in our Windows layer, and is the largest gain that we have measured so far. Only with our own test program, though.
 3. **[sage-boost](https://github.com/hansnery/sage-boost)** (MIT) is made for this mod's own program and can skip drawing a frame so the battle keeps full speed. It loads by itself from `rotwk\mss`, but has to be compiled or taken from another mod's launcher. Not confirmed on 10.1.1.
-4. **What the log shows.** [Measure the next game](DEVELOPMENT.md#what-keeps-the-game-busy) tells us which parts of the game need the most time on the Thor. Some of them could get a faster replacement, such as the text and memory functions in Microsoft's `msvcr71.dll` from 2003. [The accelerator has one][accelcrt].
+4. **What the log shows.** [Measure the next game](DEVELOPMENT.md#what-keeps-the-game-busy) tells us which parts of the game need the most time on the Thor. Some of them could get a faster replacement, like the ones that the accelerator has.
 5. **Smaller default skirmishes** with fewer computer armies.
+
+### The BFME2 Accelerator
+
+[This add-on](https://github.com/OhadBaehr/bfme2-accelerator) changes the running game, and no files. Its main idea: the game's only busy thread hands its drawing over to a second one. The owner agreed on 1 January 2027 that we try it, with our own test program and not with the game.
+
+`tools/made_up_game/battle.c` is a made-up battle. It draws with the same libraries as the game and in the same order, and also does what the game does while it loads. To the add-on, it looks like an engine that it doesn't know. The mod's 1.1.1 should look the same to it, so these are the parts that we would get there. The times are for the game's own thread, inside our app on GitHub's Arm machine:
+
+| What | Without | With | Difference |
+| --- | --- | --- | --- |
+| Drawing 1,200 models | 1.9 ms | 0.6 ms | -71% |
+| Getting a new texture ready | 35.6 ms | 1.5 ms | -96% |
+| Reading 100,000 small pieces of a file | 132 ms | 8 ms | -94% |
+| Taking 200,000 small blocks of memory, and giving them back | 21.5 ms | 10.1 ms | -53% |
+| Copying and comparing names, 100,000 rounds | 12.7 ms | 9.5 ms | -25% |
+
+- **Pictures and textures stay the same**, down to the last pixel. We compared 28 starts with it and others without it.
+- **Nothing went wrong** in five starts of 90 seconds, with 38,000 pictures drawn as fast as the machine could.
+- **Big battles** should gain the most. Its maker counted [about 7,000 models][accelmodels] in one picture of a battle. At the speed above, that would be 8 ms less for each, of the 33 ms that there are at 30 FPS. He puts the share of this work at [about a fifth][accelshare].
+- **Short stops** should get shorter. Without it, a single new texture takes longer than a whole picture may. With it, other processor cores do that.
+- **Loading** should get faster, because the game [reads its models in pieces of a few bytes][accelread].
+
+What we don't know: how the real game does with it, on the Thor, with its graphics chip, or after an hour. Its maker has tried it on a single PC, and not with other players.
+
+If it goes into the app:
+
+- Our app has to load it itself, because its own loader starts the mod through [`AotR_Launcher.exe`][accelgames]. `tools/made_up_game/start_battle.c` does it in the same way as that loader, and it works.
+- `FileWarm = 0` in its settings. Otherwise, it opens all 63,706 files of the mod once, in the background.
+- A smaller limit than 6 GB for the textures that it keeps (`TextureCacheMB`).
+- Two lines for Box64, `[/bfme2_accel.dll]` and `BOX64_DYNAREC_STRONGMEM=1`. Its two threads rely on writes that arrive in order, as on a PC processor. Arm processors don't promise that. We saw no mistake without these lines, but they cost no time either.
+- Its largest other parts, such as 60 FPS and drawing equal units together, only work with an engine that it knows. 1.1.1 differs from that one in 108 places.
+
+To repeat this with other settings:
+
+```
+gh workflow run speed.yml --ref main -f run=<id of a build's run> -f tries='[]' -f box64='[]' -f starts=4 \
+  -f battles='["groups=400; addon | addon /bfme2_accel.dll:BOX64_DYNAREC_STRONGMEM=1 | addon AOTR_RT=0"]'
+```
+
+That machine has no graphics chip. Mesa draws with the processor there, below the same DXVK as on the Thor. The workflow gets the add-on from its maker's repository and checks it. It is not in ours, and not in the app.
 
 ## Controls
 
@@ -183,7 +222,8 @@ This is a summary of public information, not legal advice.
 [aa143]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L143
 [aa634]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L634
 [aa1313]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L1313
-[accelcrt]: https://github.com/OhadBaehr/bfme2-accelerator/blob/c993d9ac54ad5b5607e5fad1df11bf80a62e4578/src/aotr_fastcrt.inc
+[accelmodels]: https://github.com/OhadBaehr/bfme2-accelerator/blob/c993d9ac54ad5b5607e5fad1df11bf80a62e4578/src/aotr_merge.inc#L2
+[accelread]: https://github.com/OhadBaehr/bfme2-accelerator/blob/c993d9ac54ad5b5607e5fad1df11bf80a62e4578/src/aotr_fdbuf.inc
 [accelgames]: https://github.com/OhadBaehr/bfme2-accelerator/blob/main/src/launcher.cpp#L51
 [accelshare]: https://github.com/OhadBaehr/bfme2-accelerator/blob/c993d9ac54ad5b5607e5fad1df11bf80a62e4578/src/aotr_rt.inc#L9
 [beaconreg]: https://github.com/Dragongamer9/beacon/blob/b6c87e1fa9dc88c7832f1d007e2448f13e112134/crates/beacon-core/src/lib.rs#L774
