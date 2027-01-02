@@ -2,7 +2,7 @@
 """Compares how fast Windows programs run with different settings, on a connected Android device. See "What
 makes the game faster" in docs/DEVELOPMENT.md.
 
-  python3 tools/measure_speed.py app.apk --starter speed.exe --textures textures.exe \
+  python3 tools/measure_speed.py app.apk --starter speed.exe --textures textures.exe --effects effects.exe \
       --try "" --try "BOX64_DYNACACHE=1" --try "box64=folder/box64 preset=CONSERVATIVE"
 
 Each --try is a list of settings, as for try_starts.py: variables for the Windows layer, preset=ID for another
@@ -23,6 +23,7 @@ RESULT = f"{GAME}/measured.txt"
 FIRST_ROUND = ("new_code",)
 
 device.parser.add_argument("--textures", required=True, help="the program from textures.c")
+device.parser.add_argument("--effects", required=True, help="the program from effects.c")
 device.parser.add_argument("--try", action="append", default=[], metavar="SETTINGS", dest="tries")
 device.parser.add_argument("--starts", type=int, default=2, help="how often to start with each")
 
@@ -83,6 +84,7 @@ def measure():
     for name in ("rotwk/game.dat", "rotwk/lotrbfme2ep1.exe"):
         adb("push", options.starter, f"{GAME}/{name}")
     adb("push", options.textures, f"{GAME}/textures.exe")
+    adb("push", options.effects, f"{GAME}/effects.exe")
     shell("settings put secure immersive_mode_confirmations confirmed")
     adb("install", options.apk)
     open_launcher()

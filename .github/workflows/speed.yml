@@ -89,7 +89,7 @@ jobs:
           set -- --try ""
           IFS='|' read -ra list <<< "$TRIES"
           for settings in "${list[@]}"; do set -- "$@" --try "$(echo "$settings" | xargs)"; done
-          python3 tools/measure_speed.py apk/*.apk --starter speed.exe --textures textures.exe --starts "${{ inputs.starts }}" "$@" 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+          python3 tools/measure_speed.py apk/*.apk --starter speed.exe --textures textures.exe --effects effects.exe --starts "${{ inputs.starts }}" "$@" 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
 
       - name: Show the result on the run page
         if: always()

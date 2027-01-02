@@ -8,7 +8,7 @@
  *       -o speed.exe tools/made_up_game/speed.c many_functions.c
  *
  * It writes a line for each test to measured.txt next to the game: its name, and the times of each round in
- * milliseconds. Less is better. At the end it starts textures.exe, for the lines of textures.c.
+ * milliseconds. Less is better. At the end it starts textures.exe and effects.exe, for the lines of these programs.
  */
 #include <math.h>
 #include <stdarg.h>
@@ -478,7 +478,7 @@ static void run_functions(void)
 }
 
 /* Starts another program of ours, and has it write on where we are in the file */
-static void run_textures(const char *name, const char *which)
+static void run_another(const char *program, const char *name, const char *which)
 {
     char command[100], path[200];
     HKEY key;
@@ -486,8 +486,9 @@ static void run_textures(const char *name, const char *which)
     STARTUPINFOA startup = {sizeof startup};
     PROCESS_INFORMATION process;
     /* Wine takes the one from this setting, which goes by the name of the program */
+    sprintf(command, "G:\\%s.exe", program);
     sprintf(path, "G:\\%s.exe", name);
-    CopyFileA("G:\\textures.exe", path, FALSE);
+    CopyFileA(command, path, FALSE);
     sprintf(path, "Software\\Wine\\AppDefaults\\%s.exe\\DllOverrides", name);
     if (!RegCreateKeyExA(HKEY_CURRENT_USER, path, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &key, NULL)) {
         RegSetValueExA(key, "d3dx9_27", 0, REG_SZ, (const BYTE *)which, strlen(which) + 1);
@@ -539,8 +540,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int 
     prepare_file();
     measure("small_reads", read_file);
     fclose(out);
-    run_textures("microsoft", "native");
-    run_textures("wine", "builtin");
+    run_another("textures", "microsoft", "native");
+    run_another("textures", "wine", "builtin");
+    /* Wine's own can't read the description of an effect yet */
+    run_another("effects", "microsoft", "native");
     out = fopen(RESULT ".new", "a");
     fprintf(out, "Done\n");
     fclose(out);
