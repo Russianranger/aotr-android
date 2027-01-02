@@ -19,7 +19,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Box64 translates the game for an Arm processor. We build it ourselves, because one change from a newer
+  # version makes a large difference for this game: see "What makes the game faster" in docs/DEVELOPMENT.md
+  box64:
+    name: Build Box64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Keep it between builds
+        id: kept
+        uses: actions/cache@v5
+        with:
+          path: box64-0.4.4-aotr.tzst
+          key: box64-${{ hashFiles('tools/build_box64.sh', 'tools/box64/*.patch', 'tools/made_up_game/numbers.*') }}
+
+      - name: Build it
+        if: steps.kept.outputs.cache-hit != 'true'
+        env:
+          COMMIT: 2f130fab1d6e1a4ee8a71dc60cfdfcc839ad192a
+        run: |
+          mkdir -p usr/local/bin
+          tools/build_box64.sh usr/local/bin/box64 v0.4.4 x87-integers
+          tar -cf - usr/local/bin/box64 | zstd -q -19 -T0 -o box64-0.4.4-aotr.tzst
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: box64
+          path: box64-0.4.4-aotr.tzst
+          compression-level: 0
+          if-no-files-found: error
+
   build:
+    needs: box64
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -48,6 +81,12 @@ jobs:
         run: |
           pip install zstandard==0.23.0
           python3 tools/prepare_engine.py
+
+      - name: Fetch our Box64
+        uses: actions/download-artifact@v7
+        with:
+          name: box64
+          path: app/box64/assets/box64
 
       - name: Install Android build tools
         run: |
@@ -188,6 +227,7 @@ jobs:
           sudo apt-get install -y -q gcc-mingw-w64-i686 > /dev/null
           i686-w64-mingw32-gcc -O2 -mwindows -static -o starter.exe tools/made_up_game/made_up_game.c -liphlpapi -lws2_32
           i686-w64-mingw32-gcc -O2 -static -o draw.exe tools/made_up_game/draw.c
+          i686-w64-mingw32-gcc -O2 -static -o numbers.exe tools/made_up_game/numbers.c
 
       - name: Fetch the published test build
         env:
@@ -199,7 +239,7 @@ jobs:
       - name: Try the launcher
         run: |
           if [ -f published.apk ]; then update="--published published.apk"; fi
-          python3 tools/try_launcher.py apk/*.apk --starter starter.exe --draw draw.exe --installer installer --slow slow_installer --new new_installer --screens screens $update 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+          python3 tools/try_launcher.py apk/*.apk --starter starter.exe --draw draw.exe --numbers numbers.exe --installer installer --slow slow_installer --new new_installer --screens screens $update 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
 
       - name: Show the result on the run page
         if: always()

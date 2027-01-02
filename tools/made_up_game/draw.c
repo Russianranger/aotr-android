@@ -7,7 +7,7 @@
  *   draw.exe [groups] [seconds]
  *
  * It writes what it finds out to drawn.txt on drive G. tools/try_launcher.py also starts it in place of game.dat.
- * A test machine without a graphics chip may not get far.
+ * A test machine without a graphics chip may not get far. At the end it starts numbers.exe, if that is there.
  */
 #define COBJMACROS
 #define INITGUID
@@ -232,6 +232,16 @@ static void look_at_picture(void)
     IDirect3DSurface9_UnlockRect(copy);
 }
 
+/* Lets the program from numbers.c calculate, and waits for it */
+static void calculate(void)
+{
+    char command[] = "G:\\numbers.exe G:\\numbers.txt";
+    STARTUPINFOA startup = {sizeof startup};
+    PROCESS_INFORMATION process;
+    if (!CreateProcessA(NULL, command, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, "G:\\", &startup, &process)) return;
+    say("Calculating", WaitForSingleObject(process.hProcess, 120000) ? "takes too long" : "done");
+}
+
 int main(int argc, char **argv)
 {
     /* As the game, it is started with "-mod" and a folder */
@@ -247,6 +257,7 @@ int main(int argc, char **argv)
 
     out = fopen("G:\\drawn.txt", "w");
     if (!out) return 1;
+    say("Settings for DXVK", getenv("DXVK_CONFIG") ? getenv("DXVK_CONFIG") : "none");
     library = LoadLibraryA("d3d9.dll");
     create = library ? (void *)GetProcAddress(library, "Direct3DCreate9") : NULL;
     direct3d = create ? create(D3D_SDK_VERSION) : NULL;
@@ -283,6 +294,7 @@ int main(int argc, char **argv)
     fprintf(out, "Milliseconds for each: %.2f\n", (now() - start) / pictures);
     fprintf(out, "Of these, this thread was busy for: %.2f\n", (busy() - start_busy) / pictures);
 end:
+    calculate();
     say("End", "reached");
     fclose(out);
     return 0;

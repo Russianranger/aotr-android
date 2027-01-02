@@ -1,0 +1,41 @@
+fist16 nearest cd7f83ee 41083d34 060e5e8b 5d7d220c
+copy64 nearest eb22d4c3 eb22d4c3
+fist16 down 81b36a94 d0575161 2f184538 0a70912d
+copy64 down 8f0c745b 8f0c745b
+fist16 up 38675ec1 986f86ce 7a238f61 5aa107a5
+copy64 up 3338b5ed 3338b5ed
+fist16 to_zero d572c5cb d572c5cb c5aa981e c13487fc
+copy64 to_zero 70c89ebc 70c89ebc
+fistp16 nearest 879fa973 433998d9 05367e82 5e9ee91a
+fistp16 down d4a5c62a 452d7808 0fd0eaee 4743bf0f
+fistp16 up 6a48b331 ca50db3e 0c5dc810 2317e8d3
+fistp16 to_zero 1972de18 1972de18 d0fe8dfd 6ca3ce37
+fisttp16 nearest c0f5711e c0f5711e f7c51b72 80b678e0
+fisttp16 down fe73137e fe73137e 75f0ab0f 9f34bd72
+fisttp16 up c4f1b5ff c4f1b5ff a985848f bb8b675d
+fisttp16 to_zero 1370379d 1370379d 20b78728 3aacf5a4
+fist32 nearest 4611cae8 eedd694a f8ec7bed e7525e0a
+fist32 down de83bcd7 52e18ecd b64c81d4 79600df8
+fist32 up 24950583 a6f3967d f57a68e6 eaf272c0
+fist32 to_zero 0bb9b005 46f35537 1b863343 1dc2c395
+fistp32 nearest 52c814e5 2763d6fc ed41fd59 d6105fc2
+fistp32 down 403b4ed3 02aa78a5 e8e44d65 8764fff7
+fistp32 up 61a548c0 9157a9ff d9a782bc c1c917b0
+fistp32 to_zero 9bb52eed 8563aef6 15f70c0c 94c04346
+fisttp32 nearest 9ac12d12 dd44a827 d7ca0532 035906d4
+fisttp32 down c298781b 207324f1 453f62fd 2cc7ed37
+fisttp32 up 96e02441 ad4a1edc b59f501a d869c861
+fisttp32 to_zero 550dfad5 fd563f2b 18f9186b 74be1db1
+fistp64 nearest d6c1f02b e627707b 30256246 1f339077
+fistp64 down c4af6028 9f66382c b55e018f 86568fa9
+fistp64 up 8e2e1518 dd46f9c3 45006248 28e28df1
+fistp64 to_zero 489a9f3c 0679d70f 5c5bac2d 82c0884a
+fisttp64 nearest c12ec390 7173cb8f 31f156cb 10000044
+fisttp64 down ef7237bd c95f8727 0b9bc36f 77bf6734
+fisttp64 up 35d150de 4b36cf70 917498a9 4c6ef820
+fisttp64 to_zero 766ec359 1b350340 55047b66 3648e49a
+frndint nearest 146ef942 14755163 ac9bcc8d 17cfe5d9
+frndint down 306eed57 6c5b9332 7095e9f7 cdeeb8d9
+frndint up 6cdd6f80 e7ab3412 397b184e 341e37fc
+frndint to_zero f13cb392 e796c65b 321a0925 a6999993
+Done

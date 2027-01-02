@@ -31,6 +31,9 @@ captures/
 app/engine/
 .engine-cache/
 
+# Our Box64: made by tools/build_box64.sh
+app/box64/
+
 # Editors and systems
 .idea/
 *.iml

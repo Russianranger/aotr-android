@@ -18,20 +18,16 @@ import java.util.List;
  */
 final class SpeedWatch {
     private static final String GAME = "game.dat";
-    private static final int SEARCH_EVERY = 5;
     private static final String GRAPHICS = "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage";
 
     private final ThreadLoad.Meter threads = new ThreadLoad.Meter();
-    private int program = -1, waited = SEARCH_EVERY;
+    private int program = -1;
     private long reads = -1, bytesRead = -1;
     private boolean knowsGraphics = true;
 
     /** Null while the game isn't running. Call this about once a second. */
     SpeedLog.Second look(FrameCounter frames) {
-        if (program < 0 && ++waited >= SEARCH_EVERY) {
-            waited = 0;
-            program = findGame();
-        }
+        if (program < 0) program = findGame();
         if (program < 0) return null;
         SpeedLog.Second second = new SpeedLog.Second();
         long now = System.nanoTime();

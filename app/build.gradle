@@ -45,6 +45,8 @@ android {
         main {
             // Written by tools/prepare_engine.py
             assets.srcDirs += 'engine/assets'
+            // Written by tools/build_box64.sh, on an Arm machine
+            assets.srcDirs += 'box64/assets'
             jniLibs.srcDirs += 'engine/jniLibs'
         }
     }
@@ -72,6 +74,9 @@ tasks.register('checkEngine') {
     doLast {
         if (!file('engine/assets/rootfs.tzst').exists()) {
             throw new GradleException('Run "python3 tools/prepare_engine.py" first: it fetches the Windows layer.')
+        }
+        if (!file('box64/assets/box64').list()?.any { it.endsWith('.tzst') }) {
+            throw new GradleException('Our Box64 is missing in app/box64/assets/box64: see "Building" in docs/DEVELOPMENT.md.')
         }
     }
 }

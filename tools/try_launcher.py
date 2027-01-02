@@ -15,11 +15,14 @@ It uninstalls the app first, so don't run it on a device that holds your saved g
 import argparse
 import base64
 import functools
+import hashlib
 import http.server
+import io
 import json
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -38,6 +41,7 @@ parser = argparse.ArgumentParser(description="Tries the launcher on a connected 
 parser.add_argument("apk")
 parser.add_argument("--starter", help="the compiled stand-in for the game")
 parser.add_argument("--draw", help="the compiled program that draws like the game")
+parser.add_argument("--numbers", help="the compiled program that calculates with many numbers")
 parser.add_argument("--installer", help="a folder with the stand-in for the mod's installer")
 parser.add_argument("--slow", help="a folder with a second one, which takes a while")
 parser.add_argument("--new", help="a folder with a third one, which puts game.dat somewhere else like the real one since version 10.1")
@@ -736,27 +740,38 @@ def session_file(kind):
     return shell(f"run-as {APP} sh -c 'cat $(ls files/sessions/*.{kind} | tail -1)'", check=False)
 
 
+def our_box64():
+    """The check number of the Box64 that we build ourselves, as it is in the app's file."""
+    with zipfile.ZipFile(options.apk) as apk:
+        name = next(name for name in apk.namelist() if re.fullmatch(r"assets/box64/box64-.*-aotr\.tzst", name))
+        unpacked = subprocess.run(["zstd", "-dc"], input=apk.read(name), capture_output=True, check=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(unpacked)) as files:
+        return hashlib.sha256(files.extractfile("usr/local/bin/box64").read()).hexdigest()
+
+
 def try_drawing():
-    """Has another program draw with Direct3D in place of the game. This machine has no graphics chip, so that may not
-    get far. But before that, DXVK says which settings it got, and the app looks at the program each second."""
-    shell(f"rm -f {GAME}/drawn.txt; mv {GAME}/rotwk/game.dat {GAME}/game.kept")
+    """Has another program draw with Direct3D in place of the game, and then calculate. This machine has no graphics
+    chip, so the drawing doesn't get far. But the program sees which settings DXVK gets."""
+    shell(f"rm -f {GAME}/drawn.txt {GAME}/numbers.txt; mv {GAME}/rotwk/game.dat {GAME}/game.kept")
     adb("push", options.draw, f"{GAME}/rotwk/game.dat")
+    adb("push", options.numbers, f"{GAME}/numbers.exe")
     open_launcher()
     find("Ready to play", 30)
     tap("Play")
     wait_for(lambda: "End" in dict(seen_by_windows("drawn.txt")), 180)
     shot("13_drawing")
     drawn = dict(seen_by_windows("drawn.txt"))
-    print("      " + ", ".join(f"{name}: {value}" for name, value in drawn.items()))
+    print("      " + "\n      ".join(f"{name}: {value}" for name, value in drawn.items()))
+    # Without this, the game gets very slow when it reads back what it has drawn
+    check("DXVK gets the setting for this game", drawn.get("Settings for DXVK") == "d3d9.cachedDynamicBuffers = True", drawn)
+    used = shell(f"run-as {APP} sha256sum files/rootfs/usr/local/bin/box64", check=False).split()
+    check("The game runs with our own Box64", used and used[0] == our_box64(), used)
+    wanted = (Path(__file__).parent / "made_up_game/numbers.txt").read_text().splitlines()
+    numbers = shell(f"cat {GAME}/numbers.txt", check=False).splitlines()
+    check("Box64 calculates like a PC", numbers == wanted, [line for line in numbers if line not in wanted][:20] or numbers[:5])
     check("The launcher comes back after drawing", find("Ready to play", 90) is not None, current_screen())
-    log, speed = session_file("txt"), session_file("speed")
+    log = session_file("txt")
     print("      " + "\n      ".join(line for line in log.splitlines() if re.search(r"DXVK|Driver|Memory Type|FPS|Effective|d3d9\.|err:", line)))
-    print("      " + "\n      ".join(speed.splitlines()[:30]))
-    version = re.search(r"DXVK: v(\d+)\.(\d+)", log)
-    if check("DXVK draws for the game", version, log[-3000:]) and int(version[1]) > 1:
-        # Without this, the game gets very slow when it reads back what it has drawn
-        check("DXVK gets the setting for this game", "d3d9.cachedDynamicBuffers = True" in log.partition("Effective configuration")[2], log[-3000:])
-    check("The log follows the game each second", len(re.findall(r"^\d\d:\d\d:\d\d( \S+){10}$", speed, re.M)) >= 3, speed[:1500])
     shell(f"mv {GAME}/game.kept {GAME}/rotwk/game.dat")
 
 
@@ -960,6 +975,10 @@ def try_session(installed):
         check("The touchpad on the second screen moves the pointer", start != end, f"{start} to {end}")
         reacts("A tap on the touchpad clicks", lambda: shell(f"input -d {second} tap 500 400"), ("Mouse", "left button"))
         reacts("The controller still plays afterwards", lambda: press("Y"), key(81))
+
+    speed = re.findall(r"^\d\d:\d\d:\d\d(?: \S+){10}$", session_file("speed"), re.M)
+    print("      " + "\n      ".join(speed[:3] + speed[-3:]))
+    check("The log follows the game each second", len(speed) >= 30, session_file("speed")[:1500])
 
     # Leaving with the controller only
     press("SELECT")

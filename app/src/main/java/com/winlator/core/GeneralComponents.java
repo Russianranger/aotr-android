@@ -126,7 +126,7 @@ public abstract class GeneralComponents {
 
         switch (type) {
             case BOX64:
-                items = new String[]{DefaultVersion.BOX64};
+                items = new String[]{DefaultVersion.BOX64, DefaultVersion.WINLATOR_BOX64};
                 break;
             case TURNIP:
                 items = new String[]{DefaultVersion.TURNIP};

@@ -5,7 +5,8 @@ import com.winlator.container.GraphicsDrivers;
 import java.util.Locale;
 
 public abstract class DefaultVersion {
-    public static final String BOX64 = "0.4.4";
+    public static final String BOX64 = "0.4.4-aotr"; // AotR: the same version with one change, which makes the game faster
+    public static final String WINLATOR_BOX64 = "0.4.4"; // AotR: the one that comes with Winlator, still there to choose
     public static final String TURNIP = "26.2.0";
     public static final String VORTEK = "3.0";
     public static final String ZINK = "22.2.5";
