@@ -299,6 +299,8 @@ game.dat 902: 1a4770*31 163310*29 ...
 msvcr71.dll 40: 9f20(strncmp)*12 ... called from 5a1b2c*9 ...
 ```
 
+`python3 tools/read_measured.py <log>` sums it up, for the whole game or from one minute to another. To read it by hand:
+
 - `1a4770*31` means that the thread was at this place in `game.dat` 31 times. Places count from the start of the file in memory, in steps of 16 bytes. Add 400000 for the address in most tools.
 - After "called from" is the place in `game.dat` that called the library.
 - The times are in UTC. Compare them with the speed of every second, which is in the device's time.
