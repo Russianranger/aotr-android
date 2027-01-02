@@ -126,6 +126,10 @@
                 style="@style/LauncherRow"
                 android:visibility="gone" />
 
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/launcher_accelerator"
+                style="@style/LauncherRow" />
+
             <Button
                 android:id="@+id/launcher_choose"
                 style="@style/LauncherRow"

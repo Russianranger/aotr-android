@@ -126,7 +126,8 @@ public final class SessionLog {
         add(new SimpleDateFormat("EEEE d MMMM yyyy, Z", Locale.ENGLISH).format(now) + ", version " + LogExport.getVersion(context));
         add("Starting " + getTitle(activity.getIntent()));
         LauncherSettings settings = new LauncherSettings(context);
-        add("Offline " + settings.isOffline() + ", FPS counter " + settings.isShowFps() + ", second screen " + settings.isSecondScreen());
+        add("Offline " + settings.isOffline() + ", FPS counter " + settings.isShowFps() + ", second screen " + settings.isSecondScreen()
+            + ", BFME2 Accelerator " + settings.isAccelerated());
         Container container = activity.getContainer();
         if (container != null) describe(container);
         countsFps = container != null && container.getHUDMode() != FrameRating.Mode.DISABLED.ordinal();

@@ -15,6 +15,7 @@ final class LauncherSettings {
     private static final String OFFLINE = "offline";
     private static final String SHOW_FPS = "show_fps";
     private static final String SECOND_SCREEN = "second_screen";
+    private static final String ACCELERATED = "accelerated";
     private static final String MEASURING = "measuring";
     private static final String DOWNLOAD = "download";
     private static final String INSTALLER = "installer";
@@ -59,6 +60,15 @@ final class LauncherSettings {
 
     void setSecondScreen(boolean enabled) {
         preferences.edit().putBoolean(SECOND_SCREEN, enabled).apply();
+    }
+
+    /** Whether the game runs with the BFME2 Accelerator. */
+    boolean isAccelerated() {
+        return preferences.getBoolean(ACCELERATED, false);
+    }
+
+    void setAccelerated(boolean accelerated) {
+        preferences.edit().putBoolean(ACCELERATED, accelerated).apply();
     }
 
     /** Whether the next game notes what keeps it busy, for the log. */

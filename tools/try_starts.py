@@ -36,12 +36,18 @@ def write_app_file(path, text):
     shell(f"chmod 644 /data/local/tmp/file; run-as {APP} cp /data/local/tmp/file {path}")
 
 
+def change_preferences(name, *entries):
+    """Puts entries into a file with settings of the app, which must not run at that time."""
+    path = f"shared_prefs/{name}.xml"
+    names = [re.search('name="[^"]*"', entry)[0] for entry in entries]
+    kept = [line for line in (app_file(path) or "").splitlines()
+            if re.search("<(boolean|string|int|float|long) ", line) and not any(name in line for name in names)]
+    write_app_file(path, "<map>\n" + "\n".join(kept + list(entries)) + "\n</map>")
+
+
 def turn_on_log(channels):
-    path = f"shared_prefs/{APP}_preferences.xml"
-    lines = [line for line in (app_file(path) or "").splitlines() if re.search("<(boolean|string|int|float|long) ", line)]
-    lines += [f'<boolean name="{name}" value="true" />' for name in ("enable_wine_debug", "save_logs_to_file")]
-    lines.append(f'<string name="wine_debug_channels">{channels}</string>')
-    write_app_file(path, "<map>\n" + "\n".join(lines) + "\n</map>")
+    change_preferences(f"{APP}_preferences", '<boolean name="enable_wine_debug" value="true" />',
+                       '<boolean name="save_logs_to_file" value="true" />', f'<string name="wine_debug_channels">{channels}</string>')
 
 
 def keep_settings():

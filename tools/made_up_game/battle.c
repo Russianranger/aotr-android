@@ -7,7 +7,7 @@
  *   tools/made_up_game/build_battle.sh <folder>
  *   game.dat [-mod <folder>] <groups of three units> <rounds of calculations> <seconds> [addon]
  *
- * It writes what it finds out to battle.txt on drive G. With "addon", it waits until start_battle.c has loaded that.
+ * It writes what it finds out to battle.txt on drive G. With "addon", it waits until our app has loaded that.
  */
 #define COBJMACROS
 #define INITGUID

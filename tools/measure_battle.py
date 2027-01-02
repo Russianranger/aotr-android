@@ -1,39 +1,37 @@
 #!/usr/bin/env python3
-"""Runs the made-up battle on a connected Android device, without and with an add-on for the game, and compares
-how the pictures look and how long they take. See "The BFME2 Accelerator" in docs/RESEARCH.md.
+"""Runs the made-up battle on a connected Android device, without and with the BFME2 Accelerator, and compares how
+the pictures look and how long they take. See "The BFME2 Accelerator" in docs/RESEARCH.md.
 
-  python3 tools/measure_battle.py app.apk --battle folder --addon folder \\
-      --try "" --try "addon" --try "addon /bfme2_accel.dll:BOX64_DYNAREC_STRONGMEM=1"
+  python3 tools/measure_battle.py app.apk --battle folder --try "" --try "addon" --try "addon addon.TextureCache=0"
 
-Each --try is a list of settings: see use_settings in try_starts.py. Besides, "addon" loads the add-on,
-addon.NAME=VALUE changes a line in its file with settings, and groups=, rounds= and seconds= are for battle.c.
-The first one is what the others are compared with. With --processor, the processor does the work of a graphics
-chip, for machines that have none: it takes Ubuntu's package mesa-vulkan-drivers from this computer, which has to
-be an Arm one. Like try_launcher.py, this erases the app's data and its game folder.
+Each --try is a list of settings: see use_settings in try_starts.py. Besides, "addon" turns on the launcher's
+switch for the add-on, addon.NAME=VALUE changes one of the add-on's settings, and groups=, rounds= and seconds= are
+for battle.c. The first one is what the others are compared with. With --processor, the processor does the work of a
+graphics chip, for machines that have none: it takes Ubuntu's package mesa-vulkan-drivers from this computer, which
+has to be an Arm one. Like try_launcher.py, this erases the app's data and its game folder.
 """
 import json
 import os
 import re
 import statistics
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 
 import try_launcher as device
-from try_launcher import APP, GAME, adb, check, current_screen, find, open_launcher, options, shell, shot, tap, wait_for
-from try_starts import keep_settings, use_settings, write_app_file
+from try_launcher import APP, GAME, HELPER, adb, app_file, check, current_screen, find, open_launcher, options, shell, shot, tap, wait_for, write_to_game
+from try_starts import change_preferences, keep_settings, use_settings, write_app_file
 
 LIBRARIES = "files/rootfs/usr/lib"
 RESULT = f"{GAME}/battle.txt"
-ADDON_LOG = f"{GAME}/addon/bfme2_accel.log"
+ADDON_LOG = f"{HELPER}/bfme2_accel.log"
+BOX64_LOG = "files/box64-%pid.txt"
 # Lines of the result that have to be the same each time
 LOOKS = ("Pictures look like", "The textures look like", "At the end")
 # Those of the add-on's log that say that something went wrong
 TROUBLE = r"WARNING|fault|crash|exception|revert|mismatch|differ|report this|failed|SKIPPED"
 
 device.parser.add_argument("--battle", required=True, help="a folder made by build_battle.sh, with d3d9.dll from DXVK")
-device.parser.add_argument("--addon", help="a folder with bfme2_accel.dll and bfme2_accel.ini")
 device.parser.add_argument("--try", action="append", default=[], metavar="SETTINGS", dest="tries")
 device.parser.add_argument("--always", default="", metavar="SETTINGS", help="settings for all of them")
 device.parser.add_argument("--starts", type=int, default=3, help="how often to start with each")
@@ -82,10 +80,11 @@ def what_it_does():
             time.sleep(0.5)
 
 
-def write_to_game(path, text):
-    file = Path(tempfile.mkdtemp()) / "file"
-    file.write_text(text, newline="\r\n")
-    adb("push", str(file), f"{GAME}/{path}")
+def what_box64_knows():
+    """The libraries of Windows programs that Box64 recognizes. Only for those, it can have settings of their own."""
+    files = BOX64_LOG.replace("%pid", "*")
+    print(shell(f"run-as {APP} sh -c 'ls -l {files}; grep -h -o -E \"(Mapping of|Applied|Ignoring Mapping).*\" {files} | cut -c1-220 | sort | uniq -c | sort -rn | head -90; "
+                f"for f in $(ls -S {files} | head -2); do head -c 1500 $f; echo; tail -c 1500 $f; done; rm {files}'", check=False), flush=True)
 
 
 def prepare(original, settings, always):
@@ -96,21 +95,14 @@ def prepare(original, settings, always):
     use_settings(original, " ".join(word for word in words if word not in own))
     battle.update(word.split("=") for word in own if word.split("=")[0] in battle)
     with_addon = "addon" in own
-    write_to_game("battle.cfg", " ".join(battle.values()) + (" addon\nG:\\addon\\bfme2_accel.dll\n" if with_addon else "\n"))
-    if with_addon:
-        text = (Path(options.addon) / "bfme2_accel.ini").read_text()
-        # It opens every file of the game once, to have them ready: the made-up game has none
-        for change in ["addon.FileWarm=0"] + [word for word in own if word.startswith("addon.")]:
-            name, value = change[len("addon."):].split("=", 1)
-            text, count = re.subn(rf"(?m)^{name} *=.*$", f"{name} = {value}", text)
-            if count != 1:
-                raise RuntimeError(f"The add-on has no setting {name}")
-        write_to_game("addon/bfme2_accel.ini", text)
+    change_preferences("launcher", f'<boolean name="accelerated" value="{str(with_addon).lower()}" />')
+    write_to_game("battle.cfg", "\n".join([" ".join(battle.values()) + (" addon" if with_addon else "")]
+                                          + [word[len("addon."):] for word in own if word.startswith("addon.")]) + "\n")
     return settings or "our settings", 90 + 2 * float(battle["seconds"])
 
 
 def start(patience):
-    shell(f"rm -rf {RESULT} {GAME}/battle.new {ADDON_LOG} {GAME}/addon/texcache")
+    shell(f"rm -f {RESULT} {GAME}/battle.new; run-as {APP} rm -rf cache/textures")
     open_launcher()
     find("Ready to play", 40)
     tap("Play")
@@ -137,12 +129,10 @@ def numbers(text):
 
 def measure():
     adb("uninstall", APP, check=False)
-    shell(f"rm -rf {GAME}; mkdir -p {GAME}/aotr {GAME}/bfme2 {GAME}/rotwk {GAME}/addon")
+    shell(f"rm -rf {GAME}; mkdir -p {GAME}/aotr {GAME}/bfme2 {GAME}/rotwk")
     shell(f"echo mod > {GAME}/aotr/mod.big; echo art > {GAME}/bfme2/art.big")
     for file in Path(options.battle).iterdir():
         adb("push", str(file), f"{GAME}/rotwk/{file.name}")
-    if options.addon:
-        adb("push", str(Path(options.addon) / "bfme2_accel.dll"), f"{GAME}/addon/bfme2_accel.dll")
     write_to_game("battle.cfg", "1 0 1\n")
     shell("settings put secure immersive_mode_confirmations confirmed")
     adb("install", options.apk)
@@ -165,14 +155,12 @@ def measure():
         results[title] = []
         for number in range(1, options.starts + 1):
             text = start(patience)
-            log = shell(f"cat {ADDON_LOG} 2>/dev/null", check=False).replace("\r", "") if "addon" in settings.split() else ""
+            log = (app_file(ADDON_LOG) or "") if "addon" in settings.split() else ""
             print(f"\n== {title}, start {number}", flush=True)
             if number == 1:
                 print(text + "\n".join(line[:260] for line in log.splitlines()), flush=True)
-                if "BOX64_TRACE_FILE=" in settings:
-                    # With BOX64_DYNAREC_LOG=1, it names the libraries for which Box64 can have settings of their own
-                    print(shell(f"run-as {APP} sh -c 'for f in $(grep -l game.dat files/box64-*.txt); do echo $f; grep -h -E \"Mapping of|Mapping \" $f | cut -c1-260 | tail -80; done; rm files/box64-*.txt'",
-                                check=False), flush=True)
+                if "BOX64_TRACE_FILE=" in always + settings:
+                    what_box64_knows()
             else:
                 print("\n".join(line[:400] for line in log.splitlines() if re.search(TROUBLE, line)), flush=True)
             if "End: reached" in text:

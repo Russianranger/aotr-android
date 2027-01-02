@@ -8,10 +8,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.aotr.launcher.core.EngineBuild;
 import com.aotr.launcher.core.GameDrive;
 import com.aotr.launcher.core.GameRegistry;
+import com.aotr.launcher.core.HelperCommand;
 import com.aotr.launcher.core.InstallPlan;
 import com.aotr.launcher.core.InstallScript;
 import com.aotr.launcher.core.LetterCase;
-import com.aotr.launcher.core.MeasureCommand;
 import com.aotr.launcher.core.OptionsIni;
 import com.aotr.launcher.core.RegistryValue;
 import com.aotr.launcher.core.StartCommand;
@@ -47,7 +47,6 @@ final class GameSetup {
     private static final String TITLE = "Age of the Ring";
     private static final String INSTALL_TITLE = "Install Age of the Ring";
     private static final String UPDATE_TITLE = "Update Age of the Ring";
-    private static final String MEASURE_TITLE = "Measure Age of the Ring";
     /** Marks the container (a Windows installation) that belongs to the launcher, with the version of its settings. */
     private static final String OWN_CONTAINER = "aotrLauncher";
     private static final String SETTINGS_VERSION = "2";
@@ -73,7 +72,10 @@ final class GameSetup {
         configure(onPrepared, (container) -> {
             prepareGame(container, gameRoot);
             File shortcut = writeShortcut(container, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS, null);
-            return settings.isMeasuring() ? measure(container, shortcut) : shortcut;
+            boolean accelerate = settings.isAccelerated(), measure = settings.isMeasuring();
+            // Only this time, because it costs a little speed
+            settings.setMeasuring(false);
+            return accelerate || measure ? useHelper(container, shortcut, accelerate, measure) : shortcut;
         });
     }
 
@@ -89,15 +91,30 @@ final class GameSetup {
         });
     }
 
-    /** Has our own program start the game and note what keeps it busy. Only this time, because it costs a little speed. */
-    private File measure(Container container, File shortcut) {
-        settings.setMeasuring(false);
-        File folder = getMeasureFolder(container), file = new File(shortcut.getParentFile(), MEASURE_TITLE + ".desktop");
-        FileUtils.delete(folder);
+    /** Has our own Windows program start the game, see {@link HelperCommand}. */
+    private File useHelper(Container container, File shortcut, boolean accelerate, boolean measure) {
+        File folder = getHelperFolder(container);
         folder.mkdirs();
-        if (!TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "measure.tzst", folder)) return shortcut;
-        FileUtils.writeString(file, MeasureCommand.shortcut(MEASURE_TITLE, FileUtils.readString(shortcut)));
+        if (!TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "helper.tzst", folder)) return shortcut;
+        if (accelerate) prepareAddon(container, folder);
+        String title = (measure ? "Measure " : "") + TITLE + (accelerate ? " with the BFME2 Accelerator" : "");
+        File file = new File(shortcut.getParentFile(), title + ".desktop");
+        FileUtils.writeString(file, HelperCommand.shortcut(title, FileUtils.readString(shortcut), accelerate, measure));
         return file;
+    }
+
+    /** What the BFME2 Accelerator needs on a device like this: see "The BFME2 Accelerator" in docs/DEVELOPMENT.md. */
+    private void prepareAddon(Container container, File folder) {
+        // It would only add to the log of the last time
+        new File(folder, HelperCommand.ADDON_LOG).delete();
+        // In the app's cache, so that Android can clear it when it runs out of space
+        File textures = new File(activity.getCacheDir(), "textures");
+        textures.mkdirs();
+        FileUtils.symlink(textures, new File(folder, HelperCommand.ADDON_TEXTURES));
+        // Box64 reads this file in addition to Winlator's. Somebody may have put one of their own there
+        File box64 = new File(container.getRootDir(), ".box64rc"), ours = new File(folder, "box64rc");
+        String firstLine = FileUtils.readString(ours).split("\n")[0];
+        if (!box64.isFile() || FileUtils.readString(box64).startsWith(firstLine)) FileUtils.copy(ours, box64);
     }
 
     private void prepareGame(Container container, File gameRoot) {
@@ -175,9 +192,12 @@ final class GameSetup {
         return new File(container.getRootDir(), ".wine/drive_c/" + InstallScript.FOLDER);
     }
 
-    /** Where {@link MeasureCommand#RESULT} is, if the game was measured before. */
-    static File getMeasureFolder(Container container) {
-        return new File(container.getRootDir(), ".wine/drive_c/" + MeasureCommand.FOLDER);
+    /** Where our own Windows program is, and what it noted when it ran last. */
+    static File getHelperFolder(Container container) {
+        File folder = new File(container.getRootDir(), ".wine/drive_c/" + HelperCommand.FOLDER);
+        // The name in test builds 81 to 83, which could only measure
+        new File(folder.getParentFile(), "aotr-measure").renameTo(folder);
+        return folder;
     }
 
     /** Puts a script in its folder on drive C, and clears away the results of the last one. */

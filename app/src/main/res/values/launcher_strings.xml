@@ -29,6 +29,8 @@
     <string name="launcher_fps_hint">A small counter while you play</string>
     <string name="launcher_second_screen">Touchpad on the second screen</string>
     <string name="launcher_second_screen_hint">Moves the pointer, with buttons for common keys</string>
+    <string name="launcher_accelerator">BFME2 Accelerator</string>
+    <string name="launcher_accelerator_hint">Add-on for faster battles. Turn it off if the game crashes, and to play online</string>
     <string name="launcher_measure">Measure the next game</string>
     <string name="launcher_measure_hint">Notes what keeps it busy, for the log. A little slower</string>
 

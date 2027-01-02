@@ -33,6 +33,7 @@ from pathlib import Path
 APP = "com.aotr.app"
 HOME = "files/rootfs/home/xuser-1"
 USER = HOME + "/.wine/drive_c/users/xuser"
+HELPER = HOME + "/.wine/drive_c/aotr-helper"
 GAME = "/sdcard/Games/AotR"
 NEW_GAME = "/sdcard/Age of the Ring"
 INSTALL_LOG = "/sdcard/Documents/AotR Android/install-log.txt"
@@ -42,6 +43,7 @@ parser.add_argument("apk")
 parser.add_argument("--starter", help="the compiled stand-in for the game")
 parser.add_argument("--draw", help="the compiled program that draws like the game")
 parser.add_argument("--numbers", help="the compiled program that calculates with many numbers")
+parser.add_argument("--battle", help="a folder with the made-up battle, from build_battle.sh")
 parser.add_argument("--installer", help="a folder with the stand-in for the mod's installer")
 parser.add_argument("--slow", help="a folder with a second one, which takes a while")
 parser.add_argument("--new", help="a folder with a third one, which puts game.dat somewhere else like the real one since version 10.1")
@@ -65,6 +67,13 @@ def app_file(path):
     """A file in the app's private folder, or None. Works because development builds allow run-as."""
     out = shell(f"run-as {APP} sh -c 'cat \"{path}\" 2>/dev/null || echo __MISSING__'", check=False)
     return None if "__MISSING__" in out else out.replace("\r\n", "\n")
+
+
+def write_to_game(name, text):
+    """Puts a text file into the game's folder, with the line ends of Windows."""
+    file = Path(tempfile.mkdtemp()) / "file"
+    file.write_text(text, newline="\r\n")
+    adb("push", str(file), f"{GAME}/{name}")
 
 
 def setting(name):
@@ -549,7 +558,7 @@ def try_launcher():
     for _ in range(10):
         press("DOWN")
         seen.append(focused())
-    rows = ["Play offline", "Show FPS", "Choose the game folder", "Import a ZIP", "Download from a link",
+    rows = ["Play offline", "Show FPS", "BFME2 Accelerator", "Choose the game folder", "Import a ZIP", "Download from a link",
             "Controller layout", "Winlator settings", "Measure the next game"]
     check("The D-pad reaches every row", seen[:len(rows)] == rows, seen)
     shot("2_last_row")
@@ -664,6 +673,8 @@ def try_launcher():
         start_repeatedly(5)
         if options.draw:
             try_drawing()
+        if options.battle:
+            try_accelerator()
         if installed:
             try_updating()
         try_export(installed)
@@ -775,7 +786,7 @@ def try_drawing():
     check("Box64 calculates like a PC", numbers == wanted, [line for line in numbers if line not in wanted][:20] or numbers[:5])
     check("The launcher comes back after drawing", find("Ready to play", 90) is not None, current_screen())
     # It looked where the program is while that worked at a place that it wrote down
-    measured = app_file(f"{HOME}/.wine/drive_c/aotr-measure/measured.txt") or ""
+    measured = app_file(f"{HELPER}/measured.txt") or ""
     print("      " + "\n      ".join(line[:200] for line in measured.splitlines()))
     place = int(drawn.get("Working at", "0"), 16)
     times = [(int(at, 16) - place, int(count)) for line in measured.splitlines() if line.startswith("game.dat")
@@ -786,6 +797,43 @@ def try_drawing():
     log = session_file("txt")
     print("      " + "\n      ".join(line for line in log.splitlines() if re.search(r"DXVK|Driver|Memory Type|FPS|Effective|d3d9\.|err:", line)))
     shell(f"mv {GAME}/game.kept {GAME}/rotwk/game.dat")
+
+
+def try_accelerator():
+    """Has the made-up battle run with the BFME2 Accelerator. This machine has no graphics chip, so the battle is over
+    when it wants to draw. But before that, it does what the game does while it loads."""
+    check("The BFME2 Accelerator is off at first", setting("accelerated") != "true" and app_file(f"{HELPER}/bfme2_accel.log") is None
+          and "BFME2 Accelerator false" in session_file("txt"), setting("accelerated"))
+    shell(f"rm -f {GAME}/battle.txt; mkdir {GAME}/kept; mv {GAME}/rotwk/* {GAME}/kept/")
+    for file in Path(options.battle).iterdir():
+        adb("push", str(file), f"{GAME}/rotwk/{file.name}")
+    write_to_game("battle.cfg", "1 0 1 addon\n")
+    open_launcher()
+    find("Ready to play", 30)
+    press("RIGHT")
+    choose("BFME2 Accelerator")
+    check("A turns on the BFME2 Accelerator", setting("accelerated") == "true", f"{focused()}, {setting('accelerated')}")
+    shot("13_accelerator")
+    # Both at once, because they share a program
+    choose("Measure the next game")
+    tap("Play")
+    seen = wait_for(lambda: dict(seen_by_windows("battle.txt")), 180) or {}
+    check("The launcher comes back after the battle", find("Ready to play", 90) is not None, current_screen())
+    print("      " + "\n      ".join(f"{name}: {value}" for name, value in seen_by_windows("battle.txt")))
+    check("The add-on is in the game", seen.get("Add-on") == "loaded", seen)
+    notes, log = app_file(f"{HELPER}/helper.txt") or "", app_file(f"{HELPER}/bfme2_accel.log") or ""
+    print("      " + "\n      ".join(line[:250] for line in (notes + log).splitlines()))
+    check("Our program says how it went", "has 3 of 3 libraries" in notes and "The add-on is in the game" in notes and "The game ended with" in notes, notes)
+    check("The add-on uses what doesn't depend on the version of the game", "Only the parts that do not depend on a build" in log and "live" in log, log[:1500])
+    check("The add-on has our settings", "of at most 1000 MB) in C:\\aotr-helper\\texcache" in log and "FileWarm = 0" in log, log[-1500:])
+    textures = shell(f"run-as {APP} sh -c 'readlink {HELPER}/texcache; ls -d cache/textures'", check=False).split()
+    check("Its textures go to the app's cache", len(textures) == 2 and textures[0].endswith(f"{APP}/cache/textures"), textures)
+    check("Box64 gets the setting for it", "[/bfme2_accel.dll]" in (app_file(f"{HOME}/.box64rc") or ""), app_file(f"{HOME}/.box64rc"))
+    check("Measuring works at the same time", " looks, busy " in (app_file(f"{HELPER}/measured.txt") or ""), app_file(f"{HELPER}/measured.txt"))
+    press("RIGHT")
+    choose("BFME2 Accelerator")
+    check("A turns it off again", setting("accelerated") == "false", f"{focused()}, {setting('accelerated')}")
+    shell(f"rm {GAME}/rotwk/*; mv {GAME}/kept/* {GAME}/rotwk/; rmdir {GAME}/kept")
 
 
 def try_updating():
@@ -893,6 +941,11 @@ def try_export(installed):
     check("It says how fast the processor may run", re.search(r"^Processor: .* MHz, now allowed( -?\d+)+$", parts.get("Device", ""), re.M), parts.get("Device", ""))
     check("It has the game second by second", "--- The game second by second" in text, list(parts))
     check("It has what kept the game busy", " looks, busy " in parts.get("What kept the game busy", ""), parts.get("What kept the game busy"))
+    if options.battle:
+        addon = parts.get("BFME2 Accelerator", "")
+        check("It has the log of the BFME2 Accelerator", "The add-on is in the game" in addon and "BFME2 Accelerator loaded" in addon, addon[:1500])
+        check("The last session was without it", "Starting Age of the Ring\n" in parts.get("Last session", "")
+              and "BFME2 Accelerator false" in parts.get("Last session", ""), parts.get("Last session", "")[:800])
     if installed:
         check("It has the session before that", "Starting Update Age of the Ring" in parts.get("Earlier session 1", "")
               and "The session ended" in parts.get("Earlier session 1", ""), parts.get("Earlier session 1"))

@@ -23,9 +23,9 @@ import com.aotr.launcher.core.CappedLog;
 import com.aotr.launcher.core.EngineBuild;
 import com.aotr.launcher.core.GameFolder;
 import com.aotr.launcher.core.GameRegistry;
+import com.aotr.launcher.core.HelperCommand;
 import com.aotr.launcher.core.InstallPlan;
 import com.aotr.launcher.core.LogReport;
-import com.aotr.launcher.core.MeasureCommand;
 import com.aotr.launcher.core.SpeedLog;
 import com.aotr.launcher.core.Unpacking;
 import com.aotr.launcher.core.UpdateScript;
@@ -60,6 +60,7 @@ final class LogExport {
     private static final int LONGEST_FILE = 64 << 10;
     private static final int LONGEST_ANDROID_LOG = 200 << 10;
     private static final int LONGEST_MEASUREMENT = 500 << 10;
+    private static final int LONGEST_ADDON_LOG = 200 << 10;
     private static final int MOST_FILES = 8;
     private static final int MOST_LISTED = 20;
     private static final String[] PROGRAMS = {"AotR_Launcher.exe", "rotwk/lotrbfme2ep1.exe", "rotwk/game.dat"};
@@ -88,7 +89,10 @@ final class LogExport {
             File session = sessions.get(i);
             add(report, i == 0 ? "Last session" : "Earlier session " + i, (part) -> addSession(session, part));
         }
-        if (container != null) add(report, "What kept the game busy", (part) -> addMeasured(container, part));
+        if (container != null) {
+            add(report, "What kept the game busy", (part) -> addMeasured(container, part));
+            add(report, "BFME2 Accelerator", (part) -> addAddon(container, part));
+        }
         add(report, "Last installation", (part) -> part.file(UnpackService.getLogFile(), LONGEST_FILE));
         if (container != null) add(report, "Last update", (part) -> addUpdate(container, part));
         add(report, "Logs of the game and its launcher", (part) -> addGameLogs(settings, container, part));
@@ -205,11 +209,7 @@ final class LogExport {
             return;
         }
         report.line("Started", new Date(script.lastModified()));
-        for (String name : new String[]{UpdateScript.RESULT, UpdateScript.LOG}) {
-            File file = new File(folder, name);
-            if (file.isFile()) report.line("--- " + name + ", " + new Date(file.lastModified())).file(file, LONGEST_FILE);
-            else report.line("--- " + name + ": not there");
-        }
+        for (String name : new String[]{UpdateScript.RESULT, UpdateScript.LOG}) addFile(new File(folder, name), LONGEST_FILE, report);
     }
 
     private static void addSession(File session, LogReport report) {
@@ -220,9 +220,21 @@ final class LogExport {
 
     /** From the last time that the player had the game measured, see measure.c. */
     private static void addMeasured(Container container, LogReport report) {
-        File file = new File(GameSetup.getMeasureFolder(container), MeasureCommand.RESULT);
+        File file = new File(GameSetup.getHelperFolder(container), HelperCommand.MEASURED);
         if (file.isFile()) report.line("Until", new Date(file.lastModified())).file(file, LONGEST_MEASUREMENT);
         else report.line("(not measured)");
+    }
+
+    /** What our own Windows program did last, and the add-on's log from the last time that it was on. */
+    private static void addAddon(Container container, LogReport report) {
+        File folder = GameSetup.getHelperFolder(container);
+        addFile(new File(folder, HelperCommand.NOTES), LONGEST_FILE, report);
+        addFile(new File(folder, HelperCommand.ADDON_LOG), LONGEST_ADDON_LOG, report);
+    }
+
+    private static void addFile(File file, int most, LogReport report) {
+        if (file.isFile()) report.line("--- " + file.getName() + ", " + new Date(file.lastModified())).file(file, most);
+        else report.line("--- " + file.getName() + ": not there");
     }
 
     private static void addGameLogs(LauncherSettings settings, Container container, LogReport report) {

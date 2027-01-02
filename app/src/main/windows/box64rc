@@ -1,0 +1,6 @@
+# Written by the Age of the Ring launcher. It replaces this file as long as this line is at the top.
+#
+# The BFME2 Accelerator hands work from one thread to another without locks. It counts on a PC's processor, where a
+# thread sees what another one has written in the same order. An Arm processor only keeps to that if Box64 asks for it.
+[/bfme2_accel.dll]
+BOX64_DYNAREC_STRONGMEM=4

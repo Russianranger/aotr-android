@@ -89,12 +89,11 @@ jobs:
           name: box64
           path: app/ours/assets/box64
 
-      - name: Build our Windows program
+      - name: Build our Windows program, and get the add-on that it loads
         run: |
           sudo apt-get update -q > /dev/null
           sudo apt-get install -y -q gcc-mingw-w64-i686 > /dev/null
-          i686-w64-mingw32-gcc -O2 -Wall -mwindows -static -s -o measure.exe app/src/main/windows/measure.c
-          tar -cf - measure.exe | zstd -q -19 -o app/ours/assets/measure.tzst
+          tools/build_helper.sh app/ours/assets/helper.tzst
 
       - name: Install Android build tools
         run: |
@@ -236,6 +235,7 @@ jobs:
           i686-w64-mingw32-gcc -O2 -mwindows -static -o starter.exe tools/made_up_game/made_up_game.c -liphlpapi -lws2_32
           i686-w64-mingw32-gcc -O2 -static -o draw.exe tools/made_up_game/draw.c
           i686-w64-mingw32-gcc -O2 -static -o numbers.exe tools/made_up_game/numbers.c
+          tools/made_up_game/build_battle.sh battle
 
       - name: Fetch the published test build
         env:
@@ -247,7 +247,7 @@ jobs:
       - name: Try the launcher
         run: |
           if [ -f published.apk ]; then update="--published published.apk"; fi
-          python3 tools/try_launcher.py apk/*.apk --starter starter.exe --draw draw.exe --numbers numbers.exe --installer installer --slow slow_installer --new new_installer --screens screens $update 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+          python3 tools/try_launcher.py apk/*.apk --starter starter.exe --draw draw.exe --numbers numbers.exe --battle battle --installer installer --slow slow_installer --new new_installer --screens screens $update 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
 
       - name: Show the result on the run page
         if: always()

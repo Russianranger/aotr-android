@@ -1,12 +1,9 @@
 /*
- * Starts the game and notes what keeps it busy, for the log: see "What keeps the game busy" in
- * docs/DEVELOPMENT.md. Up to 50 times a second it looks where the game's busiest thread is in the program's code.
- * For that it stops the thread for a moment. It changes nothing in the game.
+ * Notes what keeps the game busy, for the log: see "What keeps the game busy" in docs/DEVELOPMENT.md. Up to 50 times
+ * a second it looks where the game's busiest thread is in the program's code. For that it stops the thread for a
+ * moment. It changes nothing in the game.
  *
- *   i686-w64-mingw32-gcc -O2 -mwindows -static -o measure.exe app/src/main/windows/measure.c
- *   measure.exe G:\rotwk\lotrbfme2ep1.exe -mod G:\aotr
- *
- * It writes to measured.txt in its own folder. Each half minute looks like this:
+ * It writes to measured.txt, beside the program. Each half minute looks like this:
  *
  *   18:20:30 UTC, thread 178: 1343 looks, busy 97% of the time. Each look took 0.2 ms, the longest 1.1
  *   game.dat 902: 1a4770*31 163310*29 ...
@@ -16,13 +13,8 @@
  * the file that the line names, in steps of 16 bytes. A name in brackets is the function that starts shortly before.
  * Places after "called from" are in game.dat, and exact.
  */
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <windows.h>
-#include <tlhelp32.h>
+#include "helper.h"
 
-#define GAME "game.dat"
 #define PART_MS 30000
 /* For each millisecond that the game had to wait, leave it alone for at least this many */
 #define PAUSE 25
@@ -39,8 +31,6 @@ typedef struct { DWORD place; const char *name; } Function;
 typedef struct { char name[64]; Function *functions; int count; } Library;
 
 static FILE *out;
-static DWORD game_id;
-static HANDLE game;
 static Look looks[MOST_LOOKS];
 static Module modules[MOST_MODULES];
 static Thread threads[MOST_THREADS];
@@ -56,19 +46,6 @@ static double now(void)
     QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&counter);
     return counter.QuadPart * 1000.0 / frequency.QuadPart;
-}
-
-static DWORD find_game(void)
-{
-    PROCESSENTRY32 entry = {sizeof entry};
-    DWORD id = 0;
-    BOOL more;
-    HANDLE list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    for (more = Process32First(list, &entry); more && !id; more = Process32Next(list, &entry)) {
-        if (!_stricmp(entry.szExeFile, GAME)) id = entry.th32ProcessID;
-    }
-    CloseHandle(list);
-    return id;
 }
 
 /* How long the thread has kept the processor busy, in milliseconds */
@@ -305,10 +282,11 @@ static void write_part(const Thread *thread, double length, double stopped, doub
 }
 
 /* Looks at the game until it ends */
-static void watch(void)
+void measure(void)
 {
     double start, length = 2000, stopped = 0, longest = 0, took = 0;
     Thread *thread;
+    if (!(out = fopen(own_file("measured.txt"), "w"))) return;
     /* While it starts, it has other things to do. After that comes a short part, to see which thread does the work */
     WaitForSingleObject(game, 3000);
     thread = find_busiest();
@@ -340,32 +318,5 @@ static void watch(void)
         }
     }
     if (thread) write_part(thread, now() - start, stopped, longest);
-}
-
-int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int show)
-{
-    STARTUPINFOA startup = {sizeof startup};
-    PROCESS_INFORMATION process;
-    char path[MAX_PATH], folder[MAX_PATH], program[MAX_PATH], *end;
-    DWORD result = 1;
-    int i;
-    GetModuleFileNameA(NULL, path, sizeof path - 20);
-    strcpy(strrchr(path, '\\') + 1, "measured.txt");
-    out = fopen(path, "w");
-    if (!out || sscanf(command, *command == '"' ? "\"%259[^\"]" : "%259s", program) != 1) return 1;
-    strcpy(folder, program);
-    if ((end = strrchr(folder, '\\'))) *end = 0;
-    if (!CreateProcessA(program, command, NULL, NULL, FALSE, 0, NULL, end ? folder : NULL, &startup, &process)) {
-        fprintf(out, "%s doesn't start: %lu\n", program, GetLastError());
-        return 1;
-    }
-    /* The program that was started only opens the real one */
-    while (!(game_id = find_game()) && WaitForSingleObject(process.hProcess, 200) == WAIT_TIMEOUT);
-    for (i = 0; i < 50 && !game_id; i++) Sleep(200), game_id = find_game();
-    game = game_id ? OpenProcess(SYNCHRONIZE | PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, game_id) : NULL;
-    if (game) watch();
     fclose(out);
-    WaitForSingleObject(process.hProcess, INFINITE);
-    GetExitCodeProcess(process.hProcess, &result);
-    return result;
 }

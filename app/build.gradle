@@ -75,7 +75,7 @@ tasks.register('checkEngine') {
         if (!file('engine/assets/rootfs.tzst').exists()) {
             throw new GradleException('Run "python3 tools/prepare_engine.py" first: it fetches the Windows layer.')
         }
-        if (!file('ours/assets/measure.tzst').exists() || !file('ours/assets/box64').list()?.any { it.endsWith('.tzst') }) {
+        if (!file('ours/assets/helper.tzst').exists() || !file('ours/assets/box64').list()?.any { it.endsWith('.tzst') }) {
             throw new GradleException('Parts are missing in app/ours/assets: see "Building" in docs/DEVELOPMENT.md.')
         }
     }
