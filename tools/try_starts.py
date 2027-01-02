@@ -44,6 +44,37 @@ def turn_on_log(channels):
     write_app_file(path, "<map>\n" + "\n".join(lines) + "\n</map>")
 
 
+def keep_settings():
+    """What use_settings starts from: the container and Box64 as the app has made them."""
+    shell(f"run-as {APP} cp files/rootfs/usr/local/bin/box64 files/box64.original")
+    return app_file(f"{HOME}/.container")
+
+
+def use_settings(original, settings):
+    """Changes the container and Box64. The settings are a list with spaces between them: variables for the
+    Windows layer, preset=ID for another Box64 preset, box64=FILE for another version of Box64, and
+    /library.dll:NAME=VALUE for a setting of Box64 that is only for this library."""
+    container = json.loads(original)
+    libraries = {}
+    shell(f"run-as {APP} sh -c 'cp files/box64.original files/rootfs/usr/local/bin/box64; rm -rf {HOME}/.cache/box64 {HOME}/.box64rc'")
+    for setting in settings.split():
+        name, value = setting.split("=", 1)
+        if name == "preset":
+            container["box64Preset"] = value
+        elif name == "box64":
+            adb("push", value, "/data/local/tmp/box64")
+            shell(f"chmod 755 /data/local/tmp/box64; run-as {APP} cp /data/local/tmp/box64 files/rootfs/usr/local/bin/box64")
+        elif name.startswith("/"):
+            library, variable = name.split(":")
+            libraries.setdefault(library, [f"[{library}]"]).append(f"{variable}={value}")
+        else:
+            kept = [item for item in container["envVars"].split(" ") if not item.startswith(name + "=")]
+            container["envVars"] = " ".join(kept + [setting])
+    if libraries:
+        write_app_file(f"{HOME}/.box64rc", "\n\n".join("\n".join(lines) for lines in libraries.values()) + "\n")
+    write_app_file(f"{HOME}/.container", json.dumps(container))
+
+
 def apply_settings():
     """Changes the container like a player would in Winlator's settings."""
     path = f"{HOME}/.container"

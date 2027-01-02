@@ -1,0 +1,30 @@
+; The functions of the C library from 2003 that the game calls the most, for battle.c. The names in front only
+; keep them apart from the compiler's own ones.
+LIBRARY msvcr71.dll
+EXPORTS
+game_malloc == malloc
+game_calloc == calloc
+game_realloc == realloc
+game_free == free
+game_memcpy == memcpy
+game_memmove == memmove
+game_memset == memset
+game_memcmp == memcmp
+game_memchr == memchr
+game_strlen == strlen
+game_strcmp == strcmp
+game_strncmp == strncmp
+game_strchr == strchr
+game_mbscpy == _mbscpy
+game_strcmpi == _strcmpi
+game_strnicmp == _strnicmp
+game_fabs == fabs
+game_floor == floor
+game_ceil == ceil
+game_open == _open
+game_wopen == _wopen
+game_read == _read
+game_lseek == _lseek
+game_write == _write
+game_close == _close
+game_get_osfhandle == _get_osfhandle

@@ -10,11 +10,15 @@ on:
         type: string
         required: true
       tries:
-        description: 'What to compare on each machine, as a list. A "|" is between the settings, such as ["BOX64_DYNACACHE=1 | preset=NONE"]'
+        description: 'What to compare on each machine, as a list. A "|" is between the settings, such as ["BOX64_DYNACACHE=1 | preset=NONE"]. [] leaves this out'
         type: string
         default: '[""]'
+      battles:
+        description: 'The same for the made-up battle with the BFME2 Accelerator, such as ["addon | addon addon.TextureCache=0"]. [] leaves it out'
+        type: string
+        default: '[]'
       box64:
-        description: 'Versions of Box64 to build as well, as a list, with patches from tools/box64 after the version. Use the first one in the list above with box64=box64/box64-0/box64'
+        description: 'Versions of Box64 to build as well, as a list, with patches from tools/box64 after the version. Use the first one in the lists above with box64=box64/box64-0/box64. [] builds none'
         type: string
         default: '[{"system": "ubuntu-22.04-arm", "version": "v0.4.4"}]'
       starts:
@@ -29,6 +33,7 @@ permissions:
 jobs:
   box64:
     name: Build Box64 ${{ matrix.box64.version }} on ${{ matrix.box64.system }}
+    if: inputs.box64 != '[]'
     runs-on: ${{ matrix.box64.system }}
     timeout-minutes: 60
     strategy:
@@ -51,6 +56,7 @@ jobs:
   speed:
     name: ${{ matrix.tries || 'our settings' }}
     needs: box64
+    if: inputs.tries != '[]' && !cancelled() && needs.box64.result != 'failure'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     strategy:
@@ -69,6 +75,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - uses: actions/download-artifact@v7
+        if: inputs.box64 != '[]'
         with:
           pattern: box64-*
           path: box64
@@ -97,3 +104,60 @@ jobs:
       - name: Show the result on the run page
         if: always()
         run: touch try.log; python3 tools/show_result.py try.log "Speed"
+
+  # Runs the add-on with our made-up battle only: see "The BFME2 Accelerator" in docs/RESEARCH.md
+  battle:
+    name: Battle ${{ matrix.battles }}
+    needs: box64
+    if: inputs.battles != '[]' && !cancelled() && needs.box64.result != 'failure'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        battles: ${{ fromJSON(inputs.battles) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: aotr-android-dev-*
+          path: apk
+          merge-multiple: true
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+
+      - uses: actions/download-artifact@v7
+        if: inputs.box64 != '[]'
+        with:
+          pattern: box64-*
+          path: box64
+
+      - run: if [ -f box64/box64 ]; then mkdir box64/box64-0; mv box64/box64 box64/box64-0/; fi
+
+      - name: Start Android
+        run: tools/start_android.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
+
+      # DXVK as on the Thor, and Mesa to draw with the processor: this machine has no graphics chip
+      - name: Build the battle and get the add-on from its maker
+        run: |
+          sudo apt-get install -y -q gcc-mingw-w64-i686 mesa-vulkan-drivers zstd > /dev/null
+          tools/made_up_game/build_battle.sh battle
+          mkdir dxvk
+          unzip -p apk/*.apk assets/dxwrapper/dxvk-2.4.1.tzst | zstd -dc | tar -x -C dxvk
+          cp "$(find dxvk -path '*syswow64/d3d9.dll')" battle/
+          tools/get_accelerator.sh addon
+
+      - name: Fight
+        env:
+          TRIES: ${{ matrix.battles }}
+        run: |
+          lscpu | grep -E "Model name|CPU max|^CPU\(s\)" || true
+          set -- --try ""
+          IFS='|' read -ra list <<< "$TRIES"
+          for settings in "${list[@]}"; do set -- "$@" --try "$(echo "$settings" | xargs)"; done
+          python3 tools/measure_battle.py apk/*.apk --battle battle --addon addon --processor --starts "${{ inputs.starts }}" "$@" 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+
+      - name: Show the result on the run page
+        if: always()
+        run: touch try.log; python3 tools/show_result.py try.log "Battle"

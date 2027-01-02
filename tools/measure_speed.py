@@ -5,17 +5,15 @@ makes the game faster" in docs/DEVELOPMENT.md.
   python3 tools/measure_speed.py app.apk --starter speed.exe --textures textures.exe --effects effects.exe \
       --try "" --try "BOX64_DYNACACHE=1" --try "box64=folder/box64 preset=CONSERVATIVE"
 
-Each --try is a list of settings, as for try_starts.py: variables for the Windows layer, preset=ID for another
-Box64 preset, and box64=FILE for another version of Box64. The first one is what the others are compared with.
-Like try_launcher.py, this erases the app's data and its game folder.
+Each --try is a list of settings: see use_settings in try_starts.py. The first one is what the others are
+compared with. Like try_launcher.py, this erases the app's data and its game folder.
 """
-import json
 import statistics
 import time
 
 import try_launcher as device
-from try_launcher import APP, GAME, HOME, adb, app_file, check, current_screen, find, open_launcher, options, shell, shot, tap, wait_for
-from try_starts import write_app_file
+from try_launcher import APP, GAME, adb, check, current_screen, find, open_launcher, options, shell, shot, tap, wait_for
+from try_starts import keep_settings, use_settings
 
 ROOTFS = f"/data/data/{APP}/files/rootfs"
 RESULT = f"{GAME}/measured.txt"
@@ -26,23 +24,6 @@ device.parser.add_argument("--textures", required=True, help="the program from t
 device.parser.add_argument("--effects", required=True, help="the program from effects.c")
 device.parser.add_argument("--try", action="append", default=[], metavar="SETTINGS", dest="tries")
 device.parser.add_argument("--starts", type=int, default=2, help="how often to start with each")
-
-
-def apply(original, settings):
-    """Changes the container and Box64, starting from the way the app made them."""
-    container = json.loads(original)
-    shell(f"run-as {APP} sh -c 'cp files/box64.original files/rootfs/usr/local/bin/box64; rm -rf files/rootfs/home/xuser/.cache/box64'")
-    for setting in settings.split():
-        name, value = setting.split("=", 1)
-        if name == "preset":
-            container["box64Preset"] = value
-        elif name == "box64":
-            adb("push", value, "/data/local/tmp/box64")
-            shell(f"chmod 755 /data/local/tmp/box64; run-as {APP} cp /data/local/tmp/box64 files/rootfs/usr/local/bin/box64")
-        else:
-            kept = [item for item in container["envVars"].split(" ") if not item.startswith(name + "=")]
-            container["envVars"] = " ".join(kept + [setting])
-    write_app_file(f"{HOME}/.container", json.dumps(container))
 
 
 def one_measurement():
@@ -96,12 +77,11 @@ def measure():
         return
     wait_for(lambda: "No such file" not in shell(f"ls {RESULT} 2>&1", check=False), 600)
     shell(f"am force-stop {APP}")
-    shell(f"run-as {APP} cp files/rootfs/usr/local/bin/box64 files/box64.original")
-    original = app_file(f"{HOME}/.container")
+    original = keep_settings()
 
     results, tries = {}, options.tries or [""]
     for settings in tries:
-        apply(original, settings)
+        use_settings(original, settings)
         for number in range(1, options.starts + 1):
             title = (settings or "our settings") + (f", start {number}" if options.starts > 1 else "")
             print(f"      {title}", flush=True)
