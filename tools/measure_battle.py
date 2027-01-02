@@ -4,6 +4,8 @@ the pictures look and how long they take. See "The BFME2 Accelerator" in docs/RE
 
   python3 tools/measure_battle.py app.apk --battle folder --try "" --try "addon" --try "addon addon.TextureCache=0"
 
+The folder comes from build_battle.sh, with d3d9.dll from DXVK added to it.
+
 Each --try is a list of settings: see use_settings in try_starts.py. Besides, "addon" turns on the launcher's
 switch for the add-on, addon.NAME=VALUE changes one of the add-on's settings, and groups=, rounds= and seconds= are
 for battle.c. The first one is what the others are compared with. With --processor, the processor does the work of a
@@ -31,7 +33,6 @@ LOOKS = ("Pictures look like", "The textures look like", "At the end")
 # Those of the add-on's log that say that something went wrong
 TROUBLE = r"WARNING|fault|crash|exception|revert|mismatch|differ|report this|failed|SKIPPED"
 
-device.parser.add_argument("--battle", required=True, help="a folder made by build_battle.sh, with d3d9.dll from DXVK")
 device.parser.add_argument("--try", action="append", default=[], metavar="SETTINGS", dest="tries")
 device.parser.add_argument("--always", default="", metavar="SETTINGS", help="settings for all of them")
 device.parser.add_argument("--starts", type=int, default=3, help="how often to start with each")
