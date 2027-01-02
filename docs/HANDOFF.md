@@ -12,7 +12,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 **The largest step for speed is ready for a decision.** An add-on by someone else, the BFME2 Accelerator, works in our Windows layer: [what it gained in our test](RESEARCH.md#the-bfme2-accelerator). It is not in the app. Whether to offer it there is up to the owner.
 
-**Test builds up to 81 can freeze**, because of [a mistake in Box64](DEVELOPMENT.md#games-that-freeze). It froze about one in ten starts of our test battle. Test build 82 has the fix.
+**Test builds up to 81 can freeze**, because of [a mistake in Box64](DEVELOPMENT.md#games-that-freeze). It froze about one in ten starts of our test battle. Test build 83 has the fix.
 
 **Version 9.2.0 can only be updated with the mod's newest installer.** The launcher that comes with it is [too old for the mod's server](DEVELOPMENT.md#launchers-that-are-too-old) and crashes, which we can't change. The app says so and shows the other way.
 
@@ -42,7 +42,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 ## Next: measure a big battle
 
-1. Install test build 82 or newer. It has the [two changes for speed](DEVELOPMENT.md#what-makes-the-game-faster) and the fix against freezes.
+1. Install test build 83 or newer. It has the [two changes for speed](DEVELOPMENT.md#what-makes-the-game-faster) and the fix against freezes.
 2. Turn on **Measure the next game**, the last switch in the list. Play a big battle for a few minutes, leave the game, and press **Export logs**. The file shows the speed of every second, what the processor was allowed to do, and [which parts of the game](DEVELOPMENT.md#what-keeps-the-game-busy) took the time.
 3. `python3 tools/read_measured.py <log>` sums that up.
 4. Compare the Thor's performance modes, and one screen with both: [what others measured](RESEARCH.md#performance).
