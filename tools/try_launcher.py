@@ -550,7 +550,7 @@ def try_launcher():
         press("DOWN")
         seen.append(focused())
     rows = ["Play offline", "Show FPS", "Choose the game folder", "Import a ZIP", "Download from a link",
-            "Controller layout", "Winlator settings"]
+            "Controller layout", "Winlator settings", "Measure the next game"]
     check("The D-pad reaches every row", seen[:len(rows)] == rows, seen)
     shot("2_last_row")
     for _ in range(10):
@@ -757,7 +757,10 @@ def try_drawing():
     adb("push", options.numbers, f"{GAME}/numbers.exe")
     open_launcher()
     find("Ready to play", 30)
-    tap("Measure the next game")
+    press("RIGHT")
+    choose("Measure the next game")
+    check("A turns on measuring", setting("measuring") == "true", f"{focused()}, {setting('measuring')}")
+    shot("13_measure")
     tap("Play")
     wait_for(lambda: "End" in dict(seen_by_windows("drawn.txt")), 180)
     shot("13_drawing")
