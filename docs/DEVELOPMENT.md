@@ -342,7 +342,7 @@ Box64's makers fixed that in September 2026, and [we took their fix over](../too
 | 0.4.4 with the faster conversions, as in test build 81 | 14 of 162 |
 | The same with the fix | **0 of 144** |
 
-The Thor's driver gets its memory in the same way, so this can happen with the real game too, most likely while something loads. We don't know how often: none of the logs so far shows a frozen game.
+The Thor's driver should get its memory in the same way, so this could happen with the real game too, most likely while something loads. We don't know how often, and nobody has reported it.
 
 To look for such problems again, run many short battles:
 
