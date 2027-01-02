@@ -54,14 +54,14 @@ def draw_with_processor():
 
 
 def what_it_does():
-    """What each thread of the battle does, and what DXVK says. Needs the container that start_android.sh starts."""
-    command = """for p in $(pidof game.dat) $(ps -A -o PID,ARGS | grep "[g]ame.dat" | awk '{print $1}' | sort -u); do
-        echo "$p $(tr '\\0' ' ' < /proc/$p/cmdline | cut -c1-90)"
-        for t in /proc/$p/task/*; do echo "  $(cat $t/comm): $(awk '{print $3, $14 + $15}' $t/stat), $(cat $t/wchan), $(cut -c1-60 $t/syscall)"; done
-    done"""
-    answer = subprocess.run(["sudo", "docker", "exec", "android", "sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    print("Threads, with the time that they worked in 1/100 s:\n" + answer.stdout.decode(errors="replace"), flush=True)
-    print(shell(f"cat {GAME}/rotwk/*.log 2>/dev/null | cut -c1-200 | tail -60; logcat -d -b crash | tail -40", check=False), flush=True)
+    """Where each thread of the battle is, and what DXVK says. Needs the container that start_android.sh starts."""
+    for number in subprocess.run(["pgrep", "-f", "game.dat"], stdout=subprocess.PIPE, text=True).stdout.split():
+        if b"wine" in Path(f"/proc/{number}/cmdline").read_bytes():
+            command = ["sudo", "DEBUGINFOD_URLS=https://debuginfod.ubuntu.com", "timeout", "300", "gdb", "-p", number, "-batch", "-iex", f"set sysroot /proc/{number}/root",
+                       "-iex", "set debuginfod enabled on", "-ex", "thread apply all backtrace 16"]
+            answer = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+            print("\n".join(line[:220] for line in answer.splitlines() if re.match(r"Thread |#", line)), flush=True)
+    print(shell(f"cat {GAME}/rotwk/*.log 2>/dev/null | cut -c1-200 | tail -60; logcat -d -b crash | grep -v -i bluetooth | tail -30", check=False), flush=True)
 
 
 def write_to_game(path, text):
