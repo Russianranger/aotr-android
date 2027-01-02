@@ -25,6 +25,7 @@ import com.aotr.launcher.core.GameFolder;
 import com.aotr.launcher.core.GameRegistry;
 import com.aotr.launcher.core.InstallPlan;
 import com.aotr.launcher.core.LogReport;
+import com.aotr.launcher.core.MeasureCommand;
 import com.aotr.launcher.core.SpeedLog;
 import com.aotr.launcher.core.Unpacking;
 import com.aotr.launcher.core.UpdateScript;
@@ -58,6 +59,7 @@ import java.util.TreeMap;
 final class LogExport {
     private static final int LONGEST_FILE = 64 << 10;
     private static final int LONGEST_ANDROID_LOG = 200 << 10;
+    private static final int LONGEST_MEASUREMENT = 500 << 10;
     private static final int MOST_FILES = 8;
     private static final int MOST_LISTED = 20;
     private static final String[] PROGRAMS = {"AotR_Launcher.exe", "rotwk/lotrbfme2ep1.exe", "rotwk/game.dat"};
@@ -86,6 +88,7 @@ final class LogExport {
             File session = sessions.get(i);
             add(report, i == 0 ? "Last session" : "Earlier session " + i, (part) -> addSession(session, part));
         }
+        if (container != null) add(report, "What kept the game busy", (part) -> addMeasured(container, part));
         add(report, "Last installation", (part) -> part.file(UnpackService.getLogFile(), LONGEST_FILE));
         if (container != null) add(report, "Last update", (part) -> addUpdate(container, part));
         add(report, "Logs of the game and its launcher", (part) -> addGameLogs(settings, container, part));
@@ -213,6 +216,13 @@ final class LogExport {
         report.line(CappedLog.read(session));
         String speed = CappedLog.read(SessionLog.getSpeedFile(session));
         if (speed != null && !speed.isEmpty()) report.line("--- The game second by second: time, " + SpeedLog.COLUMNS).line(speed);
+    }
+
+    /** From the last time that the player had the game measured, see measure.c. */
+    private static void addMeasured(Container container, LogReport report) {
+        File file = new File(GameSetup.getMeasureFolder(container), MeasureCommand.RESULT);
+        if (file.isFile()) report.line("Until", new Date(file.lastModified())).file(file, LONGEST_MEASUREMENT);
+        else report.line("(not measured)");
     }
 
     private static void addGameLogs(LauncherSettings settings, Container container, LogReport report) {

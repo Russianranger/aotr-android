@@ -2,7 +2,7 @@
 
 An unofficial Android launcher for [Age of the Ring](https://ageofthering.net), the standalone mod for *The Battle for Middle-earth II: The Rise of the Witch-king*. It targets the Ayn Thor and is built on [Winlator](https://github.com/brunodev85/winlator).
 
-**Status: early development.** The mod installs and starts with it on an Ayn Thor. We haven't measured its frame rate there yet. See [docs/HANDOFF.md](docs/HANDOFF.md) for what works and what comes next.
+**Status: early development.** The mod installs, updates and runs with it on an Ayn Thor, at 30 FPS for most of a match. Big battles are slower, and that is what we work on now. See [docs/HANDOFF.md](docs/HANDOFF.md) for what works and what comes next.
 
 ![The launcher's start screen, with a Play button, a button for the logs, and switches for offline play, the FPS counter and the second screen](docs/images/launcher.webp)
 

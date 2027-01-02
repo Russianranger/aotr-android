@@ -32,6 +32,8 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 **The log now has the speed of every second**, with what the processor, the graphics chip and the storage were doing. If a battle or a stop bothers you, leave the game after it, press **Export logs**, and send the file along. Nothing is sent anywhere by itself, and serial numbers are left out. The file can hold names of files and folders, so look through it before you post it in public.
 
+**To help us find out what slows the game down**, turn on **Measure the next game** before a big battle. The log then also shows which parts of the game keep the processor busy. This makes the game a little slower, so the switch turns itself off afterwards.
+
 **The launcher says so if your device holds its processor back.** On an Ayn device, swipe down from the top and try the performance mode **High Performance**, with the fan on **Smart** or **Sport**.
 
 **If the game doesn't start any more, or something looks wrong,** go back to the Box64 from before: open **Winlator settings**, then Settings, and choose Box64 version 0.4.4 instead of 0.4.4-aotr. And please tell us.

@@ -99,6 +99,8 @@ public final class LauncherActivity extends AppCompatActivity {
                    settings.isShowFps(), (view, on) -> settings.setShowFps(on));
         bindSwitch(R.id.launcher_second_screen, R.string.launcher_second_screen, R.string.launcher_second_screen_hint,
                    settings.isSecondScreen(), (view, on) -> settings.setSecondScreen(on));
+        bindSwitch(R.id.launcher_measure, R.string.launcher_measure, R.string.launcher_measure_hint,
+                   settings.isMeasuring(), (view, on) -> settings.setMeasuring(on));
 
         bindRow(R.id.launcher_choose, R.string.launcher_choose, R.string.launcher_choose_hint,
                 () -> withStorage(() -> new FileBrowser(this, FileBrowser.Goal.FOLDER, this::useFolder).show()));

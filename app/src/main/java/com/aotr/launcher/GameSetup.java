@@ -11,6 +11,7 @@ import com.aotr.launcher.core.GameRegistry;
 import com.aotr.launcher.core.InstallPlan;
 import com.aotr.launcher.core.InstallScript;
 import com.aotr.launcher.core.LetterCase;
+import com.aotr.launcher.core.MeasureCommand;
 import com.aotr.launcher.core.OptionsIni;
 import com.aotr.launcher.core.RegistryValue;
 import com.aotr.launcher.core.StartCommand;
@@ -24,6 +25,7 @@ import com.winlator.container.Shortcut;
 import com.winlator.core.Callback;
 import com.winlator.core.EnvVars;
 import com.winlator.core.FileUtils;
+import com.winlator.core.TarCompressorUtils;
 import com.winlator.core.WineRegistryEditor;
 import com.winlator.widget.FrameRating;
 import com.winlator.xenvironment.RootFS;
@@ -45,6 +47,7 @@ final class GameSetup {
     private static final String TITLE = "Age of the Ring";
     private static final String INSTALL_TITLE = "Install Age of the Ring";
     private static final String UPDATE_TITLE = "Update Age of the Ring";
+    private static final String MEASURE_TITLE = "Measure Age of the Ring";
     /** Marks the container (a Windows installation) that belongs to the launcher, with the version of its settings. */
     private static final String OWN_CONTAINER = "aotrLauncher";
     private static final String SETTINGS_VERSION = "2";
@@ -69,7 +72,8 @@ final class GameSetup {
     void prepare(File gameRoot, Callback<Intent> onPrepared) {
         configure(onPrepared, (container) -> {
             prepareGame(container, gameRoot);
-            return writeShortcut(container, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS, null);
+            File shortcut = writeShortcut(container, TITLE, StartCommand.PROGRAM, StartCommand.ARGUMENTS, null);
+            return settings.isMeasuring() ? measure(container, shortcut) : shortcut;
         });
     }
 
@@ -83,6 +87,17 @@ final class GameSetup {
             settings.setUpdating(true);
             return writeShortcut(container, UPDATE_TITLE, UpdateScript.PROGRAM, UpdateScript.ARGUMENTS, UPDATER_SCREEN);
         });
+    }
+
+    /** Has our own program start the game and note what keeps it busy. Only this time, because it costs a little speed. */
+    private File measure(Container container, File shortcut) {
+        settings.setMeasuring(false);
+        File folder = getMeasureFolder(container), file = new File(shortcut.getParentFile(), MEASURE_TITLE + ".desktop");
+        FileUtils.delete(folder);
+        folder.mkdirs();
+        if (!TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "measure.tzst", folder)) return shortcut;
+        FileUtils.writeString(file, MeasureCommand.shortcut(MEASURE_TITLE, FileUtils.readString(shortcut)));
+        return file;
     }
 
     private void prepareGame(Container container, File gameRoot) {
@@ -158,6 +173,11 @@ final class GameSetup {
 
     static File getScriptFolder(Container container) {
         return new File(container.getRootDir(), ".wine/drive_c/" + InstallScript.FOLDER);
+    }
+
+    /** Where {@link MeasureCommand#RESULT} is, if the game was measured before. */
+    static File getMeasureFolder(Container container) {
+        return new File(container.getRootDir(), ".wine/drive_c/" + MeasureCommand.FOLDER);
     }
 
     /** Puts a script in its folder on drive C, and clears away the results of the last one. */

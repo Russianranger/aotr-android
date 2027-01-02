@@ -31,8 +31,8 @@ captures/
 app/engine/
 .engine-cache/
 
-# Our Box64: made by tools/build_box64.sh
-app/box64/
+# Our Box64 and our Windows program: see "Building" in docs/DEVELOPMENT.md
+app/ours/
 
 # Editors and systems
 .idea/

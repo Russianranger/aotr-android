@@ -1,6 +1,6 @@
 # Parts by others
 
-The app is built from [Winlator 11.3](https://github.com/brunodev85/winlator) and contains the parts below. The Windows and Linux ones come ready-made from [Winlator's repository](https://github.com/brunodev85/winlator-app): `tools/prepare_engine.py` fetches them at a fixed version and only changes the app's folder name inside them.
+The app is built from [Winlator 11.3](https://github.com/brunodev85/winlator) and contains the parts below. The Windows and Linux ones come ready-made from [Winlator's repository](https://github.com/brunodev85/winlator-app): `tools/prepare_engine.py` fetches them at a fixed version and only changes the app's folder name inside them. The one exception is a second copy of Box64, which we build ourselves.
 
 The app's own source, including everything taken from Winlator, is in this repository under [LGPL-2.1](LICENSE).
 
@@ -8,7 +8,7 @@ The app's own source, including everything taken from Winlator, is in this repos
 | --- | --- | --- |
 | [Winlator 11.3](https://github.com/brunodev85/winlator), with [Vortek](https://github.com/brunodev85/vortek) and [Gladio](https://github.com/brunodev85/gladio) | The app this one is built from, and two of its graphics drivers | LGPL-2.1 |
 | [Wine 10.10](https://www.winehq.org), built by Winlator | Runs Windows programs | LGPL-2.1 or later |
-| [Box64 0.4.4](https://github.com/ptitSeb/box64) | Translates PC code for Arm processors | MIT |
+| [Box64 0.4.4](https://github.com/ptitSeb/box64) | Translates PC code for Arm processors. The app has Winlator's build of it and [our own](tools/build_box64.sh), with [one change](tools/box64/x87-integers.patch) from version 0.4.6 | MIT |
 | [Mesa](https://www.mesa3d.org): Turnip 26.2.0, Zink 22.2.5, VirGL 23.1.9 | Graphics drivers | MIT |
 | [DXVK](https://github.com/doitsujin/dxvk) 1.10.3 and 2.4.1, [D8VK 1.0](https://github.com/AlpyneDreams/d8vk), [D7VK 2.5](https://github.com/WinterSnowfall/d7vk) | Direct3D up to version 11 | zlib |
 | [VKD3D-Proton 2.14.1](https://github.com/HansKristian-Work/vkd3d-proton) | Direct3D 12 | LGPL-2.1 |

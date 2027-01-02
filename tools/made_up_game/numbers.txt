@@ -1,11 +1,11 @@
 fist16 nearest cd7f83ee 41083d34 060e5e8b 5d7d220c
-copy64 nearest eb22d4c3 eb22d4c3
+copy64 nearest eb22d4c3
 fist16 down 81b36a94 d0575161 2f184538 0a70912d
-copy64 down 8f0c745b 8f0c745b
+copy64 down 8f0c745b
 fist16 up 38675ec1 986f86ce 7a238f61 5aa107a5
-copy64 up 3338b5ed 3338b5ed
+copy64 up 3338b5ed
 fist16 to_zero d572c5cb d572c5cb c5aa981e c13487fc
-copy64 to_zero 70c89ebc 70c89ebc
+copy64 to_zero 70c89ebc
 fistp16 nearest 879fa973 433998d9 05367e82 5e9ee91a
 fistp16 down d4a5c62a 452d7808 0fd0eaee 4743bf0f
 fistp16 up 6a48b331 ca50db3e 0c5dc810 2317e8d3

@@ -29,6 +29,8 @@
     <string name="launcher_fps_hint">A small counter while you play</string>
     <string name="launcher_second_screen">Touchpad on the second screen</string>
     <string name="launcher_second_screen_hint">Moves the pointer, with buttons for common keys</string>
+    <string name="launcher_measure">Measure the next game</string>
+    <string name="launcher_measure_hint">Notes what keeps it busy, for the log. A little slower</string>
 
     <string name="launcher_choose">Choose the game folder</string>
     <string name="launcher_choose_hint">With an installed copy, or with the mod\'s installer</string>

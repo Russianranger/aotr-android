@@ -757,6 +757,7 @@ def try_drawing():
     adb("push", options.numbers, f"{GAME}/numbers.exe")
     open_launcher()
     find("Ready to play", 30)
+    tap("Measure the next game")
     tap("Play")
     wait_for(lambda: "End" in dict(seen_by_windows("drawn.txt")), 180)
     shot("13_drawing")
@@ -770,6 +771,15 @@ def try_drawing():
     numbers = shell(f"cat {GAME}/numbers.txt", check=False).splitlines()
     check("Box64 calculates like a PC", numbers == wanted, [line for line in numbers if line not in wanted][:20] or numbers[:5])
     check("The launcher comes back after drawing", find("Ready to play", 90) is not None, current_screen())
+    # It looked where the program is while that worked at a place that it wrote down
+    measured = app_file(f"{HOME}/.wine/drive_c/aotr-measure/measured.txt") or ""
+    print("      " + "\n      ".join(line[:200] for line in measured.splitlines()))
+    place = int(drawn.get("Working at", "0"), 16)
+    times = [(int(at, 16) - place, int(count)) for line in measured.splitlines() if line.startswith("game.dat")
+             for at, count in re.findall(r" (\w+)\*(\d+)", line.partition(" called from")[0])]
+    there = sum(count for distance, count in times if 0 <= distance < 256)
+    check("Measuring finds where the program is busy", there > 40 and there > 0.8 * sum(count for _, count in times), f"{there} of {times[:20]}")
+    check("The next game isn't measured", setting("measuring") == "false", setting("measuring"))
     log = session_file("txt")
     print("      " + "\n      ".join(line for line in log.splitlines() if re.search(r"DXVK|Driver|Memory Type|FPS|Effective|d3d9\.|err:", line)))
     shell(f"mv {GAME}/game.kept {GAME}/rotwk/game.dat")
@@ -879,6 +889,7 @@ def try_export(installed):
     check("It has the crash", "Unhandled" in parts.get("Last session", ""), parts.get("Last session", "")[-1500:])
     check("It says how fast the processor may run", re.search(r"^Processor: .* MHz, now allowed( -?\d+)+$", parts.get("Device", ""), re.M), parts.get("Device", ""))
     check("It has the game second by second", "--- The game second by second" in text, list(parts))
+    check("It has what kept the game busy", " looks, busy " in parts.get("What kept the game busy", ""), parts.get("What kept the game busy"))
     if installed:
         check("It has the session before that", "Starting Update Age of the Ring" in parts.get("Earlier session 1", "")
               and "The session ended" in parts.get("Earlier session 1", ""), parts.get("Earlier session 1"))
@@ -978,7 +989,8 @@ def try_session(installed):
 
     speed = re.findall(r"^\d\d:\d\d:\d\d(?: \S+){10}$", session_file("speed"), re.M)
     print("      " + "\n      ".join(speed[:3] + speed[-3:]))
-    check("The log follows the game each second", len(speed) >= 30, session_file("speed")[:1500])
+    # Seconds that look the same share a line
+    check("The log follows the game each second", len(speed) >= 15, session_file("speed")[:1500])
 
     # Leaving with the controller only
     press("SELECT")

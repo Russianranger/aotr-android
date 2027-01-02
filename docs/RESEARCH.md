@@ -1,10 +1,10 @@
 # Research
 
-What we know about running Age of the Ring on Android, with sources. Last updated 28 December 2026.
+What we know about running Age of the Ring on Android, with sources. Last updated 1 January 2027.
 
 ## Where things stand
 
-- **It runs.** The mod reaches 30 FPS or better on an Ayn Thor in Winlator, confirmed by hand in December 2026. Dense battles still drop below that.
+- **It runs.** In our app, the mod stays at 30 FPS for most of a match on an Ayn Thor, [measured on 1 January 2027](DEVICE_TESTS.md). Dense battles drop below that, and so do moments when something new shows up.
 - **It gets its own app.** We are building a one-game Android app from Winlator. [WoW Forever for Android](https://github.com/jaredgei/wow-forever-android) shows the finished shape: a one-game launcher that its maker tested on the Thor.
 - **Nobody has done this yet.** A search of the web and GitHub found no Android launcher for the mod.
 
@@ -122,12 +122,19 @@ The game is capped at 30 FPS and [runs its rules and its drawing on one thread](
 | [Apple M3 Max through Wine][macperf], Witch-king 2.02 | Own base, no fighting | 8 to 11 FPS | 30 FPS |
 | Same Mac | Small battle | About 11 FPS | 22 to 30 FPS |
 
-That Mac's GPU was only 11 to 16% busy, so lowering the resolution alone is unlikely to rescue a dense battle. Things to try, in order:
+That Mac's GPU was only 11 to 16% busy, so lowering the resolution alone is unlikely to rescue a dense battle.
 
-1. **[BFME2 Accelerator](https://github.com/OhadBaehr/bfme2-accelerator)** (MIT) moves drawing to a second processor core. Its author tested it on Windows with this mod. Its loader starts the mod through [`AotR_Launcher.exe`][accelgames], which may not work under Wine, so we may have to inject it ourselves.
-2. **[sage-boost](https://github.com/hansnery/sage-boost)** (MIT) is made for this mod's own program and can skip drawing a frame so the battle keeps full speed. It loads by itself from `rotwk\mss`, but has to be compiled or taken from another mod's launcher. Not confirmed on 10.1.1.
-3. **Shadows and water reflections,** then unit detail.
-4. **Smaller default skirmishes** with fewer computer armies.
+**In the app since 1 January 2027:** DXVK's setting for this game, and a Box64 that turns fractions into whole numbers faster. [What they do, and what didn't help](DEVELOPMENT.md#what-makes-the-game-faster). The launcher also starts the game with low shadows, water and effects.
+
+Things to try next, in order:
+
+1. **The Thor's own settings.** In the first match we have a log of, the fastest core never ran above 2.5 of its 3.2 GHz.
+   - A higher performance mode, with the fan on Smart. [A guide for its sister device, the Odin 2](https://joeysretrohandhelds.com/guides/ayn-odin-2-setup-guide/), recommends that fan setting for High Performance. On a Thor, though, [one tester saw no difference](https://averagetechnerds.com/android-handheld-setup-lessons-fixes/) between the modes in two benchmarks.
+   - Only one screen. [A reviewer measured](https://droix.net/blogs/en-gb/ayn-thor-handheld-review/) a noticeably slower processor with both of them on.
+2. **[BFME2 Accelerator](https://github.com/OhadBaehr/bfme2-accelerator)** (MIT) moves drawing to a second processor core. Its author counts [about a fifth of a battle's frame][accelshare] for that part. It also gets textures ready on several cores. On an engine it doesn't know, such as the mod's 1.1.1, it only uses its more general parts. Its loader starts the mod through [`AotR_Launcher.exe`][accelgames], so we would have to load it ourselves. We haven't run it yet.
+3. **[sage-boost](https://github.com/hansnery/sage-boost)** (MIT) is made for this mod's own program and can skip drawing a frame so the battle keeps full speed. It loads by itself from `rotwk\mss`, but has to be compiled or taken from another mod's launcher. Not confirmed on 10.1.1.
+4. **What the log shows.** [Measure the next game](DEVELOPMENT.md#what-keeps-the-game-busy) tells us which parts of the game need the most time on the Thor. Some of them could get a faster replacement, such as the text and memory functions in Microsoft's `msvcr71.dll` from 2003. [The accelerator has one][accelcrt].
+5. **Smaller default skirmishes** with fewer computer armies.
 
 ## Controls
 
@@ -176,7 +183,9 @@ This is a summary of public information, not legal advice.
 [aa143]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L143
 [aa634]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L634
 [aa1313]: https://github.com/blindadventurer/AgeOfTheRingAccess/blob/4c6231db8cbd9e232af563384539318b61c7a900/NOTEBOOK.md?plain=1#L1313
+[accelcrt]: https://github.com/OhadBaehr/bfme2-accelerator/blob/c993d9ac54ad5b5607e5fad1df11bf80a62e4578/src/aotr_fastcrt.inc
 [accelgames]: https://github.com/OhadBaehr/bfme2-accelerator/blob/main/src/launcher.cpp#L51
+[accelshare]: https://github.com/OhadBaehr/bfme2-accelerator/blob/c993d9ac54ad5b5607e5fad1df11bf80a62e4578/src/aotr_rt.inc#L9
 [beaconreg]: https://github.com/Dragongamer9/beacon/blob/b6c87e1fa9dc88c7832f1d007e2448f13e112134/crates/beacon-core/src/lib.rs#L774
 [fps]: https://github.com/cengizmandros/AotR-60FPS-Ultra-Pack
 [fpsstart]: https://github.com/cengizmandros/AotR-60FPS-Ultra-Pack/blob/5c554bb07cff549168aa93a5a550fd251d97c579/src/AotR_60FPS.cs#L1212

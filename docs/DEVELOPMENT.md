@@ -11,6 +11,8 @@ How the app is put together, and how to build and test it. For the current state
 | LZMA decoder | `app/src/main/cpp/aotr` | A part of 7-Zip in C and Arm assembly, and what connects it to `NativeLzma` |
 | Winlator | `app/src/main/java/com/winlator`, `app/src/main/cpp` | Imported source: the screen, sound, input and container code |
 | Windows layer | `app/engine` (not in the repository) | Wine, Box64, graphics drivers and a small Linux system |
+| Box64 | `tools/build_box64.sh`, `tools/box64` | Our own build of the part that translates the game for an Arm processor. [Why](#what-makes-the-game-faster) |
+| Windows program | `app/src/main/windows/measure.c` | Notes [what keeps the game busy](#what-keeps-the-game-busy), if the player asks for it |
 
 The Windows layer is 155 MB of ready-made archives from Winlator. `tools/prepare_engine.py` downloads them at a fixed version and swaps the app's folder name inside them.
 
@@ -26,7 +28,7 @@ The Windows layer is 155 MB of ready-made archives from Winlator. `tools/prepare
    - the installer's settings files are copied from `.aotr-appdata` in the game folder, and `Options.ini` gets settings that suit a handheld. Neither replaces a file that is already there
    - the start command and the controller layout are saved as a Winlator shortcut
 4. Winlator's `XServerDisplayActivity` opens and runs `G:\rotwk\lotrbfme2ep1.exe -mod G:\aotr`.
-5. `LauncherApp` opens the touchpad on the second screen, if there is one.
+5. `LauncherApp` opens the touchpad on the second screen, if there is one, and gives DXVK [a setting for the game](#what-makes-the-game-faster) (`DrawingSettings`).
 6. When the game closes, the app restarts into the launcher.
 
 Settings that the player changes in Winlator's own screens are kept. The launcher only updates its own values.
@@ -227,10 +229,80 @@ It leaves the registry out, because that holds serial numbers. It can hold names
 `SessionLog` writes a log while Windows runs, for the game as well as for the mod's launcher and installer. `LauncherApp` starts it.
 
 - **Errors.** It has Wine report errors, which Winlator turns off (`WINEDEBUG=fixme-all` instead of `-all`), and reads what the programs print. If a program crashes, Wine says where. If you chose your own debug settings in Winlator, those count instead.
-- **Speed.** Once a minute, it writes the average and lowest FPS, free memory, the clock speed of the fastest core, and Android's heat level. Winlator only counts frames while **Show FPS** is on.
+- **Speed, every minute.** The average and lowest FPS, free memory, the clock speed of the fastest core, and Android's heat level. Winlator only counts frames while **Show FPS** is on.
+- **Speed, every second.** A table in a second file, while `game.dat` runs: pictures, the longest stop between two of them, how busy the game's threads and the graphics chip are, on which core and at which clock speed the busiest thread runs, how fast that core is allowed to run, and how much the game reads. `SpeedWatch` gets most of it from `/proc` and `/sys`. What the device doesn't tell is -1.
+- **Settings.** Which Box64 preset, drivers and details in the game were chosen, and how fast each core was allowed to run at the start.
 - **The end.** "The session ended" is the last line if Winlator closed the session in the normal way. Without it, the app crashed or Android stopped it.
 
 A log can't grow without limit: `CappedLog` keeps the beginning and the end, 192 KB at most, and counts lines that repeat.
+
+## What makes the game faster
+
+The game calculates and draws on **one thread**, and never shows more than 30 pictures per second. So only the speed of a single core counts, and everything that this thread has to wait for. If a picture takes longer than 33 ms, the battle itself slows down.
+
+What we changed for that, on 1 January 2027:
+
+- **DXVK gets its setting for this game.** When the game reads back something that it has drawn, DXVK normally puts it where the processor can only read it very slowly. With `d3d9.cachedDynamicBuffers`, it uses other memory. DXVK [turns this on by itself](https://github.com/doitsujin/dxvk/pull/4085) for the original game since version 2.4, but goes by the folder's name, and the mod's folder is called `rotwk`. [A player of this mod](https://github.com/doitsujin/dxvk/issues/3950) had 20 FPS with 15 spiders on the screen and 5 FPS with 30, on a PC with an RTX 3060, and none of that with the setting. `DrawingSettings` passes it on in `DXVK_CONFIG`. DXVK 1.10.3, which Winlator uses for devices without Vulkan 1.3, doesn't know either of them.
+- **Our own Box64.** It is the same version as Winlator's, 0.4.4, with [one change from version 0.4.6](../tools/box64/x87-integers.patch). Programs from the time of this game turn fractions into whole numbers all the time, and [`game.dat` sets how the processor rounds in 527 places](https://github.com/hansnery/sage-boost/blob/2c5f563ce4a2e5f7346f52e3af9ea02675f5241e/docs/specs/2026-10-13-perf-dll-design.md), mostly for that. Box64 used to switch the real processor's rounding back and forth for each number, which is slow. With the change, it picks an instruction that rounds in the right way by itself. In Winlator's settings, 0.4.4-aotr is ours and 0.4.4 is the one from Winlator.
+
+These are times on GitHub's Arm machines, from programs that work like the game (`tools/made_up_game/speed.c`, `textures.c`). **Nothing of this is measured with the real game yet.**
+
+| What | Winlator's Box64 | Ours | Difference |
+| --- | --- | --- | --- |
+| 1,200 units that look for enemies, move and fight | 8.5 ms | 6.5 ms | -23% |
+| Packing a new texture, with Microsoft's `d3dx9_27.dll` | 64.4 ms | 39.8 ms | -38% |
+| Making its smaller versions, with the same | 25.1 ms | 16.5 ms | -34% |
+| Reading settings files | 41.0 ms | 30.5 ms | -26% |
+| Animating models | 12.5 ms | 12.9 ms | +3% |
+| Taking turns with other threads, 10,000 times | 9.1 ms | 8.6 ms | -6% |
+| Reading a few bytes from a file, 20,000 times | 12.6 ms | 12.0 ms | -5% |
+
+The units have more of these conversions than most of the game, so don't expect 23% there.
+
+### What didn't help
+
+| Tried | Result |
+| --- | --- |
+| Box64 0.4.5 from Winlator | Units 28% slower, animation 9%. Settings files 28% faster |
+| Box64 0.4.6, from 30 December 2026 | Textures as fast as with our change. Units 16% slower. Taking turns with other threads, small reads and asking for the time take two to three times as long |
+| Keeping the translated code for the next start (`BOX64_DYNACACHE=1`) | No gain, and a slower start |
+| `CALLRET=2`, `FORWARD=1024`, `BIGBLOCK=2`, `ALIGNED_ATOMICS=1`, leaving out the processor's newest features (`afp`) | No difference |
+| `SAFEFLAGS=0` | Units 5% and calls 11% faster, but programs can go wrong with it |
+| `X87DOUBLE=1`, as in the more careful presets | Slower |
+| Two more changes from Box64 0.4.6, for SSE and for flags | No difference |
+
+Wine's own `d3dx9_27.dll` packs a texture in 24 ms, but lacks something that the game needs to draw units.
+
+### Trying something else
+
+[Compare speed](https://github.com/Russianranger/aotr-android/actions/workflows/speed.yml) runs these programs on the Arm test machine with any settings next to each other, and can build other versions of Box64 for it. The results vary by 1 or 2% from start to start, apart from the time until the start.
+
+```
+gh workflow run speed.yml --ref main -f run=<id of a build's run> \
+  -f tries='["BOX64_DYNACACHE=1 | preset=CONSERVATIVE", "box64=box64/box64-0/box64"]' \
+  -f box64='[{"system": "ubuntu-22.04-arm", "version": "v0.4.6"}]'
+```
+
+**A change must not change any number.** Players whose game calculates differently can't play together. `tools/made_up_game/numbers.c` turns 20,000 numbers into whole ones in each way that the processor knows. The build of Box64 stops if one result differs from a PC's, and the try-out on Android checks the same inside Windows.
+
+If you change a finished Box64 file with a new version of `patchelf`, it crashes at the start. `tools/build_box64.sh` sets everything while linking.
+
+## What keeps the game busy
+
+To find out what to improve next, the player can turn on **Measure the next game**. Then the launcher starts the game through a small Windows program of our own (`measure.c`, `MeasureCommand`). Up to 50 times a second it stops the game's busiest thread for a moment, and notes at which place in the program it is. It changes nothing in the game. This costs 2 to 3% of the thread's time, so the switch turns itself off again.
+
+The result is in the log export, under "What kept the game busy". Each half minute looks like this, with made-up numbers:
+
+```
+18:20:30 UTC, thread 178: 1343 looks, busy 97% of the time. Each look took 0.20 ms, the longest 1.1
+game.dat 902: 1a4770*31 163310*29 ...
+msvcr71.dll 40: 9f20(strncmp)*12 ... called from 5a1b2c*9 ...
+```
+
+- `1a4770*31` means that the thread was at this place in `game.dat` 31 times. Places count from the start of the file in memory, in steps of 16 bytes. Add 400000 for the address in most tools.
+- After "called from" is the place in `game.dat` that called the library.
+- The times are in UTC. Compare them with the speed of every second, which is in the device's time.
+- Several projects describe what is where in `game.dat`: [sage-boost](https://github.com/hansnery/sage-boost), [BFME2 Accelerator](https://github.com/OhadBaehr/bfme2-accelerator), [AotR Access](https://github.com/blindadventurer/AgeOfTheRingAccess). Engine 1.1.1 has its code in the same places as version 2.02 of the original game.
 
 ## Starts that failed
 
@@ -265,7 +337,8 @@ Everything we changed in `com.winlator` is marked with `AotR` in a comment, apar
 | `Keyboard`, `KeyboardRequests` | Windows programs get the whole list of keys. [Why](#starts-that-failed) |
 | `AppUtils` | After a game, the app returns to the launcher |
 | `NetworkInfoUpdateComponent` | Applies the offline switch |
-| `FrameRating`, `file_paths.xml` | The frame counter tells the session log how fast the game runs. Log exports can be shared |
+| `FrameRating`, `file_paths.xml` | The frame counter tells the session log about each picture. Log exports can be shared |
+| `DefaultVersion`, `GeneralComponents` | [Our own Box64](#what-makes-the-game-faster) is the default. Winlator's stays as a choice |
 | `AndroidManifest.xml` | Our start screen and app class; plain `http` allowed, for a ZIP shared from a PC on the same network |
 | Names, icons, folders | "AotR Android" and `com.aotr.app` instead of Winlator's |
 
@@ -275,13 +348,18 @@ To take in a new Winlator version: import its source in one commit without other
 
 Every push to `main` builds the app on GitHub (`.github/workflows/build.yml`). Builds worth testing go on the [Releases page](https://github.com/Russianranger/aotr-android/releases). To get any other one, open [its run](https://github.com/Russianranger/aotr-android/actions/workflows/build.yml) and download `aotr-android-dev-<number>` under Artifacts. That takes a GitHub sign-in, and builds are kept for 90 days.
 
-On your own computer, with the Android SDK, NDK 24.0.8215888, CMake 3.22.1 and Java 17:
+On your own computer, with the Android SDK, NDK 24.0.8215888, CMake 3.22.1, Java 17, MinGW-w64 and zstd:
 
 ```
 pip install zstandard
 python3 tools/prepare_engine.py
+mkdir -p app/ours/assets/box64
+i686-w64-mingw32-gcc -O2 -mwindows -static -s -o measure.exe app/src/main/windows/measure.c
+tar -cf - measure.exe | zstd -19 -o app/ours/assets/measure.tzst
 ./gradlew testDebugUnitTest assembleDebug
 ```
+
+Before the last line, put our Box64 into `app/ours/assets/box64`. On an Arm computer with Ubuntu, `tools/build_box64.sh` makes it, as `.github/workflows/build.yml` shows. Each build on GitHub also keeps it under Artifacts, as `box64`.
 
 Development builds are signed with `app/dev.keystore`, which is public on purpose, so that each build installs over the last. Full releases need a private key that never enters this repository.
 

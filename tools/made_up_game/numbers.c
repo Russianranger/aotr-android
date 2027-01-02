@@ -97,7 +97,6 @@ BOTH(fistp64, "fistpll", "")
 BOTH(fisttp64, "fisttpll", "")
 BOTH(frndint, "frndint; fstpl", "")
 MAKE(copy64, long long, "fildll", "fistpll", "")
-MAKE(copy64_truncated, long long, "fildll", "fisttpll", "")
 
 static const struct { const char *name; Convert *from_float, *from_double, *calculated, *from_integer; } tests[] = {
 #define LINE(name) {#name, name##_float, name##_double, name##_calculated, name##_integer}
@@ -127,7 +126,7 @@ int main(int count, char **arguments)
     prepare();
     for (test = 0; test < (int)(sizeof tests / sizeof *tests); test++) {
         for (way = 0; way < 4; way++) {
-            unsigned results[4] = {0}, copied[2] = {0};
+            unsigned results[4] = {0}, copied = 0;
             for (i = 0; i < specials + RANDOM; i++) {
                 Bits random = next_random(), value = i < specials ? special[i] : make((int)(random % 70) - 2, random >> 8 & 1, next_random(), i % 5 == 0);
                 unsigned small = to_float(value);
@@ -138,13 +137,12 @@ int main(int count, char **arguments)
                     results[1] = results[1] * 31 + run(tests[test].from_double, &value, way, precisions[j], tests[test].name, value);
                     results[2] = results[2] * 31 + run(tests[test].calculated, &small, way, precisions[j], tests[test].name, small);
                     results[3] = results[3] * 31 + run(tests[test].from_integer, &whole, way, precisions[j], tests[test].name, whole);
-                    copied[0] = copied[0] * 31 + run(copy64, &large, way, precisions[j], "copy64", large);
-                    copied[1] = copied[1] * 31 + run(copy64_truncated, &large, way, precisions[j], "copy64_truncated", large);
+                    copied = copied * 31 + run(copy64, &large, way, precisions[j], "copy64", large);
                 }
             }
             if (details) continue;
             fprintf(out, "%s %s %08x %08x %08x %08x\n", tests[test].name, ways[way], results[0], results[1], results[2], results[3]);
-            if (!test) fprintf(out, "copy64 %s %08x %08x\n", ways[way], copied[0], copied[1]);
+            if (!test) fprintf(out, "copy64 %s %08x\n", ways[way], copied);
         }
     }
     fprintf(out, "Done\n");

@@ -15,6 +15,7 @@ final class LauncherSettings {
     private static final String OFFLINE = "offline";
     private static final String SHOW_FPS = "show_fps";
     private static final String SECOND_SCREEN = "second_screen";
+    private static final String MEASURING = "measuring";
     private static final String DOWNLOAD = "download";
     private static final String INSTALLER = "installer";
     private static final String INSTALL_TARGET = "install_target";
@@ -58,6 +59,15 @@ final class LauncherSettings {
 
     void setSecondScreen(boolean enabled) {
         preferences.edit().putBoolean(SECOND_SCREEN, enabled).apply();
+    }
+
+    /** Whether the next game notes what keeps it busy, for the log. */
+    boolean isMeasuring() {
+        return preferences.getBoolean(MEASURING, false);
+    }
+
+    void setMeasuring(boolean measuring) {
+        preferences.edit().putBoolean(MEASURING, measuring).apply();
     }
 
     long getDownload() {

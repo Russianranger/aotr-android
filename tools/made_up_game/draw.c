@@ -7,7 +7,8 @@
  *   draw.exe [groups] [seconds]
  *
  * It writes what it finds out to drawn.txt on drive G. tools/try_launcher.py also starts it in place of game.dat.
- * A test machine without a graphics chip may not get far. At the end it starts numbers.exe, if that is there.
+ * A test machine without a graphics chip may not get far. At the end it starts numbers.exe, if that is there, and
+ * works for a while at a place that our program for measuring has to find.
  */
 #define COBJMACROS
 #define INITGUID
@@ -242,6 +243,23 @@ static void calculate(void)
     say("Calculating", WaitForSingleObject(process.hProcess, 120000) ? "takes too long" : "done");
 }
 
+static volatile float sink;
+
+static void __attribute__((noinline, aligned(256))) work(void)
+{
+    int i;
+    for (i = 0; i < 200000; i++) sink = sink * 1.0001f - 0.0001f;
+}
+
+static void work_for(double milliseconds)
+{
+    double start = now();
+    char place[20];
+    sprintf(place, "%lx", (DWORD)(ULONG_PTR)work - (DWORD)(ULONG_PTR)GetModuleHandleA(NULL));
+    say("Working at", place);
+    while (now() - start < milliseconds) work();
+}
+
 int main(int argc, char **argv)
 {
     /* As the game, it is started with "-mod" and a folder */
@@ -295,6 +313,7 @@ int main(int argc, char **argv)
     fprintf(out, "Of these, this thread was busy for: %.2f\n", (busy() - start_busy) / pictures);
 end:
     calculate();
+    work_for(8000);
     say("End", "reached");
     fclose(out);
     return 0;
