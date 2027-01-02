@@ -1,6 +1,6 @@
 # Parts by others
 
-The app is built from [Winlator 11.3](https://github.com/brunodev85/winlator) and contains the parts below. The Windows and Linux ones come ready-made from [Winlator's repository](https://github.com/brunodev85/winlator-app): `tools/prepare_engine.py` fetches them at a fixed version and only changes the app's folder name inside them. The one exception is a second copy of Box64, which we build ourselves.
+The app is built from [Winlator 11.3](https://github.com/brunodev85/winlator) and contains the parts below. The Windows and Linux ones come ready-made from [Winlator's repository](https://github.com/brunodev85/winlator-app): `tools/prepare_engine.py` fetches them at a fixed version and only changes the app's folder name inside them. The exceptions are a second copy of Box64 and the BFME2 Accelerator, which we build ourselves.
 
 The app's own source, including everything taken from Winlator, is in this repository under [LGPL-2.1](LICENSE).
 
@@ -17,6 +17,7 @@ The app's own source, including everything taken from Winlator, is in this repos
 | GStreamer, FFmpeg, PulseAudio, FluidSynth, GLib, GnuTLS, FreeType, X11 and other libraries | Sound, video, text and windows | Each under its own open license, mostly LGPL or MIT |
 | [7-Zip](https://www.7-zip.org) | Opens archives inside Windows | LGPL-2.1 or later, with a restriction on the unRAR code |
 | LZMA decoder from [7-Zip 26.06](https://github.com/ip7z/7zip), in `app/src/main/cpp/aotr/lzma` | Unpacks the mod's installer | Public domain |
+| [BFME2 Accelerator 2.0](https://github.com/OhadBaehr/bfme2-accelerator) by Ohad Baehr, with [rpmalloc](https://github.com/mjansson/rpmalloc) in it | An add-on for the game, which the player can turn on. [Our own build](tools/build_accelerator.sh), with [a change for Arm processors](tools/accelerator/arm.patch) | MIT. rpmalloc is in the public domain |
 | SONiVOX sound font | Plays MIDI music | Apache-2.0 |
 | AndroidX, Material Components, Apache Commons Compress | Android screens and ZIP support | Apache-2.0 |
 | [zstd-jni](https://github.com/luben/zstd-jni), [XZ for Java](https://tukaani.org/xz/java.html) | Unpacking | BSD-2-Clause, 0BSD |

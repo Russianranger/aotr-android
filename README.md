@@ -27,6 +27,8 @@ You need an Android device with a 64-bit Arm processor and Android 8 or newer, a
 
 When a new version of the mod comes out, **Update the game** opens the mod's own launcher, which downloads it. The one that comes with version 9.2.0 is too old for that. In this case, download the newest ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP** instead. It gets a folder of its own, and your saves stay.
 
+If big battles are slow, try the switch **BFME2 Accelerator**. It adds [somebody else's add-on](docs/DEVELOPMENT.md#the-bfme2-accelerator) to the game, which then uses more than one processor core. It is new, so it is off at first.
+
 A newer test build installs over an older one and keeps your saves. Uninstalling the app deletes them.
 
 ## Documents

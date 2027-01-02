@@ -2,8 +2,9 @@ What we change in the BFME2 Accelerator, version 2.0 (build 73), for Arm process
 
 Its threads hand work to each other with plain numbers in memory: "the records up to here are complete", "this lock
 is free again". On a PC's processor, whoever sees such a number also sees everything that was written before it. On
-an Arm processor, that is only so if the program asks for it, and a program for PCs doesn't. Now and then, a thread
-would read something that isn't there yet, and the game would crash or go wrong.
+an Arm processor, that is only so if the program asks for it, and a program for PCs doesn't. A thread could read
+something that isn't there yet, and the game could crash or go wrong. We haven't seen that happen, not even in our
+hard tests, but those only ran on one kind of Arm processor. The change costs nothing that we can measure.
 
 - The numbers that say how far a thread has come now use the instructions for that, which Box64 passes on. On a PC
   they change nothing.

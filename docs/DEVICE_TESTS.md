@@ -36,6 +36,7 @@ Change one thing at a time, in Winlator settings under the container "Age of the
 | --- | --- |
 | The Thor's performance mode, such as High Performance, with the fan on Smart or Sport | The game needs one fast core. This setting is in Android's quick settings, not in Winlator's |
 | Box64 0.4.4-aotr or 0.4.4, in Winlator's own settings | [Our version](DEVELOPMENT.md#what-makes-the-game-faster) is faster in tests, but not proven with the game |
+| **BFME2 Accelerator** on or off, in the launcher | [This add-on](DEVELOPMENT.md#the-bfme2-accelerator) gained a lot in our test battle. Nobody has tried it with the game on a device yet |
 | Processor cores: leave out the slow ones | The game does most of its work on one thread, which should stay on a fast core |
 | Graphics driver: Turnip or Vortek | The launcher picks Turnip on Snapdragon devices |
 

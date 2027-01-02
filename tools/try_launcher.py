@@ -1033,9 +1033,7 @@ def try_session(installed):
         reacts("A button on the second screen works", lambda: shell(f"input -d {second} tap 372 975"), key(81))
         start = pointer()
         shell(f"input -d {second} swipe 300 300 700 500 600")
-        time.sleep(1)
-        end = pointer()
-        check("The touchpad on the second screen moves the pointer", start != end, f"{start} to {end}")
+        check("The touchpad on the second screen moves the pointer", wait_for(lambda: pointer() != start, 8), f"it stays at {start}")
         reacts("A tap on the touchpad clicks", lambda: shell(f"input -d {second} tap 500 400"), ("Mouse", "left button"))
         reacts("The controller still plays afterwards", lambda: press("Y"), key(81))
 

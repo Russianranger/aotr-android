@@ -12,7 +12,8 @@ How the app is put together, and how to build and test it. For the current state
 | Winlator | `app/src/main/java/com/winlator`, `app/src/main/cpp` | Imported source: the screen, sound, input and container code |
 | Windows layer | `app/engine` (not in the repository) | Wine, Box64, graphics drivers and a small Linux system |
 | Box64 | `tools/build_box64.sh`, `tools/box64` | Our own build of the part that translates the game for an Arm processor. [Why](#what-makes-the-game-faster) |
-| Windows program | `app/src/main/windows/measure.c` | Notes [what keeps the game busy](#what-keeps-the-game-busy), if the player asks for it |
+| Windows program | `app/src/main/windows` | Stays beside the game if the player asks for it, [to help it](#our-windows-program) |
+| BFME2 Accelerator | `tools/build_accelerator.sh`, `tools/accelerator` | Somebody else's add-on for the game, in our own build. [How we use it](#the-bfme2-accelerator) |
 
 The Windows layer is 155 MB of ready-made archives from Winlator. `tools/prepare_engine.py` downloads them at a fixed version and swaps the app's folder name inside them.
 
@@ -27,7 +28,7 @@ The Windows layer is 155 MB of ready-made archives from Winlator. `tools/prepare
    - the registry gets the values the mod's installer would write (`GameRegistry`)
    - the installer's settings files are copied from `.aotr-appdata` in the game folder, and `Options.ini` gets settings that suit a handheld. Neither replaces a file that is already there
    - the start command and the controller layout are saved as a Winlator shortcut
-4. Winlator's `XServerDisplayActivity` opens and runs `G:\rotwk\lotrbfme2ep1.exe -mod G:\aotr`.
+4. Winlator's `XServerDisplayActivity` opens and runs `G:\rotwk\lotrbfme2ep1.exe -mod G:\aotr`. If the player has turned on the accelerator or measuring, [our own Windows program](#our-windows-program) starts it.
 5. `LauncherApp` opens the touchpad on the second screen, if there is one, and gives DXVK [a setting for the game](#what-makes-the-game-faster) (`DrawingSettings`).
 6. When the game closes, the app restarts into the launcher.
 
@@ -271,6 +272,8 @@ Box64 doesn't leave much to gain for calculations any more. We ran the same test
 | `CALLRET=2`, `FORWARD=1024`, `BIGBLOCK=2`, `ALIGNED_ATOMICS=1`, leaving out the processor's newest features (`afp`) | No difference |
 | `SAFEFLAGS=0` | Units 5% and calls 11% faster, but programs can go wrong with it |
 | `X87DOUBLE=1`, as in the more careful presets | Slower |
+| `STRONGMEM=1`, as in the more careful presets | Drawing takes twice as long, and so does getting memory |
+| `SAFEFLAGS=0` only for DXVK | No difference |
 | Two more changes from Box64 0.4.6, for SSE and for flags | No difference |
 
 Wine's own `d3dx9_27.dll` packs a texture in 24 ms, but lacks something that the game needs to draw units.
@@ -285,13 +288,47 @@ gh workflow run speed.yml --ref main -f run=<id of a build's run> \
   -f box64='[{"system": "ubuntu-22.04-arm", "version": "v0.4.6"}]'
 ```
 
+A setting of Box64 can also be for a single library: `/d3d9.dll:BOX64_DYNAREC_SAFEFLAGS=0`. That only works for libraries on drive C. Android lets nothing run from its shared storage, so Wine copies programs from there into memory, and Box64 doesn't know what they are.
+
 **A change must not change any number.** Players whose game calculates differently can't play together. `tools/made_up_game/numbers.c` turns 20,000 numbers into whole ones in each way that the processor knows. The build of Box64 stops if one result differs from a PC's, and the try-out on Android checks the same inside Windows.
 
 If you change a finished Box64 file with a new version of `patchelf`, it crashes at the start. `tools/build_box64.sh` sets everything while linking.
 
+## Our Windows program
+
+`helper.exe` starts the game and stays beside it until the end. The launcher only uses it if the player has turned on something that needs it (`HelperCommand`). The first word says what to do:
+
+```
+C:\aotr-helper\helper.exe accelerate,measure G:\rotwk\lotrbfme2ep1.exe -mod G:\aotr
+```
+
+- `accelerate` loads [the BFME2 Accelerator](#the-bfme2-accelerator) into the game.
+- `measure` notes [what keeps the game busy](#what-keeps-the-game-busy).
+
+What it did, and how the game ended, is in `helper.txt` beside it. An end with `c0000005` is a crash. The log export has that file, too.
+
+## The BFME2 Accelerator
+
+[This add-on](https://github.com/OhadBaehr/bfme2-accelerator) has the game use more than one processor core. [What it gained in our test](RESEARCH.md#the-bfme2-accelerator). The player can turn it on, and it is off at first.
+
+1. Before the game starts, `GameSetup` unpacks the add-on beside our Windows program, with [our settings](../app/src/main/windows/bfme2_accel.ini).
+2. Our program waits until the game has its libraries. Then it has a new thread in the game load `bfme2_accel.dll` (`accelerate.c`). Its maker's own loader does the same, but starts the mod through the mod's launcher.
+3. The add-on recognizes the game and puts its own functions in front of some others. That is only in memory. No file changes.
+
+It keeps textures that it has made ready, up to 1 GB, in the app's cache. Android can clear that at any time. Its log is in the log export.
+
+**We build it ourselves**, from its maker's source and with the same compiler. Our [change](../tools/accelerator/arm.patch) does two things:
+
+- **It keeps the order between threads.** The add-on's threads tell each other with plain numbers in memory how far they are. On a PC's processor, whoever sees such a number also sees everything that was written before it. An Arm processor doesn't promise that, so a thread could read something that isn't there yet. This is a precaution: we never saw it go wrong without the change, not even in [hard tests](RESEARCH.md#the-bfme2-accelerator).
+- **It leaves out what depends on the version of the game's engine.** The add-on doesn't know the mod's 1.1.1, so it would leave that out there anyway. For older versions, those parts are not tried on Arm processors.
+
+Without our change, the build gives almost the same code as its maker's download: about 640 of 202,000 instructions differ. The build prints that comparison each time.
+
+To take a newer version of the add-on, change the commit in `tools/build_accelerator.sh`. Then look for new places where its threads meet without a lock, such as variables that are `volatile`, and run the battle with the hard tests again.
+
 ## What keeps the game busy
 
-To find out what to improve next, the player can turn on **Measure the next game**. Then the launcher starts the game through a small Windows program of our own (`measure.c`, `MeasureCommand`). Up to 50 times a second it stops the game's busiest thread for a moment, and notes at which place in the program it is. It changes nothing in the game. On our Android test machine, each look took 0.1 ms, which is less than 1% of the thread's time. If a look takes longer, it looks less often, so that it never costs more than about 4%. The switch turns itself off again after one game.
+To find out what to improve next, the player can turn on **Measure the next game**. Up to 50 times a second, [our Windows program](#our-windows-program) then stops the game's busiest thread for a moment, and notes at which place in the program it is (`measure.c`). It changes nothing in the game. On our Android test machine, each look took 0.1 ms, which is less than 1% of the thread's time. If a look takes longer, it looks less often, so that it never costs more than about 4%. The switch turns itself off again after one game.
 
 The result is in the log export, under "What kept the game busy". Each half minute looks like this, with made-up numbers:
 
@@ -382,12 +419,14 @@ On your own computer, with the Android SDK, NDK 24.0.8215888, CMake 3.22.1, Java
 pip install zstandard
 python3 tools/prepare_engine.py
 mkdir -p app/ours/assets/box64
-i686-w64-mingw32-gcc -O2 -mwindows -static -s -o measure.exe app/src/main/windows/measure.c
-tar -cf - measure.exe | zstd -19 -o app/ours/assets/measure.tzst
+tools/build_helper.sh accelerator app/ours/assets/helper.tzst
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-Before the last line, put our Box64 into `app/ours/assets/box64`. On an Arm computer with Ubuntu, `tools/build_box64.sh` makes it, as `.github/workflows/build.yml` shows. Each build on GitHub also keeps it under Artifacts, as `box64`.
+Two parts come from other kinds of computers. Each build on GitHub keeps them under Artifacts, and `.github/workflows/build.yml` shows how it makes them:
+
+- `accelerator`, a folder with the add-on. `tools/build_accelerator.sh` needs Windows with Visual Studio 2022.
+- `box64`, which belongs into `app/ours/assets/box64`. `tools/build_box64.sh` needs an Arm computer with Ubuntu.
 
 Development builds are signed with `app/dev.keystore`, which is public on purpose, so that each build installs over the last. Full releases need a private key that never enters this repository.
 

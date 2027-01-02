@@ -1,6 +1,6 @@
 # Research
 
-What we know about running Age of the Ring on Android, with sources. Last updated 1 January 2027.
+What we know about running Age of the Ring on Android, with sources. Last updated 2 January 2027.
 
 ## Where things stand
 
@@ -131,16 +131,16 @@ Things to try next, in order:
 1. **The Thor's own settings.** In the first match we have a log of, the fastest core never ran above 2.5 of its 3.2 GHz.
    - A higher performance mode, with the fan on Smart. [A guide for its sister device, the Odin 2](https://joeysretrohandhelds.com/guides/ayn-odin-2-setup-guide/), recommends that fan setting for High Performance. On a Thor, though, [one tester saw no difference](https://averagetechnerds.com/android-handheld-setup-lessons-fixes/) between the modes in two benchmarks.
    - Only one screen. [A reviewer measured](https://droix.net/blogs/en-gb/ayn-thor-handheld-review/) a noticeably slower processor with both of them on.
-2. **The [BFME2 Accelerator](#the-bfme2-accelerator)** (MIT), an add-on by someone else. It works in our Windows layer, and is the largest gain that we have measured so far. Only with our own test program, though.
+2. **The [BFME2 Accelerator](#the-bfme2-accelerator)** (MIT), an add-on by someone else. It is the largest gain that we have measured so far, though only with our own test program. Since test build 88, the app has a switch for it.
 3. **[sage-boost](https://github.com/hansnery/sage-boost)** (MIT) is made for this mod's own program and can skip drawing a frame so the battle keeps full speed. It loads by itself from `rotwk\mss`, but has to be compiled or taken from another mod's launcher. Not confirmed on 10.1.1.
 4. **What the log shows.** [Measure the next game](DEVELOPMENT.md#what-keeps-the-game-busy) tells us which parts of the game need the most time on the Thor. Some of them could get a faster replacement, like the ones that the accelerator has.
 5. **Smaller default skirmishes** with fewer computer armies.
 
 ### The BFME2 Accelerator
 
-[This add-on](https://github.com/OhadBaehr/bfme2-accelerator) changes the running game, and no files. Its main idea: the game's only busy thread hands its drawing over to a second one. The owner agreed on 1 January 2027 that we try it, with our own test program and not with the game.
+[This add-on](https://github.com/OhadBaehr/bfme2-accelerator) changes the running game, and no files. Its main idea: the game's only busy thread hands its drawing over to a second one. The player can turn it on in our launcher. [How it is built in](DEVELOPMENT.md#the-bfme2-accelerator).
 
-`tools/made_up_game/battle.c` is a made-up battle. It draws with the same libraries as the game and in the same order, and also does what the game does while it loads. To the add-on, it looks like an engine that it doesn't know. The mod's 1.1.1 should look the same to it, so these are the parts that we would get there. The times are for the game's own thread, inside our app on GitHub's Arm machines. They have two kinds of processors: the N2 is related to the Thor's middle cores, and the V3 is newer than its fastest one.
+`tools/made_up_game/battle.c` is a made-up battle. It draws with the same libraries as the game and in the same order, and also does what the game does while it loads. To the add-on, it looks like an engine that it doesn't know. The mod's 1.1.1 should look the same to it, so the real game should get the same parts. The times are for the game's own thread, inside our app on GitHub's Arm machines. They have two kinds of processors: the N2 is related to the Thor's middle cores, and the V3 is newer than its fastest one.
 
 | What | Neoverse N2 | Neoverse V3 |
 | --- | --- | --- |
@@ -152,28 +152,28 @@ Things to try next, in order:
 
 - **Pictures and textures stay the same**, down to the last pixel. We compared 52 starts with it and others without it.
 - **It ran without a mistake** for 60 to 90 seconds at a time, 17 times, as fast as the machine could draw. Some other starts froze, with and without the add-on. That was [a mistake in Box64](DEVELOPMENT.md#games-that-freeze). Since we fixed it, all starts have reached their end.
+- **It passed our hard tests.** In those, four threads give each other blocks of memory, and large calls fill the add-on's queue 300 times a second. In 24 starts on a Neoverse N2, 2.5 billion blocks and 6 million calls arrived as they should.
 - **Big battles** should gain the most. Its maker counted [about 7,000 models][accelmodels] in one picture of a battle. At the speeds above, that would be 6 to 8 ms less for each, of the 33 ms that there are at 30 FPS. He puts the share of this work at [about a fifth][accelshare].
 - **Short stops** should get shorter. Without it, a single new texture takes about as long as a whole picture may. With it, other processor cores do that.
 - **Loading** should get faster, because the game [reads its models in pieces of a few bytes][accelread].
 
 What we don't know: how the real game does with it, on the Thor, with its graphics chip, or after an hour. Its maker has tried it on a single PC, and not with other players.
 
-If it goes into the app:
+What else we found out on the way:
 
-- Our app has to load it itself, because its own loader starts the mod through [`AotR_Launcher.exe`][accelgames]. `tools/made_up_game/start_battle.c` does it in the same way as that loader, and it works.
-- `FileWarm = 0` in its settings. Otherwise, it opens all 63,706 files of the mod once, in the background.
-- A smaller limit than 6 GB for the textures that it keeps (`TextureCacheMB`).
-- Two lines for Box64, `[/bfme2_accel.dll]` and `BOX64_DYNAREC_STRONGMEM=1`. Its two threads rely on writes that arrive in order, as on a PC processor. Arm processors don't promise that. We saw no mistake without these lines, but they cost no time either.
-- Its largest other parts, such as 60 FPS and drawing equal units together, only work with an engine that it knows. 1.1.1 differs from that one in 108 places.
+- **Its largest other parts only work with an engine that it knows**, such as 60 FPS and drawing equal units together. The mod's 1.1.1 differs from that one in 108 places. We leave those parts out.
+- **Box64 can keep the order between the add-on's threads** ([why that matters](DEVELOPMENT.md#the-bfme2-accelerator)), but that is expensive. With `BOX64_DYNAREC_STRONGMEM=1` for the add-on, drawing gains 35 to 48% instead of about 71%, and with 4 it takes longer than without the add-on. Our change in its source costs nothing that we can measure.
+- **Its maker's loader** starts the mod through [`AotR_Launcher.exe`][accelgames]. That is why our own program loads it.
+- **Two of its settings don't suit a handheld.** It would open all 63,706 files of the mod once in the background, for the sake of Windows' virus scanner (`FileWarm`), and keep up to 6 GB of textures (`TextureCacheMB`).
 
 To repeat this with other settings:
 
 ```
 gh workflow run speed.yml --ref main -f run=<id of a build's run> -f tries='[]' -f box64='[]' -f starts=4 \
-  -f battles='["groups=400; addon | addon /bfme2_accel.dll:BOX64_DYNAREC_STRONGMEM=1 | addon AOTR_RT=0"]'
+  -f battles='["groups=400; addon | addon addon.TextureCache=0", "groups=100 seconds=3 hard=25; addon | addon addon.library=G:/other.dll"]'
 ```
 
-That machine has no graphics chip. Mesa draws with the processor there, below the same DXVK as on the Thor. The workflow gets the add-on from its maker's repository and checks it. It is not in ours, and not in the app.
+`hard=25` adds the hard tests, for 25 seconds each, and `addon.library=G:/other.dll` takes the add-on as its maker built it. `tools/measure_battle.py` explains the rest. That machine has no graphics chip. Mesa draws with the processor there, below the same DXVK as on the Thor.
 
 ## Controls
 

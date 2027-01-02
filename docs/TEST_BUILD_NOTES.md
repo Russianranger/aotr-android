@@ -25,9 +25,20 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 ## What's new
 
-**One cause of freezes is gone.** Box64, which translates the game for your device's processor, sometimes gave the same memory to two parts of a program at once. In our test on other Arm machines, that froze about one in ten starts. With the fix, all 144 worked. We don't know whether it ever happened with the real game on a device. If yours has frozen before, please tell us whether it still does.
+**A switch for the BFME2 Accelerator.** This is [an add-on by Ohad Baehr](https://github.com/OhadBaehr/bfme2-accelerator) that lets the game use more than one processor core. In our test battle on other Arm machines, drawing took 70% less of the game's time, and getting a new texture ready 97% less. **Nobody has tried it with the real game on a device yet**, so it is off at first. You find it near the end of the launcher's list.
 
-**Also new since test build 81: two changes for when a lot is on the screen.** We measured them with test programs. Nobody has tried them with the real game on a device yet, so please tell us what you see.
+To see what it does on your device:
+
+1. Save in the middle of a big battle.
+2. Load that save, play for a few minutes, and leave the game.
+3. Turn on **BFME2 Accelerator**, and do the same again.
+4. Press **Export logs**, and send the file along. It has the speed of every second of both games.
+
+A later game with it can be smoother than the first one, because it keeps textures that it has made ready. Turn it off again if the game crashes or something looks wrong, and please tell us. Leave it off when you play with others. More cores at work can also mean a warmer device.
+
+**Since test build 83: one cause of freezes is gone.** Box64, which translates the game for your device's processor, sometimes gave the same memory to two parts of a program at once. In our test on other Arm machines, that froze about one in ten starts. With the fix, all 144 worked. We don't know whether it ever happened with the real game on a device. If yours has frozen before, please tell us whether it still does.
+
+**Since test build 81: two changes for when a lot is on the screen.** We measured them with test programs. Nobody has told us yet what they do for the real game on a device.
 
 - **Grass, and crowds of units such as spiders.** The part that draws the picture, DXVK, has a setting for exactly this game. On PCs without it, [this mod fell to 5 FPS](https://github.com/doitsujin/dxvk/issues/3950) with 30 spiders on the screen. DXVK only knows the folder of the original game, though, so the mod never got the setting. Now it does.
 - **Shorter stops when something new shows up.** The app has its own version of Box64. It turns fractions into whole numbers faster, and this game does that all the time. Getting a new texture ready takes 38% less time in our test, and calculations like those for units 23% less.
