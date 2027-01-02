@@ -2,7 +2,7 @@
 # Builds Box64 on an Arm Linux machine, the way its makers do it for Winlator: see "ANDROID_GLIBC" in its
 # release workflow. The result belongs into our app's folder.
 #
-#   tools/build_box64.sh box64 v0.4.4 x87-integers    # with patches from tools/box64
+#   tools/build_box64.sh box64 v0.4.4 x87-integers memory-race    # with patches from tools/box64
 #
 # At the end it compares how Box64 calculates with a PC. With the variable $COMMIT, for the build that goes into
 # the app, it stops if that differs, or if the version isn't this commit any more.

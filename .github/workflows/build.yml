@@ -19,8 +19,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Box64 translates the game for an Arm processor. We build it ourselves, because one change from a newer
-  # version makes a large difference for this game: see "What makes the game faster" in docs/DEVELOPMENT.md
+  # Box64 translates the game for an Arm processor. We build it ourselves, with two changes from newer versions:
+  # see "What makes the game faster" and "Games that freeze" in docs/DEVELOPMENT.md
   box64:
     name: Build Box64
     # The same as its makers use for Winlator
@@ -42,7 +42,7 @@ jobs:
           COMMIT: 2f130fab1d6e1a4ee8a71dc60cfdfcc839ad192a
         run: |
           mkdir -p usr/local/bin
-          tools/build_box64.sh usr/local/bin/box64 v0.4.4 x87-integers
+          tools/build_box64.sh usr/local/bin/box64 v0.4.4 x87-integers memory-race
           tar -cf - usr/local/bin/box64 | zstd -q -19 -T0 -o box64-0.4.4-aotr.tzst
 
       - uses: actions/upload-artifact@v6
