@@ -1,0 +1,89 @@
+name: Compare speed
+
+# How fast Windows programs run with different settings, and with other versions of Box64. See "What makes the
+# game faster" in docs/DEVELOPMENT.md. Only runs by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Id of the run that built the app (the number in its address)
+        type: string
+        required: true
+      tries:
+        description: 'What to compare on each machine, as a list. A "|" is between the settings, such as ["BOX64_DYNACACHE=1 | preset=NONE"]'
+        type: string
+        default: '[""]'
+      box64:
+        description: A version of Box64 to build as well. Use it in the list with box64=box64/new
+        type: string
+        default: v0.4.6
+      starts:
+        description: Starts with each
+        type: string
+        default: '2'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  box64:
+    name: Build Box64 ${{ inputs.box64 }}
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build it like its makers do for Winlator
+        run: tools/build_box64.sh "${{ inputs.box64 }}" box64
+      - uses: actions/upload-artifact@v6
+        with:
+          name: box64
+          path: box64
+          retention-days: 7
+
+  speed:
+    name: ${{ matrix.tries || 'our settings' }}
+    needs: box64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        tries: ${{ fromJSON(inputs.tries) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: aotr-android-dev-*
+          path: apk
+          merge-multiple: true
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: box64
+          path: box64
+
+      - name: Start Android
+        run: tools/start_android.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
+
+      - name: Build the programs that measure
+        run: |
+          sudo apt-get install -y -q gcc-mingw-w64-i686 > /dev/null
+          tools/made_up_game/build_speed.sh .
+
+      - name: Measure
+        env:
+          TRIES: ${{ matrix.tries }}
+        run: |
+          lscpu | grep -E "Model name|CPU max|^CPU\(s\)" || true
+          set -- --try ""
+          IFS='|' read -ra list <<< "$TRIES"
+          for settings in "${list[@]}"; do set -- "$@" --try "$(echo "$settings" | xargs)"; done
+          python3 tools/measure_speed.py apk/*.apk --starter speed.exe --textures textures.exe --starts "${{ inputs.starts }}" "$@" 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
+
+      - name: Show the result on the run page
+        if: always()
+        run: touch try.log; python3 tools/show_result.py try.log "Speed"
