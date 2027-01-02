@@ -140,20 +140,20 @@ Things to try next, in order:
 
 [This add-on](https://github.com/OhadBaehr/bfme2-accelerator) changes the running game, and no files. Its main idea: the game's only busy thread hands its drawing over to a second one. The owner agreed on 1 January 2027 that we try it, with our own test program and not with the game.
 
-`tools/made_up_game/battle.c` is a made-up battle. It draws with the same libraries as the game and in the same order, and also does what the game does while it loads. To the add-on, it looks like an engine that it doesn't know. The mod's 1.1.1 should look the same to it, so these are the parts that we would get there. The times are for the game's own thread, inside our app on GitHub's Arm machine:
+`tools/made_up_game/battle.c` is a made-up battle. It draws with the same libraries as the game and in the same order, and also does what the game does while it loads. To the add-on, it looks like an engine that it doesn't know. The mod's 1.1.1 should look the same to it, so these are the parts that we would get there. The times are for the game's own thread, inside our app on GitHub's Arm machines. They have two kinds of processors: the N2 is related to the Thor's middle cores, and the V3 is newer than its fastest one.
 
-| What | Without | With | Difference |
-| --- | --- | --- | --- |
-| Drawing 1,200 models | 1.9 ms | 0.6 ms | -71% |
-| Getting a new texture ready | 35.6 ms | 1.5 ms | -96% |
-| Reading 100,000 small pieces of a file | 132 ms | 8 ms | -94% |
-| Taking 200,000 small blocks of memory, and giving them back | 21.5 ms | 10.1 ms | -53% |
-| Copying and comparing names, 100,000 rounds | 12.7 ms | 9.5 ms | -25% |
+| What | Neoverse N2 | Neoverse V3 |
+| --- | --- | --- |
+| Drawing 1,200 models | 1.9 → 0.6 ms (-71%) | 1.4 → 0.4 ms (-72%) |
+| Getting a new texture ready | 35.6 → 1.5 ms (-96%) | 29.1 → 0.6 ms (-98%) |
+| Reading 100,000 small pieces of a file | 132 → 8 ms (-94%) | 61 → 9 ms (-86%) |
+| Taking 200,000 small blocks of memory, and giving them back | 21.5 → 10.1 ms (-53%) | 19.4 → 11.4 ms (-41%) |
+| Copying and comparing names, 100,000 rounds | 12.7 → 9.5 ms (-25%) | 7.8 → 7.6 ms (-3%) |
 
-- **Pictures and textures stay the same**, down to the last pixel. We compared 28 starts with it and others without it.
-- **Nothing went wrong** in five starts of 90 seconds, with 38,000 pictures drawn as fast as the machine could. Some other starts froze, with and without the add-on. That was [a mistake in Box64](DEVELOPMENT.md#games-that-freeze), which we have fixed since.
-- **Big battles** should gain the most. Its maker counted [about 7,000 models][accelmodels] in one picture of a battle. At the speed above, that would be 8 ms less for each, of the 33 ms that there are at 30 FPS. He puts the share of this work at [about a fifth][accelshare].
-- **Short stops** should get shorter. Without it, a single new texture takes longer than a whole picture may. With it, other processor cores do that.
+- **Pictures and textures stay the same**, down to the last pixel. We compared 52 starts with it and others without it.
+- **It ran without a mistake** for 60 to 90 seconds at a time, 17 times, as fast as the machine could draw. Some other starts froze, with and without the add-on. That was [a mistake in Box64](DEVELOPMENT.md#games-that-freeze). Since we fixed it, all starts have reached their end.
+- **Big battles** should gain the most. Its maker counted [about 7,000 models][accelmodels] in one picture of a battle. At the speeds above, that would be 6 to 8 ms less for each, of the 33 ms that there are at 30 FPS. He puts the share of this work at [about a fifth][accelshare].
+- **Short stops** should get shorter. Without it, a single new texture takes about as long as a whole picture may. With it, other processor cores do that.
 - **Loading** should get faster, because the game [reads its models in pieces of a few bytes][accelread].
 
 What we don't know: how the real game does with it, on the Thor, with its graphics chip, or after an hour. Its maker has tried it on a single PC, and not with other players.
