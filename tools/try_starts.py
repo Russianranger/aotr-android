@@ -64,7 +64,8 @@ def keep_settings():
 def use_settings(original, settings):
     """Changes the container and Box64. The settings are a list with spaces between them: variables for the
     Windows layer, preset=ID for another Box64 preset, box64=FILE for another version of Box64, and
-    /library.dll:NAME=VALUE for a setting of Box64 that is only for this library."""
+    /library.dll:NAME=VALUE for a setting of Box64 that is only for this library. The library has to be on drive C:
+    nothing can run from Android's shared storage, so Wine reads programs there, and Box64 doesn't recognize them."""
     container = json.loads(original)
     libraries = {}
     shell(f"run-as {APP} sh -c 'cp files/box64.original files/rootfs/usr/local/bin/box64; rm -rf {HOME}/.cache/box64 {HOME}/.box64rc'")

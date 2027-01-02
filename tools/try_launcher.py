@@ -558,8 +558,8 @@ def try_launcher():
     for _ in range(10):
         press("DOWN")
         seen.append(focused())
-    rows = ["Play offline", "Show FPS", "BFME2 Accelerator", "Choose the game folder", "Import a ZIP", "Download from a link",
-            "Controller layout", "Winlator settings", "Measure the next game"]
+    rows = ["Play offline", "Show FPS", "Choose the game folder", "Import a ZIP", "Download from a link",
+            "Controller layout", "Winlator settings", "BFME2 Accelerator", "Measure the next game"]
     check("The D-pad reaches every row", seen[:len(rows)] == rows, seen)
     shot("2_last_row")
     for _ in range(10):
@@ -828,7 +828,6 @@ def try_accelerator():
     check("The add-on has our settings", "of at most 1000 MB) in C:\\aotr-helper\\texcache" in log and "FileWarm = 0" in log, log[-1500:])
     textures = shell(f"run-as {APP} sh -c 'readlink {HELPER}/texcache; ls -d cache/textures'", check=False).split()
     check("Its textures go to the app's cache", len(textures) == 2 and textures[0].endswith(f"{APP}/cache/textures"), textures)
-    check("Box64 gets the setting for it", "[/bfme2_accel.dll]" in (app_file(f"{HOME}/.box64rc") or ""), app_file(f"{HOME}/.box64rc"))
     check("Measuring works at the same time", " looks, busy " in (app_file(f"{HELPER}/measured.txt") or ""), app_file(f"{HELPER}/measured.txt"))
     press("RIGHT")
     choose("BFME2 Accelerator")

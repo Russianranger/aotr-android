@@ -27,7 +27,6 @@ from try_starts import change_preferences, copy_to_app, keep_settings, use_setti
 LIBRARIES = "files/rootfs/usr/lib"
 RESULT = f"{GAME}/battle.txt"
 ADDON_LOG = f"{HELPER}/bfme2_accel.log"
-BOX64_LOG = "files/box64-%pid.txt"
 # Lines of the result that have to be the same each time
 LOOKS = ("Pictures look like", "The textures look like", "At the end")
 # Those of the add-on's log that say that something went wrong
@@ -77,13 +76,6 @@ def what_it_does():
                          if int(line.split("-")[0], 16) <= registers.get(name, 0) < int(line.split("-")[1].split()[0], 16)]
                 print(f"        {name} {registers.get(name, 0):#x}: {place}", flush=True)
             time.sleep(0.5)
-
-
-def what_box64_knows():
-    """The libraries of Windows programs that Box64 recognizes. Only for those, it can have settings of their own."""
-    files = BOX64_LOG.replace("%pid", "*")
-    print(shell(f"run-as {APP} sh -c 'ls -l {files}; grep -h -o -E \"(Mapping of|Applied|Ignoring Mapping).*\" {files} | cut -c1-220 | sort | uniq -c | sort -rn | head -90; "
-                f"for f in $(ls -S {files} | head -2); do head -c 1500 $f; echo; tail -c 1500 $f; done; rm {files}'", check=False), flush=True)
 
 
 def prepare(original, settings, always):
@@ -160,8 +152,6 @@ def measure():
             print(f"\n== {title}, start {number}", flush=True)
             if number == 1:
                 print(text + "\n".join(line[:260] for line in log.splitlines()), flush=True)
-                if "BOX64_TRACE_FILE=" in always + settings:
-                    what_box64_knows()
             else:
                 print("\n".join(line[:400] for line in log.splitlines() if re.search(TROUBLE, line)), flush=True)
             if "End: reached" in text:

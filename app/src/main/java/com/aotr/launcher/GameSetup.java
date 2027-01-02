@@ -96,25 +96,20 @@ final class GameSetup {
         File folder = getHelperFolder(container);
         folder.mkdirs();
         if (!TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "helper.tzst", folder)) return shortcut;
-        if (accelerate) prepareAddon(container, folder);
+        if (accelerate) prepareAddon(folder);
         String title = (measure ? "Measure " : "") + TITLE + (accelerate ? " with the BFME2 Accelerator" : "");
         File file = new File(shortcut.getParentFile(), title + ".desktop");
         FileUtils.writeString(file, HelperCommand.shortcut(title, FileUtils.readString(shortcut), accelerate, measure));
         return file;
     }
 
-    /** What the BFME2 Accelerator needs on a device like this: see "The BFME2 Accelerator" in docs/DEVELOPMENT.md. */
-    private void prepareAddon(Container container, File folder) {
+    private void prepareAddon(File folder) {
         // It would only add to the log of the last time
         new File(folder, HelperCommand.ADDON_LOG).delete();
         // In the app's cache, so that Android can clear it when it runs out of space
         File textures = new File(activity.getCacheDir(), "textures");
         textures.mkdirs();
         FileUtils.symlink(textures, new File(folder, HelperCommand.ADDON_TEXTURES));
-        // Box64 reads this file in addition to Winlator's. Somebody may have put one of their own there
-        File box64 = new File(container.getRootDir(), ".box64rc"), ours = new File(folder, "box64rc");
-        String firstLine = FileUtils.readString(ours).split("\n")[0];
-        if (!box64.isFile() || FileUtils.readString(box64).startsWith(firstLine)) FileUtils.copy(ours, box64);
     }
 
     private void prepareGame(Container container, File gameRoot) {

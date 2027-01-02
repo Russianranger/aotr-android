@@ -1,0 +1,103 @@
+What we change in the BFME2 Accelerator, version 2.0 (build 73), for Arm processors.
+
+Its threads hand work to each other with plain numbers in memory: "the records up to here are complete", "this lock
+is free again". On a PC's processor, whoever sees such a number also sees everything that was written before it. On
+an Arm processor, that is only so if the program asks for it, and a program for PCs doesn't. Now and then, a thread
+would read something that isn't there yet, and the game would crash or go wrong.
+
+- The numbers that say how far a thread has come now use the instructions for that, which Box64 passes on. On a PC
+  they change nothing.
+- The same for rpmalloc, which manages the game's memory for the add-on. Its own code for other compilers does this.
+- Box64 could do it for all of the add-on instead, with BOX64_DYNAREC_STRONGMEM. That costs a large part of the gain.
+
+The add-on also has parts that depend on the version of the game's engine. It installs them if it knows the version,
+which it doesn't for the mod's 1.1.1. We leave them out for all versions, because we haven't tried them.
+
+diff --git a/src/aotr_accel.cpp b/src/aotr_accel.cpp
+index c4510df..2139eae 100644
+--- a/src/aotr_accel.cpp
++++ b/src/aotr_accel.cpp
+@@ -2771,7 +2771,7 @@ static DWORD WINAPI initThread(LPVOID) {
+         bool family = ((DWORD)(ULONG_PTR)base == 0x00400000) && textLen &&
+                       GetModuleHandleA("msvcr71.dll") && GetModuleHandleA("mss32.dll");
+         if (hit) {
+-            g_engineHooks = hit->engineHooks ? 1 : 0;
++            g_engineHooks = 0;                     // not even for a build it knows: those parts are not tried on an Arm processor
+             logf("init: %s (.text %08X). %s", hit->name, textHash,
+                  g_engineHooks ? "Everything is installed." :
+                  "Only the parts that do not depend on this build's addresses are installed (render thread, heap, preshader cache, fast CRT).");
+diff --git a/src/aotr_rt.inc b/src/aotr_rt.inc
+index d09e8ec..0f755b0 100644
+--- a/src/aotr_rt.inc
++++ b/src/aotr_rt.inc
+@@ -46,10 +46,18 @@ static CRITICAL_SECTION g_rtExecCs;                   // held by whoever is exec
+ static HANDLE g_rtWake = NULL, g_rtDrained = NULL, g_rtPresented = NULL, g_rtReady = NULL;
+ static volatile LONG g_rtWorkerSleeping = 0, g_rtDrainWaiting = 0, g_rtMainSleeping = 0;
+ static volatile LONG g_rtQHit = 0, g_rtQMiss = 0, g_rtNStaged = 0, g_rtNStageFallback = 0;
++// How far a thread has come. Another thread that sees the number relies on everything that was done before it. On a
++// PC's processor it can, without more. An Arm processor, behind an emulator, needs to be asked: what was read and
++// written before the number first (mfence), and the number before what is read after it (lfence).
++template<class T> struct RtOrdered {
++    volatile T value;
++    __forceinline operator T() const { T seen = value; _mm_lfence(); return seen; }
++    __forceinline T operator=(T now) { _mm_mfence(); value = now; return now; }
++};
+ __declspec(align(64)) struct RtProdHot { DWORD localHead; DWORD cachedTail; DWORD seq; DWORD unpublished; LONG nAsync; LONG64 bytes; DWORD pubN; DWORD lastCpu; LONG cpuSib, cpuOther, cpuMigr; };   // game thread only
+-__declspec(align(64)) struct RtPubHot  { volatile DWORD head; };                                        // game thread writes, worker reads once per batch
++__declspec(align(64)) struct RtPubHot  { RtOrdered<DWORD> head; };                                        // game thread writes, worker reads once per batch
+ __declspec(align(64)) struct RtLockHot { volatile LONG want; };                                        // game thread sets around a direct call; worker reads per record
+-__declspec(align(64)) struct RtWorkHot { volatile DWORD tail; volatile DWORD execSeq; volatile LONG64 busy; volatile DWORD cpu; volatile LONG beat; };   // worker writes once per batch (beat: once per record - it is alive)
++__declspec(align(64)) struct RtWorkHot { RtOrdered<DWORD> tail; RtOrdered<DWORD> execSeq; volatile LONG64 busy; volatile DWORD cpu; volatile LONG beat; };   // worker writes once per batch (beat: once per record - it is alive)
+ static RtProdHot g_rtPH; static RtPubHot g_rtPB; static RtWorkHot g_rtWH; static RtLockHot g_rtLK;
+ static volatile DWORD g_rtDrainSeq = 0;
+ static bool g_rtObjRefs = true;                         // AddRef objects in queued records (off once every class has a Release hook)
+@@ -436,7 +444,7 @@ static void rtDrainTo(DWORD target) {
+             RtRec* cur = (RtRec*)(g_rtBuf + g_rtTail);
+             DWORD own = (DWORD)(ULONG_PTR)g_rtExecCs.OwningThread;
+             logf("rt: WARNING game thread waited > 5 s for the worker (exec seq %u, target %u, next op %s) | render lock held by %s | render thread %s, %s%s | lock wanted %d, frame held %d, pictures waiting %d, direct scope %d",
+-                 g_rtExecSeq, target, rtOpName(cur->op), !own ? "nobody" : own == g_rtWorkerTid ? "the render thread" : own == g_rtMainTid ? "the game thread" : "another thread",
++                 (DWORD)g_rtExecSeq, target, rtOpName(cur->op), !own ? "nobody" : own == g_rtWorkerTid ? "the render thread" : own == g_rtMainTid ? "the game thread" : "another thread",
+                  g_rtWorkerSleeping ? "asleep" : "awake", !g_rtDg.on ? "what it is in is not tracked" : g_rtDg.kind == 0xFF ? "between records" : "in ", (g_rtDg.on && g_rtDg.kind != 0xFF) ? rtOpName(g_rtDg.op) : "",
+                  (int)g_rtLK.want, (int)g_twHold, (int)g_twBusy, (int)g_rtDirectScope);
+         }
+@@ -3106,7 +3114,7 @@ extern "C" __declspec(dllexport) void __cdecl AotrRtTestStatsV4(char* out, int n
+     if (!out || n < 64) return;
+     char wm[16];
+     wsprintfA(out, "direct_locks=%d direct_unlocks=%d locked_calls=%d mirror=%d pixel_records=%d shroud_records=%d pb_proxies=%d qcache_hit=%d miss=%d seq=%u exec=%u | drains=%d waits=%d (timeouts %d, %s ms) worker sleeps=%d (timeouts %d) | tex mirrors adopted %d locks %d dropped %d failed %d | buf mirrors adopted %d locks %d dropped %d failed %d | annotation reads kept %d | evicted %d",
+-              (int)g_rtNDirectLock, (int)g_rtNDirectUnlock, (int)g_rtNLocked, (int)g_rtNMirror, (int)g_rtNPixel, (int)g_rtNShroud, (int)g_rtNPBProxy, (int)g_rtQHit, (int)g_rtQMiss, g_rtPH.seq, g_rtWH.execSeq,
++              (int)g_rtNDirectLock, (int)g_rtNDirectUnlock, (int)g_rtNLocked, (int)g_rtNMirror, (int)g_rtNPixel, (int)g_rtNShroud, (int)g_rtNPBProxy, (int)g_rtQHit, (int)g_rtQMiss, g_rtPH.seq, (DWORD)g_rtWH.execSeq,
+               (int)g_rtDrains, (int)g_rtWaitCalls, (int)g_rtWaitTimeouts, msStr(rd64(&g_rtWaitTicks), 1, wm), (int)g_rtWorkerSleeps, (int)g_rtWorkerTimeouts, (int)g_rtNTMAdopt, (int)g_rtNTMLock, (int)g_rtNTMDrop, (int)g_rtNTMFail, (int)g_rtNBMAdopt, (int)g_rtNBMLock, (int)g_rtNBMDrop, (int)g_rtNBMFail, (int)g_rtNAnnHit, (int)g_rtNBMEvict);
+     wsprintfA(out + lstrlenA(out), " | fx-dedupe skipped=%d written=%d whole-drops=%d (off-queue %d, block %d, reset %d, other %d) block-drops=%d | off-queue from: other-thread %d rt-off %d direct-scope %d | by setter: bool %d int %d float %d vector %d matrix %d matrixT %d texture %d raw %d", (int)g_rtNFxSkip, (int)g_rtNFxKept, (int)g_rtNFxInval, (int)g_rtNFxInvalWhy[0], (int)g_rtNFxInvalWhy[1], (int)g_rtNFxInvalWhy[2], (int)g_rtNFxInvalWhy[3], (int)g_rtNFxBlkInval, (int)g_rtNFxOffWho[0], (int)g_rtNFxOffWho[1], (int)g_rtNFxOffWho[2], (int)g_rtNFxOffSlot[22], (int)g_rtNFxOffSlot[26], (int)g_rtNFxOffSlot[30], (int)g_rtNFxOffSlot[34], (int)g_rtNFxOffSlot[38], (int)g_rtNFxOffSlot[44], (int)g_rtNFxOffSlot[52], (int)g_rtNFxOffSlot[78]);
+ }
+diff --git a/src/aotr_texjobs.inc b/src/aotr_texjobs.inc
+index edc1ac1..c32a6e1 100644
+--- a/src/aotr_texjobs.inc
++++ b/src/aotr_texjobs.inc
+@@ -51,7 +51,7 @@ struct TxjChain {
+     TxMem* mem;
+     DWORD tex;                    // the real texture
+     LONG nSteps, nStarted, queued, running;       // under g_txjCs
+-    volatile LONG nDone;
++    RtOrdered<LONG> nDone;
+     volatile LONG failed;         // a step failed: from there on the real texture is filled the old way, in order
+     volatile LONG uploads;        // upload records queued and not executed yet
+     volatile LONG closed;         // takes no more steps (its last upload ran)
+diff --git a/vendor/rpmalloc/rpmalloc.c b/vendor/rpmalloc/rpmalloc.c
+index 33d468f..5878b0b 100644
+--- a/vendor/rpmalloc/rpmalloc.c
++++ b/vendor/rpmalloc/rpmalloc.c
+@@ -274,12 +274,12 @@ static FORCEINLINE int32_t atomic_incr32(atomic32_t* val) { return (int32_t)Inte
+ static FORCEINLINE int32_t atomic_decr32(atomic32_t* val) { return (int32_t)InterlockedDecrement(val); }
+ static FORCEINLINE int32_t atomic_add32(atomic32_t* val, int32_t add) { return (int32_t)InterlockedExchangeAdd(val, add) + add; }
+ static FORCEINLINE int     atomic_cas32_acquire(atomic32_t* dst, int32_t val, int32_t ref) { return (InterlockedCompareExchange(dst, val, ref) == ref) ? 1 : 0; }
+-static FORCEINLINE void    atomic_store32_release(atomic32_t* dst, int32_t val) { *dst = val; }
++static FORCEINLINE void    atomic_store32_release(atomic32_t* dst, int32_t val) { InterlockedExchange(dst, val); }
+ static FORCEINLINE int64_t atomic_load64(atomic64_t* src) { return *src; }
+ static FORCEINLINE int64_t atomic_add64(atomic64_t* val, int64_t add) { return (int64_t)InterlockedExchangeAdd64(val, add) + add; }
+ static FORCEINLINE void*   atomic_load_ptr(atomicptr_t* src) { return (void*)*src; }
+ static FORCEINLINE void    atomic_store_ptr(atomicptr_t* dst, void* val) { *dst = val; }
+-static FORCEINLINE void    atomic_store_ptr_release(atomicptr_t* dst, void* val) { *dst = val; }
++static FORCEINLINE void    atomic_store_ptr_release(atomicptr_t* dst, void* val) { InterlockedExchangePointer((void* volatile*)dst, val); }
+ static FORCEINLINE void*   atomic_exchange_ptr_acquire(atomicptr_t* dst, void* val) { return (void*)InterlockedExchangePointer((void* volatile*)dst, val); }
+ static FORCEINLINE int     atomic_cas_ptr(atomicptr_t* dst, void* val, void* ref) { return (InterlockedCompareExchangePointer((void* volatile*)dst, val, ref) == ref) ? 1 : 0; }
+ 
