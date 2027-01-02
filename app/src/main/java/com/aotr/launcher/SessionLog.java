@@ -155,6 +155,7 @@ public final class SessionLog {
         add("Box64 preset " + container.getBox64Preset() + ", processor cores " + (cores == null ? "all" : cores)
             + ", for 32-bit programs " + (coresFor32Bit == null ? "all" : coresFor32Bit));
         add("Environment " + container.getEnvVars());
+        add("The game's detail: " + GameSetup.describeDetail(container));
         StringBuilder clocks = new StringBuilder();
         for (int i = 0; i < Runtime.getRuntime().availableProcessors(); i++) clocks.append(' ').append(SpeedWatch.readClock(i, "scaling_max_freq"));
         add("The device lets the cores run at up to" + clocks + " MHz now");

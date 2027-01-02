@@ -35,6 +35,13 @@ public class OptionsIniTest {
     }
 
     @Test
+    public void describesOnlyWhatIsDrawn() {
+        OptionsIni options = OptionsIni.parse("IPAddress = 192.168.1.2\r\nShadowLOD = Low\r\nMusicVolume = 60\r\nResolution = 1280 720\r\n");
+        assertEquals("ShadowLOD Low, Resolution 1280 720", options.describeDetail());
+        assertEquals("", OptionsIni.parse("").describeDetail());
+    }
+
+    @Test
     public void readsBackItsOwnFile() {
         String text = OptionsIni.defaults(null, 1280, 720).toString();
         assertEquals(text, OptionsIni.parse(text).toString());

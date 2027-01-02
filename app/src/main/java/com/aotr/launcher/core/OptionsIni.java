@@ -72,6 +72,17 @@ public final class OptionsIni {
         set("Resolution", width + " " + height);
     }
 
+    /** How much the game draws, for the log. Leaves out the other settings, such as the player's address. */
+    public String describeDetail() {
+        StringBuilder text = new StringBuilder();
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            String name = entry.getKey();
+            if (!name.endsWith("LOD") && !name.endsWith("Decals") && !name.equals("Resolution") && !name.equals("IsThreadedLoad")) continue;
+            text.append(text.length() == 0 ? "" : ", ").append(name).append(' ').append(entry.getValue());
+        }
+        return text.toString();
+    }
+
     /** The file as the game writes it, with Windows line endings. */
     @Override
     public String toString() {

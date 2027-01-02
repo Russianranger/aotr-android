@@ -187,6 +187,7 @@ final class LogExport {
 
     private static void addContainer(Container container, LogReport report) throws Exception {
         report.line("Version of the mod", GameRegistry.readVersion(new File(container.getRootDir(), ".wine/system.reg")));
+        report.line("The game's detail", GameSetup.describeDetail(container));
         report.line(new JSONObject(FileUtils.readString(container.getConfigFile())).toString(1).replace("\\/", "/"));
         File[] shortcuts = new File(container.getUserDir(), "Desktop").listFiles((folder, name) -> name.endsWith(".desktop"));
         if (shortcuts != null) for (File shortcut : shortcuts) report.line("--- " + shortcut.getName()).file(shortcut, LONGEST_FILE);

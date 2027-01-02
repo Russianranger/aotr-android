@@ -150,6 +150,12 @@ final class GameSetup {
         return new File(container.getUserDir(), APP_DATA);
     }
 
+    /** How much the game draws, as the player set it in the game. */
+    static String describeDetail(Container container) {
+        File file = new File(getAppDataFolder(container), OptionsIni.FILE);
+        return file.isFile() ? OptionsIni.parse(FileUtils.readString(file)).describeDetail() : "not set yet";
+    }
+
     static File getScriptFolder(Container container) {
         return new File(container.getRootDir(), ".wine/drive_c/" + InstallScript.FOLDER);
     }
