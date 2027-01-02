@@ -58,4 +58,15 @@ for _ in $(seq 1 30); do
     "$ADB" shell sm list-volumes 2>/dev/null | grep -q "^public.* mounted" && break
     sleep 2
 done
+# Within the first minute, Android puts on its theme, and restarts all open apps for that. A question that the
+# app asks at that moment would be gone. So wait until nothing like that has happened for a while
+changes() { "$ADB" logcat -d -b events 2>/dev/null | grep -c "configuration_changed" || true; }
+last=$(changes) quiet=0
+for _ in $(seq 1 48); do
+    sleep 5
+    now=$(changes)
+    if [ "$now" = "$last" ]; then quiet=$((quiet + 5)); else quiet=0 last=$now; fi
+    [ "$quiet" -lt 60 ] || break
+done
+"$ADB" logcat -d -b events 2>/dev/null | grep "configuration_changed" | tail -5 || true
 echo "Emulator ready: Android $("$ADB" shell getprop ro.build.version.release), $("$ADB" shell getprop ro.product.cpu.abilist)"
