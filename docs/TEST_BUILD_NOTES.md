@@ -25,10 +25,12 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 ## What's new
 
-**Two changes for when a lot is on the screen.** We measured them with test programs. Nobody has tried them with the real game on a device yet, so please tell us what you see.
+**One cause of freezes is gone.** Box64, which translates the game for your device's processor, sometimes gave the same memory to two parts of a program at once. In our test on other Arm machines, that froze about one in ten starts. With the fix, all 144 worked. We don't know whether it ever happened with the real game on a device. If yours has frozen before, please tell us whether it still does.
+
+**Also new since test build 81: two changes for when a lot is on the screen.** We measured them with test programs. Nobody has tried them with the real game on a device yet, so please tell us what you see.
 
 - **Grass, and crowds of units such as spiders.** The part that draws the picture, DXVK, has a setting for exactly this game. On PCs without it, [this mod fell to 5 FPS](https://github.com/doitsujin/dxvk/issues/3950) with 30 spiders on the screen. DXVK only knows the folder of the original game, though, so the mod never got the setting. Now it does.
-- **Shorter stops when something new shows up.** The app has its own version of Box64, which translates the game for your device's processor. It turns fractions into whole numbers faster, and this game does that all the time. Getting a new texture ready takes 38% less time in our test, and calculations like those for units 23% less.
+- **Shorter stops when something new shows up.** The app has its own version of Box64. It turns fractions into whole numbers faster, and this game does that all the time. Getting a new texture ready takes 38% less time in our test, and calculations like those for units 23% less.
 
 **The log now has the speed of every second**, with what the processor, the graphics chip and the storage were doing. If a battle or a stop bothers you, leave the game after it, press **Export logs**, and send the file along. Nothing is sent anywhere by itself, and serial numbers are left out. The file can hold names of files and folders, so look through it before you post it in public.
 

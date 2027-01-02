@@ -151,7 +151,7 @@ Things to try next, in order:
 | Copying and comparing names, 100,000 rounds | 12.7 ms | 9.5 ms | -25% |
 
 - **Pictures and textures stay the same**, down to the last pixel. We compared 28 starts with it and others without it.
-- **Nothing went wrong** in five starts of 90 seconds, with 38,000 pictures drawn as fast as the machine could.
+- **Nothing went wrong** in five starts of 90 seconds, with 38,000 pictures drawn as fast as the machine could. Some other starts froze, with and without the add-on. That was [a mistake in Box64](DEVELOPMENT.md#games-that-freeze), which we have fixed since.
 - **Big battles** should gain the most. Its maker counted [about 7,000 models][accelmodels] in one picture of a battle. At the speed above, that would be 8 ms less for each, of the 33 ms that there are at 30 FPS. He puts the share of this work at [about a fifth][accelshare].
 - **Short stops** should get shorter. Without it, a single new texture takes longer than a whole picture may. With it, other processor cores do that.
 - **Loading** should get faster, because the game [reads its models in pieces of a few bytes][accelread].

@@ -1,6 +1,6 @@
 # Handoff
 
-Read this first when picking the project up. Last updated 1 January 2027.
+Read this first when picking the project up. Last updated 2 January 2027.
 
 ## Current state
 
@@ -9,6 +9,10 @@ There is a first version of the app, and test builds are on the [Releases page](
 **The whole way works on a Thor.** On 1 January 2027, its owner installed version 10.1.0 from the official ZIP with test build 73, played it, and updated it to 10.1.1 with the mod's own launcher. [The results](DEVICE_TESTS.md).
 
 **It runs at 30 FPS for most of a match**, which is as fast as the game goes. What is left are short stops, long loading times and big battles. The owner asked for more speed, so that is the work now: [what we changed](DEVELOPMENT.md#what-makes-the-game-faster). None of it is measured with the real game yet.
+
+**The largest step for speed is ready for a decision.** An add-on by someone else, the BFME2 Accelerator, works in our Windows layer: [what it gained in our test](RESEARCH.md#the-bfme2-accelerator). It is not in the app. Whether to offer it there is up to the owner.
+
+**Test builds up to 81 can freeze**, because of [a mistake in Box64](DEVELOPMENT.md#games-that-freeze). It froze about one in ten starts of our test battle. Test build 82 has the fix.
 
 **Version 9.2.0 can only be updated with the mod's newest installer.** The launcher that comes with it is [too old for the mod's server](DEVELOPMENT.md#launchers-that-are-too-old) and crashes, which we can't change. The app says so and shows the other way.
 
@@ -31,13 +35,14 @@ There is a first version of the app, and test builds are on the [Releases page](
 | Finding out what is slow | Built | [A switch](DEVELOPMENT.md#what-keeps-the-game-busy) that notes which parts of the game keep the processor busy. On our Android test machine, it found the right place in 291 of 292 looks at a test program. Not tried with the real game |
 | Log export | Built | [One button](DEVELOPMENT.md#logs) for a text file with everything about a problem. Also tried after a crash |
 | Installing from the Releases page | Built | The public download is the exact app that was tested. A newer build installs over it and keeps the app's files |
+| No freezes while drawing | Fixed | Two threads could get [the same memory](DEVELOPMENT.md#games-that-freeze) from Box64. With the fix, 144 of 144 starts of our test battle worked, and 148 of 162 before |
 | Reliable starts | Fixed | Winlator [sent Windows programs half of the keyboard table](DEVELOPMENT.md#starts-that-failed), which could crash them at the start. With the whole table, 400 of 400 starts worked |
 
 "Proven" means the automated try-outs, which use a small stand-in for the game: the whole app on Android 13, and the SD card on Android 14. [DEVELOPMENT.md](DEVELOPMENT.md) explains how the app works and how it is tested.
 
 ## Next: measure a big battle
 
-1. Install test build 81 or newer. It has the [two changes for speed](DEVELOPMENT.md#what-makes-the-game-faster).
+1. Install test build 82 or newer. It has the [two changes for speed](DEVELOPMENT.md#what-makes-the-game-faster) and the fix against freezes.
 2. Turn on **Measure the next game**, the last switch in the list. Play a big battle for a few minutes, leave the game, and press **Export logs**. The file shows the speed of every second, what the processor was allowed to do, and [which parts of the game](DEVELOPMENT.md#what-keeps-the-game-busy) took the time.
 3. `python3 tools/read_measured.py <log>` sums that up.
 4. Compare the Thor's performance modes, and one screen with both: [what others measured](RESEARCH.md#performance).
@@ -59,14 +64,14 @@ If the log doesn't say enough: open **Winlator settings**, then Settings, turn o
 
 1. **How much do the two changes help in the real game?** We only know how they do in our own tests.
 2. **Does the processor run slower than it could?** In the first log, the fastest core never went above 2.5 of 3.2 GHz. The next one says whether the device holds it back.
-3. **May we try the BFME2 Accelerator?** It is an add-on by someone else that changes the running game, so the owner should decide. [What it could bring](RESEARCH.md#performance).
+3. **Should the app offer the BFME2 Accelerator?** As a switch that is off at first. It is an add-on by someone else that changes the running game, so the owner should decide. [What it gained in our test, what we don't know, and what it takes](RESEARCH.md#the-bfme2-accelerator).
 4. **Did Android stop a long session because of low memory?** Its list of how the app ended has one such entry from 27 December, from the installation in Windows. Look out for more in the next exports.
 
 Answered by the logs from the Thor: its controller shows up as a normal gamepad (`2020:0112`), and the lower screen as a second display of 1080 x 1240. Version 10.1 runs without the mod's own launcher being open.
 
 ## Then, in this order
 
-1. **Speed**, as the logs from the Thor suggest. Candidates: the accelerator, sage-boost, a faster `msvcr71.dll`, Wine's own `d3dx9_27.dll` with the missing part added, and reading files ahead.
+1. **Speed**, as the logs from the Thor suggest. Candidates: the accelerator, if the owner agrees, sage-boost, a faster `msvcr71.dll`, Wine's own `d3dx9_27.dll` with the missing part added, and reading files ahead.
 2. **Saves outside the app.** They sit inside the container now, so uninstalling the app deletes them.
 3. **Better controls.** A command wheel, and selecting without a pointer.
 4. **Stricter offline switch.** A program that already knows a server's number can still connect.
@@ -85,7 +90,8 @@ Answered by the logs from the Thor: its controller shows up as a normal gamepad 
 | App id `com.aotr.app` | Has to be as long as `com.winlator`. It also lets both apps sit side by side |
 | Windows layer fetched during the build | 155 MB of binaries don't belong in the repository |
 | The app unpacks the mod's installer. Windows is only the way out | In Windows it takes many times as long, and it stops when the player leaves the app. Our code follows Inno Setup's source and compares every file with the checksum in the installer, so an unknown format leads to Windows and not to a broken game |
-| Our own build of Box64, with only one change | Newer versions are slower in our tests of everything except textures. With a single change on top of Winlator's version, we know what it does, and can check that it calculates like a PC |
+| Our own build of Box64, with only two changes | Newer versions are slower in our tests of everything except textures. With two small changes on top of Winlator's version, we know what they do, and can check that it calculates like a PC |
+| The BFME2 Accelerator was only tried with our own test program | That is what the owner agreed to on 1 January 2027. The test gets it from its maker's repository each time. It is not in ours, and not in the app |
 | Measuring is a switch that turns itself off | It stops the game for a moment many times a second, and nobody should leave that on by accident |
 | We change three places in Wine's `ntdll.so` | Without that, Wine reads whole folders for each missing file. The changes only go into the exact version of the library they were made for |
 | The mod's launcher runs through a script | Without it, a crash leaves only a number. The script changes nothing else: with a file for its normal output as well, the launcher could crash while printing |

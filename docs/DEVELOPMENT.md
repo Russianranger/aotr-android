@@ -243,7 +243,7 @@ The game calculates and draws on **one thread**, and never shows more than 30 pi
 What we changed for that, on 1 January 2027:
 
 - **DXVK gets its setting for this game.** The game reads back shapes that it has already handed over for drawing. DXVK normally keeps those where the processor can only read them very slowly. With `d3d9.cachedDynamicBuffers`, it uses other memory. DXVK [turns this on by itself](https://github.com/doitsujin/dxvk/pull/4085) for the original game since version 2.4, but goes by the folder's name, and the mod's folder is called `rotwk`. [A player of this mod](https://github.com/doitsujin/dxvk/issues/3950) had 20 FPS with 15 spiders on the screen and 5 FPS with 30, on a PC with an RTX 3060, and none of that with the setting. `DrawingSettings` passes it on in `DXVK_CONFIG`. DXVK 1.10.3, which Winlator uses for devices without Vulkan 1.3, doesn't know either of them.
-- **Our own Box64.** It is the same version as Winlator's, 0.4.4, with [one change from version 0.4.6](../tools/box64/x87-integers.patch). Programs from the time of this game turn fractions into whole numbers all the time, and [`game.dat` sets how the processor rounds in 527 places](https://github.com/hansnery/sage-boost/blob/2c5f563ce4a2e5f7346f52e3af9ea02675f5241e/docs/specs/2026-10-13-perf-dll-design.md), mostly for that. Box64 used to switch the real processor's rounding back and forth for each number, which is slow. With the change, it picks an instruction that rounds in the right way by itself. In Winlator's settings, 0.4.4-aotr is ours and 0.4.4 is the one from Winlator.
+- **Our own Box64.** It is the same version as Winlator's, 0.4.4, with two changes from newer ones. One is [against freezes](#games-that-freeze), and [the other](../tools/box64/x87-integers.patch) makes it faster. Programs from the time of this game turn fractions into whole numbers all the time, and [`game.dat` sets how the processor rounds in 527 places](https://github.com/hansnery/sage-boost/blob/2c5f563ce4a2e5f7346f52e3af9ea02675f5241e/docs/specs/2026-10-13-perf-dll-design.md), mostly for that. Box64 used to switch the real processor's rounding back and forth for each number, which is slow. With the change, it picks an instruction that rounds in the right way by itself. In Winlator's settings, 0.4.4-aotr is ours and 0.4.4 is the one from Winlator.
 
 These are times on GitHub's Arm machines, from programs that work like the game (`tools/made_up_game/speed.c`, `textures.c`, `effects.c`). **Nothing of this is measured with the real game yet.**
 
@@ -328,6 +328,30 @@ If starts fail again:
 
 1. Run [Count how many starts work](https://github.com/Russianranger/aotr-android/actions/workflows/starts.yml) with the id of a build's run and the settings to compare. It starts the stand-in 40 times on each machine.
 2. Add `log=driver,seh,module` to a setting to see what Wine says about a start that fails. `handle_syscall_fault` marks a crash. Its `ip`, minus the address where that library starts, is the place in the file.
+
+## Games that freeze
+
+When we tried [an add-on for the game](RESEARCH.md#the-bfme2-accelerator), about one in ten starts of our made-up battle froze in the first picture, with the add-on and without it. One thread was busy without getting anywhere.
+
+The cause was a mistake in Box64 0.4.4, the version that comes with Winlator. It chooses the place for new memory itself, for Windows programs and for the graphics driver. If two threads asked at the same moment, both could get the same place, and one of them silently replaced what the other had there. In our case, the code of a freshly translated shader ended up in the middle of a program's data. Then it is a matter of luck whether something freezes, crashes, or only looks wrong.
+
+Box64's makers fixed that in September 2026, and [we took their fix over](../tools/box64/memory-race.patch). Starts of a battle with 3,000 models, on GitHub's Arm machines:
+
+| Box64 | Frozen |
+| --- | --- |
+| 0.4.4 with the faster conversions, as in test build 81 | 14 of 162 |
+| The same with the fix | **0 of 144** |
+
+The Thor's driver gets its memory in the same way, so this can happen with the real game too, most likely while something loads. We don't know how often: none of the logs so far shows a frozen game.
+
+To look for such problems again, run many short battles:
+
+```
+gh workflow run speed.yml --ref main -f run=<id of a build's run> -f tries='[]' -f box64='[]' -f starts=18 \
+  -f battles='["groups=1000 rounds=0 seconds=1; seconds=1"]'
+```
+
+If one doesn't end, `tools/measure_battle.py` prints what each thread waits for, which instruction the busiest one is at, and what kind of memory that one uses.
 
 ## Changes to Winlator's code
 
