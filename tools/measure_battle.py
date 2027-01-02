@@ -57,25 +57,28 @@ def draw_with_processor():
 
 def what_it_does():
     """What each thread of the battle waits for, and where the busiest one is. Needs the container that start_android.sh starts."""
-    for number in subprocess.run(["pgrep", "-f", "[\\\\]game.dat"], stdout=subprocess.PIPE, text=True).stdout.split():
-        def read(path):
-            return subprocess.run(["sudo", "cat", f"/proc/{number}/{path}"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+    def run(*command):
+        return subprocess.run(["sudo", *command], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+
+    for number in run("pgrep", "-f", "[\\\\]game.dat").split():
         threads = []
-        for thread in subprocess.run(["sudo", "ls", f"/proc/{number}/task"], stdout=subprocess.PIPE, text=True).stdout.split():
-            state = read(f"task/{thread}/stat").rpartition(") ")[2].split()
-            threads.append(((int(state[11]) + int(state[12])) / 100, thread, read(f"task/{thread}/comm").strip(), state[0], read(f"task/{thread}/wchan")))
+        for thread in run("ls", f"/proc/{number}/task").split():
+            folder = f"/proc/{number}/task/{thread}"
+            state = run("cat", f"{folder}/stat").rpartition(") ")[2].split()
+            threads.append(((int(state[11]) + int(state[12])) / 100, thread, run("cat", f"{folder}/comm").strip(), state[0], run("cat", f"{folder}/wchan")))
         if not threads:
             continue
         print("\n".join(f"      {name}: worked {seconds:.1f} s, {state} {waits}" for seconds, _, name, state, waits in threads), flush=True)
-        seconds, busiest, *_ = max(threads)
-        for _ in range(4):
-            look = subprocess.run(["sudo", "gdb", "-p", busiest, "-batch", "-ex", "x/2i $pc", "-ex", "x/2i $lr"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
-            for place in re.findall(r"^(?:=> | {3})(0x[0-9a-f]+).*?:\t(.*)$", look, re.M):
-                address = int(place[0], 16)
-                for line in read("maps").splitlines():
-                    first, last = (int(part, 16) for part in line.split()[0].split("-"))
-                    if first <= address < last:
-                        print(f"      {place[0]} {place[1]} | {address - first + int(line.split()[2], 16):#x} in {line.split()[-1]}", flush=True)
+        for _ in range(3):
+            look = run("gdb", "-p", max(threads)[1], "-batch", "-ex", "x/i $pc", "-ex", "info registers")
+            registers = {name: int(value, 16) for name, value in re.findall(r"^(\w+) +(0x[0-9a-f]+)", look, re.M)}
+            instruction = re.search(r"^=> .*?:\t(.*)$", look, re.M)
+            print(f"      {instruction[1] if instruction else look[-500:]}", flush=True)
+            used = re.findall(r"\[(\w+)", instruction[1]) if instruction else []
+            for name in ["pc"] + used:
+                place = [line for line in run("cat", f"/proc/{number}/maps").splitlines()
+                         if int(line.split("-")[0], 16) <= registers.get(name, 0) < int(line.split("-")[1].split()[0], 16)]
+                print(f"        {name} {registers.get(name, 0):#x}: {place}", flush=True)
             time.sleep(0.5)
 
 
