@@ -1,7 +1,8 @@
 Fewer processor flags that nobody looks at, for Box64 0.4.4.
 
 This is Box64's own commit a793cd52c from 24 August 2026, "[DYNAREC] Added preliminary interblocks deferred
-flags elimination (#4284)" by Yang Liu (MIT licence). Only for measurements: later commits correct it.
+flags elimination (#4284)" by Yang Liu (MIT licence), without a kind of memory that version 0.4.4 does not know.
+Only for measurements: later commits correct it.
 
 diff --git a/src/dynarec/arm64/dynarec_arm64_private.h b/src/dynarec/arm64/dynarec_arm64_private.h
 index 3c3ccd6bd..3bd5e6f9d 100644
@@ -81,7 +82,7 @@ index 70c9fcfb5..a8c58964f 100644
 +        return 0;
 +    for (uintptr_t page = addr & ~(box64_pagesize - 1); page <= end; page += box64_pagesize) {
 +        uint32_t prot = getProtection(page);
-+        if (!(prot & PROT_READ) || !(prot & PROT_EXEC) || (prot & (PROT_WRITE | PROT_DYNAREC | PROT_NOPROT | PROT_NEVERCLEAN | PROT_NEVERCLEAN_MIXED)))
++        if (!(prot & PROT_READ) || !(prot & PROT_EXEC) || (prot & (PROT_WRITE | PROT_DYNAREC | PROT_NOPROT | PROT_NEVERCLEAN)))
 +            return 0;
 +    }
 +    return 1;
@@ -104,7 +105,7 @@ index 70c9fcfb5..a8c58964f 100644
 +    #endif
 +    const uint32_t req_prot = (box64_pagesize == 4096) ? (PROT_EXEC | PROT_READ) : PROT_READ;
 +    uint32_t prot = getProtection_fast(addr);
-+    if ((prot & req_prot) != req_prot || (prot & (PROT_WRITE | PROT_DYNAREC | PROT_NOPROT | PROT_NEVERCLEAN | PROT_NEVERCLEAN_MIXED)))
++    if ((prot & req_prot) != req_prot || (prot & (PROT_WRITE | PROT_DYNAREC | PROT_NOPROT | PROT_NEVERCLEAN)))
 +        return 1;
 +
 +    if (!peek_flags_readable(addr))
