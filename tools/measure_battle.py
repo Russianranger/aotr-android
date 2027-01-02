@@ -56,13 +56,27 @@ def draw_with_processor():
 
 
 def what_it_does():
-    """What each thread of the battle waits for, and what DXVK says. Needs the container that start_android.sh starts."""
-    command = """for p in $(ps -A -o PID,ARGS | grep "[w]ine.*game.dat" | awk '{print $1}'); do
-        for t in /proc/$p/task/*; do echo "  $(cat $t/comm): $(awk '{print $3, ($14 + $15) / 100 " s"}' $t/stat), $(cat $t/wchan)"; done
-    done"""
-    answer = subprocess.run(["sudo", "docker", "exec", "android", "sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    print("Its threads, and how long they have worked:\n" + answer.stdout.decode(errors="replace"), flush=True)
-    print(shell(f"cat {GAME}/rotwk/*.log 2>/dev/null | cut -c1-200 | tail -40", check=False), flush=True)
+    """What each thread of the battle waits for, and where the busiest one is. Needs the container that start_android.sh starts."""
+    for number in subprocess.run(["pgrep", "-f", "[\\\\]game.dat"], stdout=subprocess.PIPE, text=True).stdout.split():
+        def read(path):
+            return subprocess.run(["sudo", "cat", f"/proc/{number}/{path}"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+        threads = []
+        for thread in subprocess.run(["sudo", "ls", f"/proc/{number}/task"], stdout=subprocess.PIPE, text=True).stdout.split():
+            state = read(f"task/{thread}/stat").rpartition(") ")[2].split()
+            threads.append(((int(state[11]) + int(state[12])) / 100, thread, read(f"task/{thread}/comm").strip(), state[0], read(f"task/{thread}/wchan")))
+        if not threads:
+            continue
+        print("\n".join(f"      {name}: worked {seconds:.1f} s, {state} {waits}" for seconds, _, name, state, waits in threads), flush=True)
+        seconds, busiest, *_ = max(threads)
+        for _ in range(4):
+            look = subprocess.run(["sudo", "gdb", "-p", busiest, "-batch", "-ex", "x/2i $pc", "-ex", "x/2i $lr"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+            for place in re.findall(r"^(?:=> | {3})(0x[0-9a-f]+).*?:\t(.*)$", look, re.M):
+                address = int(place[0], 16)
+                for line in read("maps").splitlines():
+                    first, last = (int(part, 16) for part in line.split()[0].split("-"))
+                    if first <= address < last:
+                        print(f"      {place[0]} {place[1]} | {address - first + int(line.split()[2], 16):#x} in {line.split()[-1]}", flush=True)
+            time.sleep(0.5)
 
 
 def write_to_game(path, text):

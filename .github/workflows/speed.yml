@@ -141,7 +141,7 @@ jobs:
       # DXVK as on the Thor, and Mesa to draw with the processor: this machine has no graphics chip
       - name: Build the battle and get the add-on from its maker
         run: |
-          sudo apt-get install -y -q gcc-mingw-w64-i686 mesa-vulkan-drivers zstd > /dev/null
+          sudo apt-get install -y -q gcc-mingw-w64-i686 gdb mesa-vulkan-drivers zstd > /dev/null
           tools/made_up_game/build_battle.sh battle
           mkdir dxvk
           unzip -p apk/*.apk assets/dxwrapper/dxvk-2.4.1.tzst | zstd -dc | tar -x -C dxvk
