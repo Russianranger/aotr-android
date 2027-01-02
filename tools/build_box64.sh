@@ -14,9 +14,8 @@ ours=/data/data/com.aotr.app/files/rootfs
 
 sudo apt-get update -q > /dev/null
 sudo apt-get install -y -q cmake gcc-x86-64-linux-gnu libc6-dev-amd64-cross > /dev/null
-# The one that comes with Ubuntu 24.04 makes files that don't start
-pip install -q --user --break-system-packages patchelf==0.17.2.1 2> /dev/null || pip install -q --user patchelf==0.17.2.1
-export PATH="$HOME/.local/bin:$PATH"
+# So that the finished file also runs here
+[ -e "$ours" ] || { sudo mkdir -p "$ours"; sudo ln -s /lib/aarch64-linux-gnu "$ours/lib"; }
 git clone -q --depth 1 --branch "$version" https://github.com/ptitSeb/box64 box64-source
 commit=$(git -C box64-source rev-parse HEAD)
 if [ -n "${COMMIT:-}" ] && [ "$commit" != "$COMMIT" ]; then
@@ -27,19 +26,19 @@ for name in "$@"; do
     echo "With $name:"
     patch -d box64-source -p1 < "$here/box64/$name.patch"
 done
+# Setting the folder afterwards with patchelf only works up to version 0.14: after newer ones, Box64 crashes at the start
 cmake -S box64-source -B box64-build -DARM64=1 -DWINLATOR_GLIBC=1 -DARM_DYNAREC=1 -DBAD_SIGNAL=1 \
-    -DCMAKE_BUILD_TYPE=Release > /dev/null
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS="-Wl,--dynamic-linker=$ours/lib/ld-linux-aarch64.so.1 -Wl,-rpath,$ours/lib" > /dev/null
 make -C box64-build -j"$(nproc)" box64 2>&1 | grep -E "warning: unused|error|Built target box64$" | tail -5
 
 cp box64-build/box64 "$target"
-patchelf --set-interpreter "$ours/lib/ld-linux-aarch64.so.1" --set-rpath "$ours/lib" "$target"
 chmod 755 "$target"
 ls -l "$target"
+readelf -ld "$target" | grep -E "interpreter|PATH"
 
 # Players whose game calculates differently can't play together. Box64 doesn't copy 64-bit numbers exactly through
 # the x87 unit in 64-bit programs such as this one. It does in 32-bit ones, which tools/try_launcher.py checks
 x86_64-linux-gnu-gcc -O2 -static -o numbers "$here/made_up_game/numbers.c"
-[ -e "$ours" ] || { sudo mkdir -p "$ours"; sudo ln -s /lib/aarch64-linux-gnu "$ours/lib"; }
 # As com.winlator.box64.Box64PresetManager sets it for PERFORMANCE
 preset="BOX64_DYNAREC_SAFEFLAGS=1 BOX64_DYNAREC_FASTNAN=1 BOX64_DYNAREC_FASTROUND=1 BOX64_DYNAREC_X87DOUBLE=0
     BOX64_DYNAREC_BIGBLOCK=3 BOX64_DYNAREC_STRONGMEM=0 BOX64_DYNAREC_FORWARD=512 BOX64_DYNAREC_CALLRET=1

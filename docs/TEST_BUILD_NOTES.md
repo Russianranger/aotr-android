@@ -6,7 +6,7 @@ Update "What's new" before publishing. tools/publish_test_build.py fills in the 
 
 An early test version of an unofficial Android launcher for [Age of the Ring](https://ageofthering.net). It contains no game files.
 
-**The mod installs and starts with it on an Ayn Thor.** Updating it with the mod's own launcher doesn't work there yet, and we don't know yet how fast the game runs. Everything else is covered by automated checks on Android 13, which use a small stand-in for the game and its installer.
+**The mod installs, updates and runs with it on an Ayn Thor.** In the first match we have a log of, it ran at 30 FPS for most of the time, with short stops in between. That is as fast as the game goes. Everything else is covered by automated checks on Android 13, which use a small stand-in for the game and its installer.
 
 ## Installing
 
@@ -25,19 +25,22 @@ A newer test build installs over an older one and keeps your saves. **Uninstalli
 
 ## What's new
 
-**Version 10.1 of the mod is ready to play right after installing it.** Its installer keeps the game's engine in another place than before. This build puts it where it belongs. Build 68 needed the mod's own launcher for that, and older ones call the installation incomplete. If build 68 still says **Get the engine** on your device, this one does it by itself when you open it.
+**Two changes for when a lot is on the screen.** We measured them with test programs. Nobody has tried them with the real game on a device yet, so please tell us what you see.
 
-**The mod's newer launcher works with this app**, at least on our Android test machine. Its window now fits on the screen, with the button to close it. So **Update the game** should lead from version 10.1.0 to 10.1.1, but we haven't been able to try that part with a complete game.
+- **Grass, and crowds of units such as spiders.** The part that draws the picture, DXVK, has a setting for exactly this game. On PCs without it, [this mod fell to 5 FPS](https://github.com/doitsujin/dxvk/issues/3950) with 30 spiders on the screen. DXVK only knows the folder of the original game, though, so the mod never got the setting. Now it does.
+- **Shorter stops when something new shows up.** The app has its own version of Box64, which translates the game for your device's processor. It turns fractions into whole numbers faster, and this game does that all the time. Getting a new texture ready takes 38% less time in our test, and calculations like those for units 23% less.
 
-**How to get version 10.1:** download the ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP**. It gets a folder of its own, and the launcher switches to it. Your saves and settings stay. You need about 70 GB while it installs: 20.5 for the ZIP, the same again for what is in it, and 28 for the game. Keep the old copy until you have seen the new one run: **Choose the game folder** switches back to it.
+**The log now has the speed of every second**, with what the processor, the graphics chip and the storage were doing. If a battle or a stop bothers you, leave the game after it, press **Export logs**, and send the file along. Nothing is sent anywhere by itself, and serial numbers are left out. The file can hold names of files and folders, so look through it before you post it in public.
+
+**The launcher says so if your device holds its processor back.** On an Ayn device, swipe down from the top and try the performance mode **High Performance**, with the fan on **Smart** or **Sport**.
+
+**If the game doesn't start any more, or something looks wrong,** go back to the Box64 from before: open **Winlator settings**, then Settings, and choose Box64 version 0.4.4 instead of 0.4.4-aotr. And please tell us.
+
+**Version 10.1 of the mod:** download the ZIP from [ageofthering.net](https://ageofthering.net) and choose **Import a ZIP**. It gets a folder of its own, and the launcher switches to it. Your saves and settings stay. You need about 70 GB while it installs: 20.5 for the ZIP, the same again for what is in it, and 28 for the game. After that, **Update the game** brings the newest version. The download is small, but checking all files afterwards took 12 minutes on a Thor.
 
 **To go on with a campaign from version 9**, open **Update the game** once before you play. Version 10 has one more mission, so the mod's launcher converts your saves, and asks you three questions about your story. After that, don't go on with them in version 9.
 
-**You can't update version 9.2.0 with its own launcher any more.** The mod's server has changed, and that launcher crashes when it gets an answer. Your device isn't the problem. The app now says so.
-
-**Export logs** puts your device and settings, the last installation, and the last four times you played or updated the game in one text file. Nothing is sent anywhere by itself, and serial numbers are left out. It can hold names of files and folders, so look through it before you post it in public.
-
-**The first start after this update can take a little longer**, because it cleans up small files that older builds put into the game's folders.
+**You can't update version 9.2.0 with its own launcher any more.** The mod's server has changed, and that launcher crashes when it gets an answer. Import the ZIP of version 10.1 instead.
 
 **Don't install this while the game is updating or installing.** That would stop it.
 
