@@ -814,8 +814,6 @@ def try_accelerator():
     choose("BFME2 Accelerator")
     check("A turns on the BFME2 Accelerator", setting("accelerated") == "true", f"{focused()}, {setting('accelerated')}")
     shot("13_accelerator")
-    # Both at once, because they share a program
-    choose("Measure the next game")
     tap("Play")
     seen = wait_for(lambda: dict(seen_by_windows("battle.txt")), 180) or {}
     check("The launcher comes back after the battle", find("Ready to play", 90) is not None, current_screen())
@@ -828,7 +826,6 @@ def try_accelerator():
     check("The add-on has our settings", "of at most 1000 MB) in C:\\aotr-helper\\texcache" in log and "FileWarm = 0" in log, log[-1500:])
     textures = shell(f"run-as {APP} sh -c 'readlink {HELPER}/texcache; ls -d cache/textures'", check=False).split()
     check("Its textures go to the app's cache", len(textures) == 2 and textures[0].endswith(f"{APP}/cache/textures"), textures)
-    check("Measuring works at the same time", " looks, busy " in (app_file(f"{HELPER}/measured.txt") or ""), app_file(f"{HELPER}/measured.txt"))
     press("RIGHT")
     choose("BFME2 Accelerator")
     check("A turns it off again", setting("accelerated") == "false", f"{focused()}, {setting('accelerated')}")

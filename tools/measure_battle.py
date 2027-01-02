@@ -6,8 +6,8 @@ the pictures look and how long they take. See "The BFME2 Accelerator" in docs/RE
 
 The folder comes from build_battle.sh, with d3d9.dll from DXVK added to it.
 
-Each --try is a list of settings: see use_settings in try_starts.py. Besides, "addon" turns on the launcher's
-switch for the add-on, addon.NAME=VALUE changes one of the add-on's settings, and groups=, rounds=, seconds= and
+Each --try is a list of settings: see use_settings in try_starts.py. Besides, "addon" and "measure" turn on these
+switches in the launcher, addon.NAME=VALUE changes one of the add-on's settings, and groups=, rounds=, seconds= and
 hard= are for battle.c. addon.library=G:/other.dll takes the build of the add-on that --other names. The first one is
 what the others are compared with. With --processor, the processor does the work of a graphics chip, for machines that
 have none: it takes Ubuntu's package mesa-vulkan-drivers from this computer, which has to be an Arm one. Like
@@ -81,21 +81,24 @@ def what_it_does():
 
 
 def prepare(original, settings, always):
-    """Returns what to call this try, and how many seconds a start may take."""
+    """Returns what to call this try, how many seconds a start may take, and whether to turn on measuring for it."""
     words = (always + settings).split()
     battle = {"groups": "1000", "rounds": "24000", "seconds": "12", "hard": "0"}
-    own = [word for word in words if word == "addon" or word.startswith("addon.") or word.split("=")[0] in battle]
+    own = [word for word in words if word in ("addon", "measure") or word.startswith("addon.") or word.split("=")[0] in battle]
     use_settings(original, " ".join(word for word in words if word not in own))
     battle.update(word.split("=") for word in own if word.split("=")[0] in battle)
     with_addon = "addon" in own
     change_preferences("launcher", f'<boolean name="accelerated" value="{str(with_addon).lower()}" />')
     write_to_game("battle.cfg", "\n".join([" ".join(battle.values()) + (" addon" if with_addon else "")]
                                           + [word[len("addon."):] for word in own if word.startswith("addon.")]) + "\n")
-    return settings or "our settings", 90 + 2 * float(battle["seconds"]) + 3 * float(battle["hard"])
+    return settings or "our settings", 90 + 2 * float(battle["seconds"]) + 3 * float(battle["hard"]), "measure" in own
 
 
-def start(patience):
+def start(patience, measure):
     shell(f"rm -f {RESULT} {GAME}/battle.new; run-as {APP} rm -rf cache/textures")
+    if measure:
+        # Before each start, because it turns itself off
+        change_preferences("launcher", '<boolean name="measuring" value="true" />')
     open_launcher()
     find("Ready to play", 40)
     tap("Play")
@@ -148,14 +151,16 @@ def measure():
 
     results, looks, unfinished, mistakes = {}, {}, [], []
     for settings in options.tries or [""]:
-        title, patience = prepare(original, settings, always)
+        title, patience, measure_it = prepare(original, settings, always)
         results[title] = []
         for number in range(1, options.starts + 1):
-            text = start(patience)
+            text = start(patience, measure_it)
             log = (app_file(ADDON_LOG) or "") if "addon" in settings.split() else ""
             print(f"\n== {title}, start {number}", flush=True)
             if number == 1:
                 print(text + "\n".join(line[:260] for line in log.splitlines()), flush=True)
+                if measure_it:
+                    print("\n".join(line[:260] for line in (app_file(f"{HELPER}/measured.txt") or "Nothing is measured").splitlines()), flush=True)
             else:
                 print("\n".join(line[:400] for line in log.splitlines() if re.search(TROUBLE, line)), flush=True)
             if "End: reached" in text:
