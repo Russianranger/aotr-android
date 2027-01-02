@@ -25,6 +25,7 @@
 #define GROUP 3
 #define SIDE 3
 #define JOINTS 20
+#define POSES 32
 #define CHECKED 8
 #define TEXTURES 24
 #define TEXTURE_SIZE 512
@@ -89,6 +90,7 @@ static IDirect3DIndexBuffer9 *indices;
 static IDirect3DVertexDeclaration9 *layout;
 static IDirect3DTexture9 *skins[MATERIALS], *loaded[TEXTURES];
 static ID3DXEffect *effect;
+static Joint poses[POSES][JOINTS];
 static D3DXHANDLE technique, world, view, projection, lights, ambient, fog, tint, time_of_picture, eye, joints, joints_per_vertex, skin, materials[MATERIALS];
 static volatile float sink = 1;
 
@@ -201,6 +203,12 @@ static int make_things(void)
         materials[i] = FX(EndParameterBlock);
         if (!materials[i]) return failed("Material", E_FAIL);
     }
+    for (x = 0; x < POSES; x++) for (i = 0; i < JOINTS; i++) {
+        float turn = (float)((x + i * 3) % POSES - POSES / 2) * 0.01f;
+        poses[x][i].rotation[2] = turn;
+        poses[x][i].rotation[3] = 1 - turn * turn * 0.5f;
+        poses[x][i].translation[0] = turn;
+    }
     return 0;
 }
 
@@ -242,11 +250,10 @@ static void draw_small_thing(int group)
 /* One picture of the battle, with the calls in the order that the game uses */
 static void draw_picture(int groups, int picture)
 {
-    static Joint pose[JOINTS];
     D3DXMATRIX place = {{{0.3f, 0, 0, 0, 0, 0.3f, 0, 0, 0, 0, 0.3f, 0, 0, 0, 0, 1}}}, camera = {{{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}};
     D3DXMATRIX lens = {{{0.1f, 0, 0, 0, 0, 0.13f, 0, 0, 0, 0, 0.01f, 0, 0, 0, 0.1f, 1}}};
     float time = picture * 0.05f;
-    int group, unit, i;
+    int group, unit;
     UINT passes, pass;
     camera._41 = (picture % 40) * 0.02f;
     IDirect3DDevice9_Clear(device, 0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0xff203040, 1, 0);
@@ -269,17 +276,11 @@ static void draw_picture(int groups, int picture)
         for (pass = 0; pass < passes; pass++) {
             FX(BeginPass, pass);
             for (unit = 0; unit < GROUP; unit++) {
-                for (i = 0; i < JOINTS; i++) {
-                    float turn = (float)((picture + i * 3 + unit * 5 + group) % 32 - 16) * 0.01f;
-                    pose[i].rotation[2] = turn;
-                    pose[i].rotation[3] = 1 - turn * turn * 0.5f;
-                    pose[i].translation[0] = turn;
-                }
                 place._14 = (float)(group % 40) * 0.5f - 10;
                 place._24 = (float)(group / 40 % 28) * 0.5f - 7;
                 place._34 = (float)unit;
                 FX(SetInt, joints_per_vertex, 1);
-                FX(SetRawValue, joints, pose, 0, sizeof pose);
+                FX(SetRawValue, joints, poses[(picture + unit * 5 + group) % POSES], 0, sizeof poses[0]);
                 FX(SetMatrixTranspose, world, &place);
                 FX(CommitChanges);
                 IDirect3DDevice9_SetStreamSource(device, 0, vertices, 0, sizeof(Vertex));
@@ -331,14 +332,16 @@ static int by_size(const void *a, const void *b) { return *(const float *)a < *(
 static void fight(int groups, int rounds, double seconds)
 {
     static float times[100000];
-    double start = now(), start_busy = busy(), start_all = all_busy(), last = start;
+    double start = now(), start_busy = busy(), start_all = all_busy(), last = start, drawing = 0;
     int pictures, i;
     for (pictures = 0; now() - start < seconds * 1000 && pictures < 100000; pictures++) {
         MSG message;
         double time;
         calculate(rounds);
+        time = now();
         draw_picture(groups, pictures);
         IDirect3DDevice9_Present(device, NULL, NULL, NULL, NULL);
+        drawing += now() - time;
         while (PeekMessageA(&message, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&message);
         time = now();
         times[pictures] = (float)(time - last);
@@ -348,6 +351,7 @@ static void fight(int groups, int rounds, double seconds)
     qsort(times, pictures, sizeof *times, by_size);
     say("Battle", "%d units per picture, %d pictures", groups * GROUP, pictures);
     say("One picture takes", "%.2f ms on average, %.2f usually, %.2f for the slowest of 100", last / pictures, times[pictures / 2], times[pictures * 99 / 100]);
+    say("Drawing takes the game's thread", "%.2f ms per picture", drawing / pictures);
     say("The game's thread works", "%.2f ms per picture", start_busy / pictures);
     say("All threads work", "%.2f ms per picture", start_all / pictures);
     start = now();

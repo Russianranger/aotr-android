@@ -35,6 +35,7 @@ TROUBLE = r"WARNING|fault|crash|exception|revert|mismatch|differ|report this|fai
 device.parser.add_argument("--battle", required=True, help="a folder made by build_battle.sh, with d3d9.dll from DXVK")
 device.parser.add_argument("--addon", help="a folder with bfme2_accel.dll and bfme2_accel.ini")
 device.parser.add_argument("--try", action="append", default=[], metavar="SETTINGS", dest="tries")
+device.parser.add_argument("--always", default="", metavar="SETTINGS", help="settings for all of them")
 device.parser.add_argument("--starts", type=int, default=3, help="how often to start with each")
 device.parser.add_argument("--processor", action="store_true", help="draw with the processor")
 
@@ -50,18 +51,18 @@ def draw_with_processor():
         shell(f"chmod 644 /data/local/tmp/{name}; run-as {APP} cp /data/local/tmp/{name} {LIBRARIES}/{name}; rm /data/local/tmp/{name}")
     about = {"file_format_version": "1.0.0", "ICD": {"library_path": f"/data/data/{APP}/{LIBRARIES}/libvulkan_lvp.so", "api_version": "1.3.0"}}
     write_app_file(f"{LIBRARIES}/lavapipe.json", json.dumps(about))
-    return f"VK_DRIVER_FILES=/data/data/{APP}/{LIBRARIES}/lavapipe.json LP_NUM_THREADS=1 "
+    # Winlator's screen gives Mesa only half of an answer about shared memory, and Mesa would wait for the rest
+    return f"VK_DRIVER_FILES=/data/data/{APP}/{LIBRARIES}/lavapipe.json LP_NUM_THREADS=1 MESA_VK_WSI_DEBUG=noshm "
 
 
 def what_it_does():
-    """Where each thread of the battle is, and what DXVK says. Needs the container that start_android.sh starts."""
-    for number in subprocess.run(["pgrep", "-f", "game.dat"], stdout=subprocess.PIPE, text=True).stdout.split():
-        if b"wine" in Path(f"/proc/{number}/cmdline").read_bytes():
-            command = ["sudo", "DEBUGINFOD_URLS=https://debuginfod.ubuntu.com", "timeout", "300", "gdb", "-p", number, "-batch", "-iex", f"set sysroot /proc/{number}/root",
-                       "-iex", "set debuginfod enabled on", "-ex", "thread apply all backtrace 16"]
-            answer = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
-            print("\n".join(line[:220] for line in answer.splitlines() if re.match(r"Thread |#", line)), flush=True)
-    print(shell(f"cat {GAME}/rotwk/*.log 2>/dev/null | cut -c1-200 | tail -60; logcat -d -b crash | grep -v -i bluetooth | tail -30", check=False), flush=True)
+    """What each thread of the battle waits for, and what DXVK says. Needs the container that start_android.sh starts."""
+    command = """for p in $(ps -A -o PID,ARGS | grep "[w]ine.*game.dat" | awk '{print $1}'); do
+        for t in /proc/$p/task/*; do echo "  $(cat $t/comm): $(awk '{print $3, ($14 + $15) / 100 " s"}' $t/stat), $(cat $t/wchan)"; done
+    done"""
+    answer = subprocess.run(["sudo", "docker", "exec", "android", "sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print("Its threads, and how long they have worked:\n" + answer.stdout.decode(errors="replace"), flush=True)
+    print(shell(f"cat {GAME}/rotwk/*.log 2>/dev/null | cut -c1-200 | tail -40", check=False), flush=True)
 
 
 def write_to_game(path, text):
@@ -73,7 +74,7 @@ def write_to_game(path, text):
 def prepare(original, settings, always):
     """Returns what to call this try."""
     words = (always + settings).split()
-    battle = {"groups": "600", "rounds": "8000", "seconds": "12"}
+    battle = {"groups": "1000", "rounds": "24000", "seconds": "12"}
     own = [word for word in words if word == "addon" or word.startswith("addon.") or word.split("=")[0] in battle]
     use_settings(original, " ".join(word for word in words if word not in own))
     battle.update(word.split("=") for word in own if word.split("=")[0] in battle)
@@ -138,7 +139,7 @@ def measure():
     wait_for(lambda: "No such file" not in shell(f"ls {RESULT} 2>&1", check=False), 300)
     print(shell(f"cat {RESULT} {GAME}/battle.new", check=False), flush=True)
     shell(f"am force-stop {APP}")
-    always = draw_with_processor() if options.processor else ""
+    always = (draw_with_processor() if options.processor else "") + options.always + " "
     original = keep_settings()
 
     results, looks, unfinished = {}, {}, []

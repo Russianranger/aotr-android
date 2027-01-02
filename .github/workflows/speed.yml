@@ -14,7 +14,7 @@ on:
         type: string
         default: '[""]'
       battles:
-        description: 'The same for the made-up battle with the BFME2 Accelerator, such as ["addon | addon addon.TextureCache=0"]. [] leaves it out'
+        description: 'The same for the made-up battle with the BFME2 Accelerator, such as ["groups=600; addon | addon addon.TextureCache=0"]. What is in front of a ";" is for all of them. [] leaves it out'
         type: string
         default: '[]'
       box64:
@@ -141,7 +141,7 @@ jobs:
       # DXVK as on the Thor, and Mesa to draw with the processor: this machine has no graphics chip
       - name: Build the battle and get the add-on from its maker
         run: |
-          sudo apt-get install -y -q gcc-mingw-w64-i686 gdb mesa-vulkan-drivers zstd > /dev/null
+          sudo apt-get install -y -q gcc-mingw-w64-i686 mesa-vulkan-drivers zstd > /dev/null
           tools/made_up_game/build_battle.sh battle
           mkdir dxvk
           unzip -p apk/*.apk assets/dxwrapper/dxvk-2.4.1.tzst | zstd -dc | tar -x -C dxvk
@@ -153,7 +153,9 @@ jobs:
           TRIES: ${{ matrix.battles }}
         run: |
           lscpu | grep -E "Model name|CPU max|^CPU\(s\)" || true
-          set -- --try ""
+          always=""
+          case "$TRIES" in *";"*) always=${TRIES%%;*}; TRIES=${TRIES#*;};; esac
+          set -- --always "$always" --try ""
           IFS='|' read -ra list <<< "$TRIES"
           for settings in "${list[@]}"; do set -- "$@" --try "$(echo "$settings" | xargs)"; done
           python3 tools/measure_battle.py apk/*.apk --battle battle --addon addon --processor --starts "${{ inputs.starts }}" "$@" 2>&1 | tee -a try.log; exit ${PIPESTATUS[0]}
