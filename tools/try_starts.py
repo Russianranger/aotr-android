@@ -29,11 +29,16 @@ device.parser.add_argument("--set", action="append", default=[], metavar="NAME=V
                                 "screen=1 for a second screen, log=driver,seh to print these parts of Wine's log")
 
 
+def copy_to_app(file, path):
+    """Puts a file from this computer into the app's private folder."""
+    adb("push", str(file), "/data/local/tmp/file")
+    shell(f"chmod 644 /data/local/tmp/file; run-as {APP} cp /data/local/tmp/file {path}; rm /data/local/tmp/file")
+
+
 def write_app_file(path, text):
     file = Path(tempfile.mkdtemp()) / "file"
     file.write_text(text)
-    adb("push", str(file), "/data/local/tmp/file")
-    shell(f"chmod 644 /data/local/tmp/file; run-as {APP} cp /data/local/tmp/file {path}")
+    copy_to_app(file, path)
 
 
 def change_preferences(name, *entries):

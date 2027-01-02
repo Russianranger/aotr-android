@@ -19,8 +19,8 @@ import time
 from pathlib import Path
 
 import try_launcher as device
-from try_launcher import APP, GAME, HELPER, adb, app_file, check, current_screen, find, open_launcher, options, shell, shot, tap, wait_for, write_to_game
-from try_starts import change_preferences, keep_settings, use_settings, write_app_file
+from try_launcher import APP, GAME, HELPER, HOME, adb, app_file, check, current_screen, find, open_launcher, options, shell, shot, tap, wait_for, write_to_game
+from try_starts import change_preferences, copy_to_app, keep_settings, use_settings, write_app_file
 
 LIBRARIES = "files/rootfs/usr/lib"
 RESULT = f"{GAME}/battle.txt"
@@ -44,9 +44,7 @@ def draw_with_processor():
     needed = re.findall(r"=> (/\S+)", subprocess.run(["ldd", driver], stdout=subprocess.PIPE, text=True, check=True).stdout)
     there = set(shell(f"run-as {APP} ls {LIBRARIES}").split())
     for file in [driver] + [file for file in needed if Path(file).name not in there]:
-        name = Path(file).name
-        adb("push", os.path.realpath(file), f"/data/local/tmp/{name}")
-        shell(f"chmod 644 /data/local/tmp/{name}; run-as {APP} cp /data/local/tmp/{name} {LIBRARIES}/{name}; rm /data/local/tmp/{name}")
+        copy_to_app(os.path.realpath(file), f"{LIBRARIES}/{Path(file).name}")
     about = {"file_format_version": "1.0.0", "ICD": {"library_path": f"/data/data/{APP}/{LIBRARIES}/libvulkan_lvp.so", "api_version": "1.3.0"}}
     write_app_file(f"{LIBRARIES}/lavapipe.json", json.dumps(about))
     # Winlator's screen gives Mesa only half of an answer about shared memory, and Mesa would wait for the rest
@@ -131,8 +129,8 @@ def measure():
     adb("uninstall", APP, check=False)
     shell(f"rm -rf {GAME}; mkdir -p {GAME}/aotr {GAME}/bfme2 {GAME}/rotwk")
     shell(f"echo mod > {GAME}/aotr/mod.big; echo art > {GAME}/bfme2/art.big")
-    for file in Path(options.battle).iterdir():
-        adb("push", str(file), f"{GAME}/rotwk/{file.name}")
+    for name in ("game.dat", "lotrbfme2ep1.exe", "mss32.dll"):
+        adb("push", str(Path(options.battle) / name), f"{GAME}/rotwk/{name}")
     write_to_game("battle.cfg", "1 0 1\n")
     shell("settings put secure immersive_mode_confirmations confirmed")
     adb("install", options.apk)
@@ -146,6 +144,8 @@ def measure():
     wait_for(lambda: "No such file" not in shell(f"ls {RESULT} 2>&1", check=False), 300)
     print(shell(f"cat {RESULT} {GAME}/battle.new", check=False), flush=True)
     shell(f"am force-stop {APP}")
+    # Where it is on a real device, too: Box64 doesn't recognize libraries in the game's folder
+    copy_to_app(Path(options.battle) / "d3d9.dll", f"{HOME}/.wine/drive_c/windows/syswow64/d3d9.dll")
     always = (draw_with_processor() if options.processor else "") + options.always + " "
     original = keep_settings()
 
