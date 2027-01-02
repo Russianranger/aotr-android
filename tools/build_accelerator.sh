@@ -26,8 +26,8 @@ build() {
 
 # First without our change, to see whether the same comes out as at its maker's
 build theirs.dll
-unzip -q -j ../release/BFME2-Accelerator-2.0.zip '*/bfme2_accel.dll' -d release
-python "$here/accelerator/compare.py" release/bfme2_accel.dll theirs.dll
+python -m zipfile -e ../release/BFME2-Accelerator-2.0.zip release
+python "$here/accelerator/compare.py" "release/BFME2 Accelerator/bfme2_accel.dll" theirs.dll
 
 tr -d '\r' < "$here/accelerator/arm.patch" | git -C "$source" apply
 build bfme2_accel.dll
