@@ -169,6 +169,10 @@ def measure():
             print(f"\n== {title}, start {number}", flush=True)
             if number == 1:
                 print(text + "\n".join(line[:260] for line in log.splitlines()), flush=True)
+                if "BOX64_TRACE_FILE=" in settings:
+                    # With this, BOX64_DYNAREC_LOG=1 or BOX64_LOG=2 tells where the add-on is and which settings it has
+                    print(shell(f"run-as {APP} sh -c 'ls -l files/box64-*.txt; grep -h -i -A4 bfme2_accel files/box64-*.txt | cut -c1-300 | head -60; rm files/box64-*.txt'",
+                                check=False), flush=True)
             else:
                 print("\n".join(line[:400] for line in log.splitlines() if re.search(TROUBLE, line)), flush=True)
             if "End: reached" in text:
