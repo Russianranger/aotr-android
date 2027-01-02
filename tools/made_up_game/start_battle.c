@@ -1,9 +1,10 @@
 /*
  * Starts the made-up battle like the game's own starter. What to do is in battle.cfg on drive G. Its first line is
- * for battle.c. The others change settings of the BFME2 Accelerator, which our app loads into the battle a moment
- * later:
+ * for battle.c. The others change the BFME2 Accelerator, which our app loads into the battle a moment later: "library"
+ * puts another build of it in place, and the rest are its settings.
  *
- *   600 8000 10 addon
+ *   600 8000 10 0 addon
+ *   library=G:/other.dll
  *   TextureCache=0
  */
 #include <stdio.h>
@@ -22,7 +23,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
         line[strcspn(line, "\r\n")] = 0;
         if (!(value = strchr(line, '='))) continue;
         *value++ = 0;
-        WritePrivateProfileStringA("Engine", line, value, "C:\\aotr-helper\\bfme2_accel.ini");
+        if (!strcmp(line, "library")) CopyFileA(value, "C:\\aotr-helper\\bfme2_accel.dll", FALSE);
+        else WritePrivateProfileStringA("Engine", line, value, "C:\\aotr-helper\\bfme2_accel.ini");
     }
     fclose(file);
 

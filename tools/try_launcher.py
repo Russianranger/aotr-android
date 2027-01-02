@@ -807,7 +807,7 @@ def try_accelerator():
     shell(f"rm -f {GAME}/battle.txt; mkdir {GAME}/kept; mv {GAME}/rotwk/* {GAME}/kept/")
     for file in Path(options.battle).iterdir():
         adb("push", str(file), f"{GAME}/rotwk/{file.name}")
-    write_to_game("battle.cfg", "1 0 1 addon\n")
+    write_to_game("battle.cfg", "1 0 1 0 addon\n")
     open_launcher()
     find("Ready to play", 30)
     press("RIGHT")

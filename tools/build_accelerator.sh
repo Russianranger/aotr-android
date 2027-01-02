@@ -31,6 +31,7 @@ python "$here/accelerator/compare.py" "release/BFME2 Accelerator/bfme2_accel.dll
 
 tr -d '\r' < "$here/accelerator/arm.patch" | git -C "$source" apply
 build bfme2_accel.dll
+python "$here/accelerator/compare.py" theirs.dll bfme2_accel.dll
 cp bfme2_accel.dll "$target/"
 cp ../LICENSE "$target/bfme2_accel_license.txt"
 ls -l "$target"

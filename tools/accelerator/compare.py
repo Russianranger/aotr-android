@@ -1,24 +1,19 @@
 #!/usr/bin/env python3
-"""Compares the code and the data of two Windows libraries: compare.py <first> <second>"""
-import struct
+"""Compares the instructions in two Windows libraries, apart from the addresses in them, and shows which ones only one
+of them has: compare.py <first> <second>. Needs dumpbin from Visual Studio."""
+import re
+import subprocess
 import sys
-from pathlib import Path
+from collections import Counter
 
 
-def sections(file):
-    data = Path(file).read_bytes()
-    header = struct.unpack_from("<I", data, 0x3C)[0]
-    count, options = struct.unpack_from("<H", data, header + 6)[0], struct.unpack_from("<H", data, header + 20)[0]
-    found = {}
-    for i in range(count):
-        at = header + 24 + options + 40 * i
-        size, start = struct.unpack_from("<II", data, at + 16)
-        found[data[at:at + 8].rstrip(b"\0").decode()] = data[start:start + size]
-    return found
+def instructions(file):
+    text = subprocess.run(["dumpbin", "-nologo", "-disasm:nobytes", file], stdout=subprocess.PIPE, text=True, errors="replace", check=True).stdout
+    found = re.findall(r"^  [0-9A-F]{8}: (.+)$", text, re.M)
+    return Counter(re.sub(r"\b0?[0-9A-F]{6,8}h?\b", "...", " ".join(line.split())) for line in found)
 
 
-first, second = sections(sys.argv[1]), sections(sys.argv[2])
-for name in first:
-    a, b = first[name], second.get(name, b"")
-    different = sum(x != y for x, y in zip(a, b)) + abs(len(a) - len(b))
-    print(f"{name}: {len(a)} and {len(b)} bytes, {different} of them different")
+first, second = (instructions(file) for file in sys.argv[1:3])
+print(f"{sum(first.values())} and {sum(second.values())} instructions")
+for name, more in (("first", first - second), ("second", second - first)):
+    print(f"Only in the {name}: {sum(more.values())}, such as {', '.join(f'{line} ({count})' for line, count in more.most_common(12)) or 'none'}")

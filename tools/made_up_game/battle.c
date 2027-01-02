@@ -5,7 +5,7 @@
  * in docs/RESEARCH.md.
  *
  *   tools/made_up_game/build_battle.sh <folder>
- *   game.dat [-mod <folder>] <groups of three units> <rounds of calculations> <seconds> [addon]
+ *   game.dat [-mod <folder>] <groups of three units> <rounds of calculations> <seconds> <seconds of hard tests> [addon]
  *
  * It writes what it finds out to battle.txt on drive G. With "addon", it waits until our app has loaded that.
  */
@@ -327,6 +327,73 @@ static void look_at_pictures(const char *when, int groups, int rounds)
     fflush(out);
 }
 
+/*
+ * Two hard tests for what threads hand to each other. A processor may show one thread what another one has written in
+ * another order, and then a program goes wrong that doesn't expect it. In a battle, that would only happen now and then.
+ */
+#define SHARERS 4
+#define SHELF 1024
+#define LOCKS 64
+static CRITICAL_SECTION shelf_locks[LOCKS];
+static unsigned *shelf[SHELF];
+static volatile LONG shared, mistakes;
+static volatile int sharing = 1;
+
+/* Puts a new block of memory on the shelf, and takes, checks and frees the one that was there, probably from another thread */
+static DWORD WINAPI share_memory(void *number)
+{
+    unsigned seed = (unsigned)(ULONG_PTR)number * 7919 + 1, count = 0, size, place, i, *block, *other;
+    while (sharing) {
+        seed = seed * 1103515245 + 12345;
+        size = 4 + (seed >> 16) % (count % 16 ? 60 : 8000);
+        place = (seed >> 8) % SHELF;
+        if (!(block = game_malloc(size * 4))) break;
+        for (block[0] = size, i = 1; i < size; i++) block[i] = size * 31 + i;
+        EnterCriticalSection(&shelf_locks[place % LOCKS]);
+        other = shelf[place], shelf[place] = block;
+        LeaveCriticalSection(&shelf_locks[place % LOCKS]);
+        if (other) {
+            for (size = other[0], i = 1; i < size && i < 8004 && other[i] == size * 31 + i; i++);
+            if (i != size) InterlockedIncrement(&mistakes);
+            game_free(other);
+        }
+        count++;
+    }
+    InterlockedExchangeAdd(&shared, count);
+    return 0;
+}
+
+/* The add-on keeps calls in 32 MB, and starts over at the front when those are full. Large calls fill them quickly.
+   Each time, its other thread has nothing to do and waits for just this call, so the order matters most. */
+static void make_large_calls(double seconds)
+{
+    static float numbers[1 << 18], back[320];
+    double end = now() + seconds * 1000;
+    int count, number = 0, wrong = 0, i;
+    for (count = 0; now() < end; count++) {
+        for (i = 0; i < 320; i++) numbers[i] = (float)(count + i);
+        /* The effect takes the front part, which is as large as the value */
+        FX(SetValue, joints, numbers, sizeof numbers - 16 * (count * 2654435761u >> 22));
+        FX(SetInt, joints_per_vertex, count);
+        if (FAILED(FX(GetInt, joints_per_vertex, &number)) || number != count) wrong++;
+        if (FAILED(FX(GetValue, joints, back, sizeof back)) || memcmp(back, numbers, sizeof back)) wrong++;
+    }
+    say("Large calls", "%d, %d mistakes", count, wrong);
+}
+
+static void test_hard(double seconds)
+{
+    HANDLE threads[SHARERS];
+    int i;
+    for (i = 0; i < LOCKS; i++) InitializeCriticalSection(&shelf_locks[i]);
+    for (i = 0; i < SHARERS; i++) threads[i] = CreateThread(NULL, 0, share_memory, (void *)(ULONG_PTR)i, 0, NULL);
+    Sleep((DWORD)(seconds * 1000));
+    sharing = 0;
+    WaitForMultipleObjects(SHARERS, threads, TRUE, INFINITE);
+    say("Shared memory", "%ld blocks, %ld mistakes", shared, mistakes);
+    make_large_calls(seconds);
+}
+
 static int by_size(const void *a, const void *b) { return *(const float *)a < *(const float *)b ? -1 : 1; }
 
 static void fight(int groups, int rounds, double seconds)
@@ -495,7 +562,7 @@ static int battle(int argc, char **argv)
 {
     int first = argc > 1 && argv[1][0] == '-' ? 3 : 1;    /* After "-mod" and a folder */
     int groups = argc > first ? atoi(argv[first]) : 500, rounds = argc > first + 1 ? atoi(argv[first + 1]) : 0, i;
-    double seconds = argc > first + 2 ? atof(argv[first + 2]) : 5;
+    double seconds = argc > first + 2 ? atof(argv[first + 2]) : 5, hard = argc > first + 3 ? atof(argv[first + 3]) : 0;
     D3DPRESENT_PARAMETERS settings = {0};
     D3DADAPTER_IDENTIFIER9 chip;
     IDirect3D9 *direct3d;
@@ -504,7 +571,7 @@ static int battle(int argc, char **argv)
 
     /* The add-on recognizes the game by these two, too */
     say("Like the game", "msvcr71 %s, mss32 %s", GetModuleHandleA("msvcr71.dll") ? "yes" : "no", LoadLibraryA("mss32.dll") ? "yes" : "no");
-    if (argc > first + 3 && !strcmp(argv[first + 3], "addon")) {
+    if (argc > first + 4 && !strcmp(argv[first + 4], "addon")) {
         for (i = 0; i < 400 && !GetModuleHandleA("bfme2_accel.dll"); i++) Sleep(50);
         Sleep(1000);
         say("Add-on", GetModuleHandleA("bfme2_accel.dll") ? "loaded" : "missing");
@@ -532,6 +599,7 @@ static int battle(int argc, char **argv)
     look_at_pictures("Pictures look like", groups, 0);
     fight(groups, rounds, seconds);
     load_textures(groups, rounds);
+    if (hard > 0) test_hard(hard);
     look_at_pictures("At the end", groups, 0);
     say("End", "reached");
     return 0;

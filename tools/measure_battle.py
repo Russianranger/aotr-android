@@ -7,10 +7,11 @@ the pictures look and how long they take. See "The BFME2 Accelerator" in docs/RE
 The folder comes from build_battle.sh, with d3d9.dll from DXVK added to it.
 
 Each --try is a list of settings: see use_settings in try_starts.py. Besides, "addon" turns on the launcher's
-switch for the add-on, addon.NAME=VALUE changes one of the add-on's settings, and groups=, rounds= and seconds= are
-for battle.c. The first one is what the others are compared with. With --processor, the processor does the work of a
-graphics chip, for machines that have none: it takes Ubuntu's package mesa-vulkan-drivers from this computer, which
-has to be an Arm one. Like try_launcher.py, this erases the app's data and its game folder.
+switch for the add-on, addon.NAME=VALUE changes one of the add-on's settings, and groups=, rounds=, seconds= and
+hard= are for battle.c. addon.library=G:/other.dll takes the build of the add-on that --other names. The first one is
+what the others are compared with. With --processor, the processor does the work of a graphics chip, for machines that
+have none: it takes Ubuntu's package mesa-vulkan-drivers from this computer, which has to be an Arm one. Like
+try_launcher.py, this erases the app's data and its game folder.
 """
 import json
 import os
@@ -32,6 +33,7 @@ LOOKS = ("Pictures look like", "The textures look like", "At the end")
 # Those of the add-on's log that say that something went wrong
 TROUBLE = r"WARNING|fault|crash|exception|revert|mismatch|differ|report this|failed|SKIPPED"
 
+device.parser.add_argument("--other", help="another build of the add-on's library")
 device.parser.add_argument("--try", action="append", default=[], metavar="SETTINGS", dest="tries")
 device.parser.add_argument("--always", default="", metavar="SETTINGS", help="settings for all of them")
 device.parser.add_argument("--starts", type=int, default=3, help="how often to start with each")
@@ -81,7 +83,7 @@ def what_it_does():
 def prepare(original, settings, always):
     """Returns what to call this try, and how many seconds a start may take."""
     words = (always + settings).split()
-    battle = {"groups": "1000", "rounds": "24000", "seconds": "12"}
+    battle = {"groups": "1000", "rounds": "24000", "seconds": "12", "hard": "0"}
     own = [word for word in words if word == "addon" or word.startswith("addon.") or word.split("=")[0] in battle]
     use_settings(original, " ".join(word for word in words if word not in own))
     battle.update(word.split("=") for word in own if word.split("=")[0] in battle)
@@ -89,7 +91,7 @@ def prepare(original, settings, always):
     change_preferences("launcher", f'<boolean name="accelerated" value="{str(with_addon).lower()}" />')
     write_to_game("battle.cfg", "\n".join([" ".join(battle.values()) + (" addon" if with_addon else "")]
                                           + [word[len("addon."):] for word in own if word.startswith("addon.")]) + "\n")
-    return settings or "our settings", 90 + 2 * float(battle["seconds"])
+    return settings or "our settings", 90 + 2 * float(battle["seconds"]) + 3 * float(battle["hard"])
 
 
 def start(patience):
@@ -124,7 +126,9 @@ def measure():
     shell(f"echo mod > {GAME}/aotr/mod.big; echo art > {GAME}/bfme2/art.big")
     for name in ("game.dat", "lotrbfme2ep1.exe", "mss32.dll"):
         adb("push", str(Path(options.battle) / name), f"{GAME}/rotwk/{name}")
-    write_to_game("battle.cfg", "1 0 1\n")
+    if options.other:
+        adb("push", options.other, f"{GAME}/other.dll")
+    write_to_game("battle.cfg", "1 0 1 0\n")
     shell("settings put secure immersive_mode_confirmations confirmed")
     adb("install", options.apk)
     open_launcher()
@@ -142,7 +146,7 @@ def measure():
     always = (draw_with_processor() if options.processor else "") + options.always + " "
     original = keep_settings()
 
-    results, looks, unfinished = {}, {}, []
+    results, looks, unfinished, mistakes = {}, {}, [], []
     for settings in options.tries or [""]:
         title, patience = prepare(original, settings, always)
         results[title] = []
@@ -160,6 +164,10 @@ def measure():
                 unfinished.append(f"{title}, start {number}")
                 print(f"{text}\n" + "\n".join(line[:400] for line in log.splitlines()[-25:]), flush=True)
             for line in text.splitlines():
+                if line.endswith("mistakes"):
+                    print(line)
+                    if not line.endswith(", 0 mistakes"):
+                        mistakes.append(f"{title}, start {number}: {line}")
                 if line.startswith(LOOKS):
                     looks.setdefault(line, []).append(f"{title}, start {number}")
 
@@ -177,6 +185,7 @@ def measure():
             cells.append("-" if value is None else f"{value:.1f}" + (f" {100 * value / first - 100:+.0f}%" if first else ""))
         print(f"  {name:32}" + "".join(f"{cell:>16}" for cell in cells))
     check("Every battle reached its end", not unfinished, unfinished)
+    check("No thread made a mistake with what it got from another one", not mistakes, mistakes)
     for name in LOOKS:
         versions = {line: starts for line, starts in looks.items() if line.startswith(name)}
         check(f"{name} the same in every start", len(versions) == 1, versions)
