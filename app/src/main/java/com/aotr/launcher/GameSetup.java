@@ -164,9 +164,14 @@ final class GameSetup {
 
     private static Container findContainer(ContainerManager manager) {
         for (Container container : manager.getContainers()) {
-            if (!container.getExtra(OWN_CONTAINER).isEmpty()) return container;
+            if (isOwn(container)) return container;
         }
         return null;
+    }
+
+    /** Whether this is the one that the launcher made for the game. The player can make others in Winlator. */
+    static boolean isOwn(Container container) {
+        return !container.getExtra(OWN_CONTAINER).isEmpty();
     }
 
     /** Creates our container if needed, and lets the given step write a shortcut to start in it. */

@@ -52,6 +52,8 @@ public final class LauncherActivity extends AppCompatActivity {
     private static final long DOWNLOAD_REFRESH_MS = 1000;
     /** Where the mod team offers the whole game. */
     private static final String WEBSITE = "https://ageofthering.net";
+    /** Below this part of the possible speed, in percent, the processor is held back enough to notice it in the game. */
+    private static final int HELD_BACK = 95;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService background = Executors.newSingleThreadExecutor();
@@ -66,6 +68,7 @@ public final class LauncherActivity extends AppCompatActivity {
 
     private TextView statusView;
     private TextView folderView;
+    private TextView powerView;
     private Button playButton;
     private Button exportButton;
     private Button downloadRow;
@@ -82,6 +85,7 @@ public final class LauncherActivity extends AppCompatActivity {
 
         statusView = findViewById(R.id.launcher_status);
         folderView = findViewById(R.id.launcher_folder);
+        powerView = findViewById(R.id.launcher_power);
         playButton = findViewById(R.id.launcher_play);
         playButton.setOnClickListener((view) -> withStorage(isReady() ? this::play : isInstalled() ? this::askToUpdate : this::findGame));
         playButton.requestFocus();
@@ -120,11 +124,22 @@ public final class LauncherActivity extends AppCompatActivity {
         installation.resume();
         if (settings.isUpdating()) finishUpdate();
 
+        background.execute(() -> {
+            int[] limit = SpeedWatch.readLimit();
+            runOnUiThread(() -> showPower(limit));
+        });
         File folder = settings.getGameFolder();
         if (folder != null) background.execute(() -> {
             GameFolder found = GameFolder.complete(folder);
             runOnUiThread(() -> showGame(found));
         });
+    }
+
+    /** The game does nearly everything on one core, so the speed of the fastest one counts. */
+    private void showPower(int[] limit) {
+        boolean isHeldBack = limit != null && limit[0] * 100 < limit[1] * HELD_BACK;
+        powerView.setVisibility(isHeldBack ? View.VISIBLE : View.GONE);
+        if (isHeldBack) powerView.setText(getString(R.string.launcher_power, limit[0] / 1000f, limit[1] / 1000f));
     }
 
     @Override

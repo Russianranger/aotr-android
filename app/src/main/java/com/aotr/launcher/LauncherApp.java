@@ -8,7 +8,7 @@ import com.winlator.XServerDisplayActivity;
 
 /**
  * Does what has to happen while a Windows session is on the screen, without changing Winlator's own code:
- * keeps a log, and opens the second screen.
+ * keeps a log, tells DXVK what the game needs, and opens the second screen.
  */
 public final class LauncherApp extends Application implements Application.ActivityLifecycleCallbacks {
     private SecondScreen secondScreen;
@@ -23,6 +23,7 @@ public final class LauncherApp extends Application implements Application.Activi
     public void onActivityStarted(Activity activity) {
         if (!(activity instanceof XServerDisplayActivity)) return;
         SessionLog.start((XServerDisplayActivity)activity);
+        DrawingSettings.apply((XServerDisplayActivity)activity);
         if (!new LauncherSettings(this).isSecondScreen()) return;
         closeSecondScreen();
         secondScreen = SecondScreen.open((XServerDisplayActivity)activity);

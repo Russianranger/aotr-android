@@ -69,11 +69,23 @@
             android:id="@+id/launcher_folder"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
             android:ellipsize="middle"
             android:singleLine="true"
             android:textColor="@color/launcher_text_dim"
             android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/launcher_power"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="@color/launcher_text_dim"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="16dp" />
 
         <Button
             android:id="@+id/launcher_play"

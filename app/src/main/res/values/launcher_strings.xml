@@ -21,6 +21,8 @@
     <string name="launcher_status_unfinished">The installation into this folder never finished, so files are missing. Run the mod\'s installer again.</string>
     <string name="launcher_status_bad_path">The folder can\'t have a colon (:) in its name or in the names of the folders around it. Rename it and try again.</string>
 
+    <string name="launcher_power">Your device holds its processor back right now: %1$.1f of %2$.1f GHz. Big battles run faster in a high performance mode, if it has one.</string>
+
     <string name="launcher_offline">Play offline</string>
     <string name="launcher_offline_hint">The game sees no network</string>
     <string name="launcher_fps">Show FPS</string>

@@ -37,6 +37,7 @@ failures = []
 parser = argparse.ArgumentParser(description="Tries the launcher on a connected Android device.")
 parser.add_argument("apk")
 parser.add_argument("--starter", help="the compiled stand-in for the game")
+parser.add_argument("--draw", help="the compiled program that draws like the game")
 parser.add_argument("--installer", help="a folder with the stand-in for the mod's installer")
 parser.add_argument("--slow", help="a folder with a second one, which takes a while")
 parser.add_argument("--new", help="a folder with a third one, which puts game.dat somewhere else like the real one since version 10.1")
@@ -657,6 +658,8 @@ def try_launcher():
     if options.starter:
         try_session(installed)
         start_repeatedly(5)
+        if options.draw:
+            try_drawing()
         if installed:
             try_updating()
         try_export(installed)
@@ -726,6 +729,35 @@ def start_repeatedly(times):
     check(f"The game starts {times} times in a row", set(results) <= {"ok", "slow"}, results)
     container = app_file(path) or ""
     check("An older setup gets esync back", older and "WINEESYNC=1" in container and '"aotrLauncher":"2"' in container, container[:700])
+
+
+def session_file(kind):
+    """What the app keeps about the last session: its log, or with "speed" how fast the game ran."""
+    return shell(f"run-as {APP} sh -c 'cat $(ls files/sessions/*.{kind} | tail -1)'", check=False)
+
+
+def try_drawing():
+    """Has another program draw with Direct3D in place of the game. This machine has no graphics chip, so that may not
+    get far. But before that, DXVK says which settings it got, and the app looks at the program each second."""
+    shell(f"rm -f {GAME}/drawn.txt; mv {GAME}/rotwk/game.dat {GAME}/game.kept")
+    adb("push", options.draw, f"{GAME}/rotwk/game.dat")
+    open_launcher()
+    find("Ready to play", 30)
+    tap("Play")
+    wait_for(lambda: "End" in dict(seen_by_windows("drawn.txt")), 180)
+    shot("13_drawing")
+    drawn = dict(seen_by_windows("drawn.txt"))
+    print("      " + ", ".join(f"{name}: {value}" for name, value in drawn.items()))
+    check("The launcher comes back after drawing", find("Ready to play", 90) is not None, current_screen())
+    log, speed = session_file("txt"), session_file("speed")
+    print("      " + "\n      ".join(line for line in log.splitlines() if re.search(r"DXVK|Driver|Memory Type|FPS|Effective|d3d9\.|err:", line)))
+    print("      " + "\n      ".join(speed.splitlines()[:30]))
+    version = re.search(r"DXVK: v(\d+)\.(\d+)", log)
+    if check("DXVK draws for the game", version, log[-3000:]) and int(version[1]) > 1:
+        # Without this, the game gets very slow when it reads back what it has drawn
+        check("DXVK gets the setting for this game", "d3d9.cachedDynamicBuffers = True" in log.partition("Effective configuration")[2], log[-3000:])
+    check("The log follows the game each second", len(re.findall(r"^\d\d:\d\d:\d\d( \S+){10}$", speed, re.M)) >= 3, speed[:1500])
+    shell(f"mv {GAME}/game.kept {GAME}/rotwk/game.dat")
 
 
 def try_updating():
@@ -811,10 +843,8 @@ def try_export(installed):
     find("Ready to play", 30)
     tap("Play")
 
-    def session_log():
-        return shell(f"run-as {APP} sh -c 'cat $(ls files/sessions/*.txt | tail -1)'", check=False)
-    crashed = wait_for(lambda: "Unhandled" in session_log(), 120)
-    check("The log of a session says why a program crashed", crashed, session_log()[-3000:])
+    crashed = wait_for(lambda: "Unhandled" in session_file("txt"), 120)
+    check("The log of a session says why a program crashed", crashed, session_file("txt")[-3000:])
     time.sleep(2)
     shot("15_crash")
     shell(f"rm -f {GAME}/crash.txt")
@@ -832,6 +862,8 @@ def try_export(installed):
               "Last update", "Logs of the game and its launcher", "Android's log for this app"]
     check("The export has every part", set(wanted) <= set(parts) and "(not available" not in text, list(parts) + re.findall(r"\(not available.*", text))
     check("It has the crash", "Unhandled" in parts.get("Last session", ""), parts.get("Last session", "")[-1500:])
+    check("It says how fast the processor may run", re.search(r"^Processor: .* MHz, now allowed( -?\d+)+$", parts.get("Device", ""), re.M), parts.get("Device", ""))
+    check("It has the game second by second", "--- The game second by second" in text, list(parts))
     if installed:
         check("It has the session before that", "Starting Update Age of the Ring" in parts.get("Earlier session 1", "")
               and "The session ended" in parts.get("Earlier session 1", ""), parts.get("Earlier session 1"))

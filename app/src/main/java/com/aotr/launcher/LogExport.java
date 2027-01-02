@@ -25,6 +25,7 @@ import com.aotr.launcher.core.GameFolder;
 import com.aotr.launcher.core.GameRegistry;
 import com.aotr.launcher.core.InstallPlan;
 import com.aotr.launcher.core.LogReport;
+import com.aotr.launcher.core.SpeedLog;
 import com.aotr.launcher.core.Unpacking;
 import com.aotr.launcher.core.UpdateScript;
 import com.winlator.R;
@@ -83,7 +84,7 @@ final class LogExport {
         List<File> sessions = SessionLog.getFiles(context);
         for (int i = 0; i < sessions.size(); i++) {
             File session = sessions.get(i);
-            add(report, i == 0 ? "Last session" : "Earlier session " + i, (part) -> part.line(CappedLog.read(session)));
+            add(report, i == 0 ? "Last session" : "Earlier session " + i, (part) -> addSession(session, part));
         }
         add(report, "Last installation", (part) -> part.file(UnpackService.getLogFile(), LONGEST_FILE));
         if (container != null) add(report, "Last update", (part) -> addUpdate(container, part));
@@ -135,9 +136,12 @@ final class LogExport {
     private static void addDevice(Context context, LogReport report) {
         report.line("Model", Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")");
         report.line("Android", Build.VERSION.RELEASE + ", " + Build.DISPLAY);
-        StringBuilder speeds = new StringBuilder();
-        for (int i = 0; i < Runtime.getRuntime().availableProcessors(); i++) speeds.append(' ').append(CPUStatus.getMaxClockSpeed(i));
-        report.line("Processor", (Build.VERSION.SDK_INT >= 31 ? Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL : Build.HARDWARE) + ", cores up to" + speeds + " MHz");
+        StringBuilder speeds = new StringBuilder(), allowed = new StringBuilder();
+        for (int i = 0; i < Runtime.getRuntime().availableProcessors(); i++) {
+            speeds.append(' ').append(CPUStatus.getMaxClockSpeed(i));
+            allowed.append(' ').append(SpeedWatch.readClock(i, "scaling_max_freq"));
+        }
+        report.line("Processor", (Build.VERSION.SDK_INT >= 31 ? Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL : Build.HARDWARE) + ", cores up to" + speeds + " MHz, now allowed" + allowed);
         // What Winlator noted down before the first start. Asking the driver again can crash, and that must not happen here
         SharedPreferences winlator = PreferenceManager.getDefaultSharedPreferences(context);
         report.line("Graphics", winlator.getString("gpu_renderer", "not known before the first start") + ", " + winlator.getString("gpu_version", ""));
@@ -202,6 +206,12 @@ final class LogExport {
             if (file.isFile()) report.line("--- " + name + ", " + new Date(file.lastModified())).file(file, LONGEST_FILE);
             else report.line("--- " + name + ": not there");
         }
+    }
+
+    private static void addSession(File session, LogReport report) {
+        report.line(CappedLog.read(session));
+        String speed = CappedLog.read(SessionLog.getSpeedFile(session));
+        if (speed != null && !speed.isEmpty()) report.line("--- The game second by second: time, " + SpeedLog.COLUMNS).line(speed);
     }
 
     private static void addGameLogs(LauncherSettings settings, Container container, LogReport report) {

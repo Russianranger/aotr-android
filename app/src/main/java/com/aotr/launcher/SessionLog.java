@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.PowerManager;
+import android.os.Process;
 import android.os.SystemClock;
 import android.text.format.Formatter;
 import android.util.Log;
@@ -12,7 +13,8 @@ import android.util.Log;
 import androidx.preference.PreferenceManager;
 
 import com.aotr.launcher.core.CappedLog;
-import com.aotr.launcher.core.FpsMeter;
+import com.aotr.launcher.core.FrameCounter;
+import com.aotr.launcher.core.SpeedLog;
 import com.winlator.XServerDisplayActivity;
 import com.winlator.container.Container;
 import com.winlator.core.CPUStatus;
@@ -41,14 +43,18 @@ public final class SessionLog {
     private static final int KEPT = 4;
     /** A log takes up to three times as much. */
     private static final int PART_SIZE = 64 << 10;
-    private static final long STATUS_EVERY_MS = 60000;
+    private static final int SPEED_PART_SIZE = 96 << 10;
+    private static final long LOOK_EVERY_MS = 1000;
+    private static final int STATUS_EVERY = 60;
+    private static final String LOG = ".txt", SPEED = ".speed";
     /** Only one session runs in a process: Winlator restarts the app after each. */
     private static volatile SessionLog current;
 
     private final Context context;
-    private final CappedLog log;
+    private final CappedLog log, speedLog;
     private final boolean countsFps;
-    private final FpsMeter fps = new FpsMeter();
+    private final FrameCounter frames = new FrameCounter();
+    private final SpeedLog speed = new SpeedLog();
     private final SimpleDateFormat time = new SimpleDateFormat("HH:mm:ss ", Locale.ENGLISH);
     /** Winlator recognizes the callback by its object, so there has to be only one. */
     private final Callback<String> onOutput = this::add;
@@ -80,18 +86,23 @@ public final class SessionLog {
         if (current != null) current.add(line);
     }
 
-    /** Winlator's frame counter calls this about twice a second while the picture changes. */
-    public static void addFrames(int frames, long millis) {
+    /** Winlator's frame counter calls this for each new picture. */
+    public static void addFrame() {
         SessionLog log = current;
-        if (log != null) log.fps.add(frames, millis);
+        if (log != null) log.frames.add(System.nanoTime());
     }
 
     /** The logs of the last sessions, newest first. */
     static List<File> getFiles(Context context) {
-        File[] files = getFolder(context).listFiles((folder, name) -> name.endsWith(".txt"));
+        File[] files = getFolder(context).listFiles((folder, name) -> name.endsWith(LOG));
         if (files == null) return Collections.emptyList();
         Arrays.sort(files, Comparator.comparing(File::getName).reversed());
         return Arrays.asList(files);
+    }
+
+    /** How fast the game ran in that session, second by second: see {@link SpeedLog#COLUMNS}. There may be no such file. */
+    static File getSpeedFile(File log) {
+        return new File(log.getPath().replace(LOG, SPEED));
     }
 
     private static File getFolder(Context context) {
@@ -101,10 +112,15 @@ public final class SessionLog {
     private SessionLog(XServerDisplayActivity activity) throws IOException {
         context = activity.getApplicationContext();
         List<File> older = getFiles(context);
-        for (int i = KEPT - 1; i < older.size(); i++) CappedLog.delete(older.get(i));
+        for (int i = KEPT - 1; i < older.size(); i++) {
+            CappedLog.delete(older.get(i));
+            CappedLog.delete(getSpeedFile(older.get(i)));
+        }
         File folder = getFolder(context);
         folder.mkdirs();
-        log = new CappedLog(new File(folder, "session-" + System.currentTimeMillis() + ".txt"), PART_SIZE);
+        File file = new File(folder, "session-" + System.currentTimeMillis() + LOG);
+        log = new CappedLog(file, PART_SIZE);
+        speedLog = new CappedLog(getSpeedFile(file), SPEED_PART_SIZE);
 
         Date now = new Date();
         add(new SimpleDateFormat("EEEE d MMMM yyyy, Z", Locale.ENGLISH).format(now) + ", version " + LogExport.getVersion(context));
@@ -117,8 +133,11 @@ public final class SessionLog {
         new Thread(this::watch, "SessionLog").start();
         // Winlator ends the app after a session. Without this line at the end, something else did
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            String speed = fps.take();
-            if (speed != null) add(speed);
+            String summary;
+            synchronized (speed) {
+                summary = speed.takeSummary();
+            }
+            if (summary != null) add(summary);
             add("The session ended");
         }));
     }
@@ -136,6 +155,9 @@ public final class SessionLog {
         add("Box64 preset " + container.getBox64Preset() + ", processor cores " + (cores == null ? "all" : cores)
             + ", for 32-bit programs " + (coresFor32Bit == null ? "all" : coresFor32Bit));
         add("Environment " + container.getEnvVars());
+        StringBuilder clocks = new StringBuilder();
+        for (int i = 0; i < Runtime.getRuntime().availableProcessors(); i++) clocks.append(' ').append(SpeedWatch.readClock(i, "scaling_max_freq"));
+        add("The device lets the cores run at up to" + clocks + " MHz now");
     }
 
     /** Never fails: the programs' output has to be read on, or they would wait for that forever. */
@@ -153,25 +175,47 @@ public final class SessionLog {
     }
 
     private void watch() {
-        while (true) {
-            SystemClock.sleep(STATUS_EVERY_MS);
+        // The game needs the fast cores for itself
+        Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+        SpeedWatch watch = new SpeedWatch();
+        for (int i = 1; ; i++) {
+            SystemClock.sleep(LOOK_EVERY_MS);
             try {
-                addStatus();
+                SpeedLog.Second second = watch.look(frames);
+                if (second != null) {
+                    String now;
+                    synchronized (time) {
+                        now = time.format(new Date());
+                    }
+                    speedLog.add(now, second.toString());
+                    synchronized (speed) {
+                        speed.add(second);
+                    }
+                }
+                if (i % STATUS_EVERY == 0) addStatus();
             }
-            catch (RuntimeException e) {
+            catch (IOException | RuntimeException e) {
                 Log.w(TAG, "Couldn't look at the device", e);
             }
         }
     }
 
     private void addStatus() {
-        String speed = countsFps ? fps.take() : "FPS not counted";
+        String summary;
+        synchronized (speed) {
+            summary = speed.takeSummary();
+        }
+        if (summary == null) summary = countsFps ? "No new pictures" : "FPS not counted";
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
         context.getSystemService(ActivityManager.class).getMemoryInfo(memory);
         int clockSpeed = 0;
         for (short each : CPUStatus.getCurrentClockSpeeds()) clockSpeed = Math.max(clockSpeed, each);
-        int heat = Build.VERSION.SDK_INT >= 29 ? context.getSystemService(PowerManager.class).getCurrentThermalStatus() : 0;
-        add((speed == null ? "No new pictures" : speed) + ", " + Formatter.formatShortFileSize(context, memory.availMem) + " of memory free"
-            + ", fastest core at " + CPUStatus.formatClockSpeed(clockSpeed) + (heat > 0 ? ", heat level " + heat + " of 6" : ""));
+        PowerManager power = context.getSystemService(PowerManager.class);
+        int heat = Build.VERSION.SDK_INT >= 29 ? power.getCurrentThermalStatus() : 0;
+        // 1 is where Android slows the device down. Not every device tells
+        float headroom = Build.VERSION.SDK_INT >= 30 ? power.getThermalHeadroom(0) : Float.NaN;
+        add(summary + ", " + Formatter.formatShortFileSize(context, memory.availMem) + " of memory free"
+            + ", fastest core at " + CPUStatus.formatClockSpeed(clockSpeed) + (heat > 0 ? ", heat level " + heat + " of 6" : "")
+            + (headroom > 0 ? String.format(Locale.ENGLISH, ", heat at %.2f of 1", headroom) : ""));
     }
 }

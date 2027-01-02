@@ -110,14 +110,14 @@ public class FrameRating extends FrameLayout implements Runnable {
         long time = SystemClock.elapsedRealtime();
         if (time >= lastTime + 500) {
             lastFPS = ((float)(frameCount * 1000) / (time - lastTime));
-            // AotR: for the log of this session
-            SessionLog.addFrames(frameCount, time - lastTime);
             post(this);
             lastTime = time;
             frameCount = 0;
         }
 
         frameCount++;
+        // AotR: for the log of this session
+        SessionLog.addFrame();
     }
 
     @Override
