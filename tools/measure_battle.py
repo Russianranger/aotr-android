@@ -53,6 +53,17 @@ def draw_with_processor():
     return f"VK_DRIVER_FILES=/data/data/{APP}/{LIBRARIES}/lavapipe.json LP_NUM_THREADS=1 "
 
 
+def what_it_does():
+    """What each thread of the battle does, and what DXVK says. Needs the container that start_android.sh starts."""
+    command = """for p in $(pidof game.dat) $(ps -A -o PID,ARGS | grep "[g]ame.dat" | awk '{print $1}' | sort -u); do
+        echo "$p $(tr '\\0' ' ' < /proc/$p/cmdline | cut -c1-90)"
+        for t in /proc/$p/task/*; do echo "  $(cat $t/comm): $(awk '{print $3, $14 + $15}' $t/stat), $(cat $t/wchan), $(cut -c1-60 $t/syscall)"; done
+    done"""
+    answer = subprocess.run(["sudo", "docker", "exec", "android", "sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print("Threads, with the time that they worked in 1/100 s:\n" + answer.stdout.decode(errors="replace"), flush=True)
+    print(shell(f"cat {GAME}/rotwk/*.log 2>/dev/null | cut -c1-200 | tail -60; logcat -d -b crash | tail -40", check=False), flush=True)
+
+
 def write_to_game(path, text):
     file = Path(tempfile.mkdtemp()) / "file"
     file.write_text(text, newline="\r\n")
@@ -85,10 +96,11 @@ def start():
     open_launcher()
     find("Ready to play", 40)
     tap("Play")
-    done = wait_for(lambda: "No such file" not in shell(f"ls {RESULT} 2>&1", check=False), 240)
+    done = wait_for(lambda: "No such file" not in shell(f"ls {RESULT} 2>&1", check=False), 150)
     text = shell(f"cat {RESULT if done else GAME + '/battle.new'}", check=False).replace("\r", "")
     if not done:
         shot("not_finished")
+        what_it_does()
     wait_for(lambda: "XServerDisplayActivity" not in current_screen(), 30 if done else 1)
     shell(f"am force-stop {APP}")
     return text

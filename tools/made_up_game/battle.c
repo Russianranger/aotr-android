@@ -319,6 +319,7 @@ static void look_at_pictures(const char *when, int groups, int rounds)
         calculate(rounds);
         draw_picture(groups, i);
         if (i % 5 == 4) fprintf(out, " %08x", look_at_picture());
+        fflush(out);
         IDirect3DDevice9_Present(device, NULL, NULL, NULL, NULL);
     }
     fprintf(out, "\n");
@@ -522,6 +523,7 @@ static int battle(int argc, char **argv)
     settings.AutoDepthStencilFormat = D3DFMT_D24S8;
     settings.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
     if (failed("Device", IDirect3D9_CreateDevice(direct3d, 0, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING, &settings, &device)) || make_things()) return 1;
+    say("Ready", "%d materials, %d joints", MATERIALS, JOINTS);
 
     look_at_pictures("Pictures look like", groups, 0);
     fight(groups, rounds, seconds);
