@@ -28,7 +28,7 @@ There is a first version of the app, and test builds are on the [Releases page](
 | Offline switch | Built | A Windows program finds a server with the switch off, and none with it on |
 | Second screen | Built | Touchpad and buttons work on a simulated one |
 | 30 FPS | Mostly | On a Thor, 28 to 30 on average in most minutes of a match. Big battles still have to be measured. The log has the speed of every second |
-| Finding out what is slow | Built | [A switch](DEVELOPMENT.md#what-keeps-the-game-busy) that notes which parts of the game keep the processor busy. Tried with a test program on Android, not with the real game |
+| Finding out what is slow | Built | [A switch](DEVELOPMENT.md#what-keeps-the-game-busy) that notes which parts of the game keep the processor busy. On our Android test machine, it found the right place in 291 of 292 looks at a test program. Not tried with the real game |
 | Log export | Built | [One button](DEVELOPMENT.md#logs) for a text file with everything about a problem. Also tried after a crash |
 | Installing from the Releases page | Built | The public download is the exact app that was tested. A newer build installs over it and keeps the app's files |
 | Reliable starts | Fixed | Winlator [sent Windows programs half of the keyboard table](DEVELOPMENT.md#starts-that-failed), which could crash them at the start. With the whole table, 400 of 400 starts worked |
@@ -37,9 +37,9 @@ There is a first version of the app, and test builds are on the [Releases page](
 
 ## Next: measure a big battle
 
-1. Install the newest test build. It has the [two changes for speed](DEVELOPMENT.md#what-makes-the-game-faster).
-2. Play a big battle as usual, leave the game, and press **Export logs**. The file shows the speed of every second, and what the processor was allowed to do.
-3. Turn on **Measure the next game**, play the same battle again, and export once more. This file also shows [which parts of the game](DEVELOPMENT.md#what-keeps-the-game-busy) take the time.
+1. Install test build 81 or newer. It has the [two changes for speed](DEVELOPMENT.md#what-makes-the-game-faster).
+2. Turn on **Measure the next game**, the last switch in the list. Play a big battle for a few minutes, leave the game, and press **Export logs**. The file shows the speed of every second, what the processor was allowed to do, and [which parts of the game](DEVELOPMENT.md#what-keeps-the-game-busy) took the time.
+3. `python3 tools/read_measured.py <log>` sums that up.
 4. Compare the Thor's performance modes, and one screen with both: [what others measured](RESEARCH.md#performance).
 5. Write the results in [DEVICE_TESTS.md](DEVICE_TESTS.md).
 

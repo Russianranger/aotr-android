@@ -73,6 +73,9 @@ jobs:
           pattern: box64-*
           path: box64
 
+      # If there is only one, it gets no folder of its own
+      - run: if [ -f box64/box64 ]; then mkdir box64/box64-0; mv box64/box64 box64/box64-0/; fi
+
       - name: Start Android
         run: tools/start_android.sh 2>&1 | tee try.log; exit ${PIPESTATUS[0]}
 

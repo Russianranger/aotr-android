@@ -245,7 +245,7 @@ What we changed for that, on 1 January 2027:
 - **DXVK gets its setting for this game.** The game reads back shapes that it has already handed over for drawing. DXVK normally keeps those where the processor can only read them very slowly. With `d3d9.cachedDynamicBuffers`, it uses other memory. DXVK [turns this on by itself](https://github.com/doitsujin/dxvk/pull/4085) for the original game since version 2.4, but goes by the folder's name, and the mod's folder is called `rotwk`. [A player of this mod](https://github.com/doitsujin/dxvk/issues/3950) had 20 FPS with 15 spiders on the screen and 5 FPS with 30, on a PC with an RTX 3060, and none of that with the setting. `DrawingSettings` passes it on in `DXVK_CONFIG`. DXVK 1.10.3, which Winlator uses for devices without Vulkan 1.3, doesn't know either of them.
 - **Our own Box64.** It is the same version as Winlator's, 0.4.4, with [one change from version 0.4.6](../tools/box64/x87-integers.patch). Programs from the time of this game turn fractions into whole numbers all the time, and [`game.dat` sets how the processor rounds in 527 places](https://github.com/hansnery/sage-boost/blob/2c5f563ce4a2e5f7346f52e3af9ea02675f5241e/docs/specs/2026-10-13-perf-dll-design.md), mostly for that. Box64 used to switch the real processor's rounding back and forth for each number, which is slow. With the change, it picks an instruction that rounds in the right way by itself. In Winlator's settings, 0.4.4-aotr is ours and 0.4.4 is the one from Winlator.
 
-These are times on GitHub's Arm machines, from programs that work like the game (`tools/made_up_game/speed.c`, `textures.c`). **Nothing of this is measured with the real game yet.**
+These are times on GitHub's Arm machines, from programs that work like the game (`tools/made_up_game/speed.c`, `textures.c`, `effects.c`). **Nothing of this is measured with the real game yet.**
 
 | What | Winlator's Box64 | Ours | Difference |
 | --- | --- | --- | --- |
@@ -258,6 +258,8 @@ These are times on GitHub's Arm machines, from programs that work like the game 
 | Reading a few bytes from a file, 20,000 times | 12.6 ms | 12.0 ms | -5% |
 
 The units have more of these conversions than most of the game, so don't expect 23% there.
+
+Box64 doesn't leave much to gain for calculations any more. We ran the same tests on a PC processor, an Intel Xeon at 2.3 GHz: units took 5.7 ms there, and animations 11.4. Other things take about twice as long with Box64 as there: reading settings files (30.5 ms instead of 14), calls between small functions (4.3 instead of 2.1), and setting up 1,500 units to be drawn with Microsoft's `d3dx9_27.dll` (1.25 instead of 0.7).
 
 ### What didn't help
 
@@ -289,7 +291,7 @@ If you change a finished Box64 file with a new version of `patchelf`, it crashes
 
 ## What keeps the game busy
 
-To find out what to improve next, the player can turn on **Measure the next game**. Then the launcher starts the game through a small Windows program of our own (`measure.c`, `MeasureCommand`). Up to 50 times a second it stops the game's busiest thread for a moment, and notes at which place in the program it is. It changes nothing in the game. This costs 2 to 3% of the thread's time, so the switch turns itself off again.
+To find out what to improve next, the player can turn on **Measure the next game**. Then the launcher starts the game through a small Windows program of our own (`measure.c`, `MeasureCommand`). Up to 50 times a second it stops the game's busiest thread for a moment, and notes at which place in the program it is. It changes nothing in the game. On our Android test machine, each look took 0.1 ms, which is less than 1% of the thread's time. If a look takes longer, it looks less often, so that it never costs more than about 4%. The switch turns itself off again after one game.
 
 The result is in the log export, under "What kept the game busy". Each half minute looks like this, with made-up numbers:
 
