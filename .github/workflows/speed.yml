@@ -14,9 +14,9 @@ on:
         type: string
         default: '[""]'
       box64:
-        description: A version of Box64 to build as well. Use it in the list with box64=box64/new
+        description: 'Versions of Box64 to build as well, as a list, with patches from tools/box64 after the version. Use the first one in the list above with box64=box64/box64-0/box64'
         type: string
-        default: v0.4.6
+        default: '["v0.4.4"]'
       starts:
         description: Starts with each
         type: string
@@ -28,17 +28,24 @@ permissions:
 
 jobs:
   box64:
-    name: Build Box64 ${{ inputs.box64 }}
+    name: Build Box64 ${{ matrix.box64 }}
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 60
+    strategy:
+      matrix:
+        box64: ${{ fromJSON(inputs.box64) }}
     steps:
       - uses: actions/checkout@v5
       - name: Build it like its makers do for Winlator
-        run: tools/build_box64.sh "${{ inputs.box64 }}" box64
+        env:
+          VERSION: ${{ matrix.box64 }}
+        run: |
+          read -ra words <<< "$VERSION"
+          tools/build_box64.sh "$RUNNER_TEMP/box64" "${words[@]}"
       - uses: actions/upload-artifact@v6
         with:
-          name: box64
-          path: box64
+          name: box64-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/box64
           retention-days: 7
 
   speed:
@@ -63,7 +70,7 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          name: box64
+          pattern: box64-*
           path: box64
 
       - name: Start Android

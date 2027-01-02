@@ -1,0 +1,498 @@
+Faster conversions from the x87 unit's numbers to whole numbers, for Box64 0.4.4.
+
+Old games do this all the time. Without the change, each conversion sets the processor's rounding mode twice,
+which is slow. This is Box64's own commit 18a5c60c6e3536948adb789b154946de327ae08f from 29 November 2026,
+"[ARM64_DYNAREC] Rework x87 integer rounding and stores" by Yang Liu (MIT licence), fitted to version 0.4.4:
+the two FCMGT emitters were added later upstream, and the places around the new functions differ.
+
+diff --git a/src/dynarec/arm64/arm64_emitter.h b/src/dynarec/arm64/arm64_emitter.h
+index f2d441552..473d7f9a3 100644
+--- a/src/dynarec/arm64/arm64_emitter.h
++++ b/src/dynarec/arm64/arm64_emitter.h
+@@ -1758,6 +1758,8 @@ int convert_bitmask(uint64_t bitmask);
+ #define FCMP_op_scalar(U, E, sz, Rm, ac, Rn, Rd)    (0b01<<30 | (U)<<29 | 0b11110<<24 | (E)<<23 | (sz)<<22 | 1<<21 | (Rm)<<16 | 0b1110<<12 | (ac)<<11 | 1<<10 | (Rn)<<5 | (Rd))
+ #define FCMEQS(Rd, Rn, Rm)          EMIT(FCMP_op_scalar(0, 0, 0, (Rm), 0, (Rn), (Rd)))
+ #define FCMEQD(Rd, Rn, Rm)          EMIT(FCMP_op_scalar(0, 0, 1, (Rm), 0, (Rn), (Rd)))
++#define FCMGTS(Rd, Rn, Rm)          EMIT(FCMP_op_scalar(1, 1, 0, (Rm), 0, (Rn), (Rd)))
++#define FCMGTD(Rd, Rn, Rm)          EMIT(FCMP_op_scalar(1, 1, 1, (Rm), 0, (Rn), (Rd)))
+ 
+ // UMULL / SMULL
+ #define MULL_vector(Q, U, size, Rm, Rn, Rd) ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 1<<21 | (Rm)<<16 | 0b1100<<12 |(Rn)<<5 |(Rd))
+diff --git a/src/dynarec/arm64/dynarec_arm64_d9.c b/src/dynarec/arm64/dynarec_arm64_d9.c
+index 8ffb8941d..e2495ce6a 100644
+--- a/src/dynarec/arm64/dynarec_arm64_d9.c
++++ b/src/dynarec/arm64/dynarec_arm64_d9.c
+@@ -473,13 +473,7 @@ uintptr_t dynarec64_D9(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
+         case 0xFC:
+             INST_NAME("FRNDINT");
+             v1 = x87_get_st(dyn, ninst, x1, x2, 0, X87_ST0);
+-            u8 = x87_setround(dyn, ninst, x1, x2, x3);
+-            if(ST_IS_F(0)) {
+-                FRINTIS(v1, v1);
+-            } else {
+-                FRINTID(v1, v1);
+-            }
+-            x87_restoreround(dyn, ninst, u8);
++            emit_x87_round_value(dyn, ninst, v1, v1, ST_IS_F(0));
+             break;
+         case 0xFD:
+             INST_NAME("FSCALE");
+diff --git a/src/dynarec/arm64/dynarec_arm64_db.c b/src/dynarec/arm64/dynarec_arm64_db.c
+index 901e84bdb..9c1cab6c1 100644
+--- a/src/dynarec/arm64/dynarec_arm64_db.c
++++ b/src/dynarec/arm64/dynarec_arm64_db.c
+@@ -182,91 +182,45 @@ uintptr_t dynarec64_DB(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
+                 INST_NAME("FISTTP Ed, ST0");
+                 v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_D);
+                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 0);
+-                s0 = fpu_get_scratch(dyn, ninst);
+-                if(cpuext.frintts) {
++                if (cpuext.frintts) {
++                    s0 = fpu_get_scratch(dyn, ninst);
+                     FRINT32ZD(s0, v1);
+                     FCVTZSwD(x5, s0);
+                     STW(x5, wback, fixedaddress);
+                 } else {
+-                    MRS_fpsr(x5);
+-                    BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
+-                    BFCw(x5, FPSR_QC, 1);   // reset QC bit
+-                    MSR_fpsr(x5);
+-                    FRINTZD(s0, v1);
+-                    VFCVTZSd(s0, s0);
+-                    SQXTN_S_D(s0, s0);
++                    s0 = emit_x87_integer_store_value(dyn, ninst, v1, 32, 0, 1);
+                     VST32(s0, wback, fixedaddress);
+-                    MRS_fpsr(x5);   // get back FPSR to check the IOC bit
+-                    TBNZ_MARK2(x5, FPSR_IOC);
+-                    TBNZ_MARK2(x5, FPSR_QC);
+-                    B_MARK3_nocond;
+-                    MARK2;
+-                    MOV32w(x5, 0x80000000);
+-                    STW(x5, wback, fixedaddress);
+-                    MARK3;
+                 }
+                 X87_POP_OR_FAIL(dyn, ninst, x3);
+                 break;
+             case 2:
+-                INST_NAME("FIST Ed, ST0");
+-                v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_D);
+-                u8 = x87_setround(dyn, ninst, x1, x2, x4); // x1 have the modified RPSCR reg
+-                addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 0);
+-                s0 = fpu_get_scratch(dyn, ninst);
+-                if(cpuext.frintts) {
+-                    FRINT32XD(s0, v1);
+-                    FCVTZSwD(x5, s0);
+-                    STW(x5, wback, fixedaddress);
+-                } else {
+-                    MRS_fpsr(x5);
+-                    BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
+-                    BFCw(x5, FPSR_QC, 1);   // reset QC bit
+-                    MSR_fpsr(x5);
+-                    FRINTXD(s0, v1);
+-                    VFCVTZSd(s0, s0);
+-                    SQXTN_S_D(s0, s0);
+-                    VST32(s0, wback, fixedaddress);
+-                    MRS_fpsr(x5);   // get back FPSR to check the IOC bit
+-                    TBNZ_MARK2(x5, FPSR_IOC);
+-                    TBNZ_MARK2(x5, FPSR_QC);
+-                    B_MARK3_nocond;
+-                    MARK2;
+-                    MOV32w(x5, 0x80000000);
+-                    STW(x5, wback, fixedaddress);
+-                    MARK3;
+-                }
+-                x87_restoreround(dyn, ninst, u8);
+-                break;
+             case 3:
+-                INST_NAME("FISTP Ed, ST0");
++                INST_NAME(((nextop >> 3) & 1) ? "FISTP Ed, ST0" : "FIST Ed, ST0");
+                 v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_D);
+-                u8 = x87_setround(dyn, ninst, x1, x2, x4); // x1 have the modified RPSCR reg
++                if (BOX64ENV(sse_flushto0)) {
++                    u8 = x87_setround(dyn, ninst, x1, x2, x4);
++                }
+                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 0);
+-                s0 = fpu_get_scratch(dyn, ninst);
+-                if(cpuext.frintts) {
+-                    FRINT32XD(s0, v1);
++                if (cpuext.frintts) {
++                    s0 = fpu_get_scratch(dyn, ninst);
++                    if (BOX64ENV(sse_flushto0)) {
++                        FRINT32XD(s0, v1);
++                    } else {
++                        emit_x87_round_value(dyn, ninst, s0, v1, 0);
++                        FRINT32ZD(s0, s0);
++                    }
+                     FCVTZSwD(x5, s0);
+                     STW(x5, wback, fixedaddress);
+                 } else {
+-                    MRS_fpsr(x5);
+-                    BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
+-                    BFCw(x5, FPSR_QC, 1);   // reset QC bit
+-                    MSR_fpsr(x5);
+-                    FRINTXD(s0, v1);
+-                    VFCVTZSd(s0, s0);
+-                    SQXTN_S_D(s0, s0);
++                    s0 = emit_x87_integer_store_value(dyn, ninst, v1, 32, 0, 0);
+                     VST32(s0, wback, fixedaddress);
+-                    MRS_fpsr(x5);   // get back FPSR to check the IOC bit
+-                    TBNZ_MARK2(x5, FPSR_IOC);
+-                    TBNZ_MARK2(x5, FPSR_QC);
+-                    B_MARK3_nocond;
+-                    MARK2;
+-                    MOV32w(x5, 0x80000000);
+-                    STW(x5, wback, fixedaddress);
+-                    MARK3;
+                 }
+-                x87_restoreround(dyn, ninst, u8);
+-                X87_POP_OR_FAIL(dyn, ninst, x3);
++                if (BOX64ENV(sse_flushto0)) {
++                    x87_restoreround(dyn, ninst, u8);
++                }
++                if ((nextop >> 3) & 1) {
++                    X87_POP_OR_FAIL(dyn, ninst, x3);
++                }
+                 break;
+             case 5:
+                 INST_NAME("FLD tbyte");
+diff --git a/src/dynarec/arm64/dynarec_arm64_dd.c b/src/dynarec/arm64/dynarec_arm64_dd.c
+index 15084463d..3cbe128c7 100644
+--- a/src/dynarec/arm64/dynarec_arm64_dd.c
++++ b/src/dynarec/arm64/dynarec_arm64_dd.c
+@@ -149,24 +149,8 @@ uintptr_t dynarec64_DD(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
+                 if(ST_IS_I64(0)) {
+                     VST64(v1, ed, fixedaddress);
+                 } else {
+-                    s0 = fpu_get_scratch(dyn, ninst);
+-                    if(cpuext.frintts) {
+-                        FRINT64ZD(s0, v1);
+-                        VFCVTZSd(s0, s0);
+-                        VST64(s0, ed, fixedaddress);
+-                    } else {
+-                        MRS_fpsr(x5);
+-                        BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
+-                        MSR_fpsr(x5);
+-                        FRINTRRD(s0, v1, 3);
+-                        VFCVTZSd(s0, s0);
+-                        VST64(s0, ed, fixedaddress);
+-                        MRS_fpsr(x5);   // get back FPSR to check the IOC bit
+-                        TBZ_MARK3(x5, FPSR_IOC);
+-                        ORRx_mask(x2, xZR, 1, 1, 0);    //0x8000000000000000
+-                        STx(x2, ed, fixedaddress);
+-                        MARK3;
+-                    }
++                    s0 = emit_x87_integer_store_value(dyn, ninst, v1, 64, 0, 1);
++                    VST64(s0, ed, fixedaddress);
+                 }
+                 X87_POP_OR_FAIL(dyn, ninst, x3);
+                 break;
+diff --git a/src/dynarec/arm64/dynarec_arm64_df.c b/src/dynarec/arm64/dynarec_arm64_df.c
+index bb80fa668..30b7addc4 100644
+--- a/src/dynarec/arm64/dynarec_arm64_df.c
++++ b/src/dynarec/arm64/dynarec_arm64_df.c
+@@ -140,120 +140,26 @@ uintptr_t dynarec64_DF(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
+                 INST_NAME("FISTTP Ew, ST0");
+                 v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_F);
+                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<1, 1, rex, NULL, 0, 0);
+-                ed = x1;
+-                s0 = fpu_get_scratch(dyn, ninst);
+-                #if 0
+-                // this version needs ARM v8.5, and doesn't handle saturation for 32bits integer not fitting 16bits
+-                FRINT32ZD(s0, v1);
+-                // no saturation instruction on Arm, so using NEON
+-                VFCVTZSd(s0, s0);
+-                SQXTN_S_D(s0, s0);
+-                SQXTN_H_S(s0, s0);
++                s0 = emit_x87_integer_store_value(dyn, ninst, v1, 16, ST_IS_F(0), 1);
+                 VST16(s0, wback, fixedaddress);
+-                #else
+-                MRS_fpsr(x5);
+-                BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
+-                BFCw(x5, FPSR_QC, 1);   // reset QC bit
+-                MSR_fpsr(x5);
+-                if(ST_IS_F(0)) {
+-                    VFCVTZSs(s0, v1);
+-                } else {
+-                    VFCVTZSd(s0, v1);
+-                    SQXTN_S_D(s0, s0);
+-                }
+-                SQXTN_H_S(s0, s0);
+-                VMOVHto(x3, s0, 0);
+-                MRS_fpsr(x5);   // get back FPSR to check the IOC bit
+-                TBNZ_MARK2(x5, FPSR_IOC);
+-                TBNZ_MARK2(x5, FPSR_QC);
+-                B_MARK3_nocond;
+-                MARK2;
+-                MOV32w(x3, 0x8000);
+-                MARK3;
+-                STH(x3, wback, fixedaddress);
+-                #endif
+                 X87_POP_OR_FAIL(dyn, ninst, x3);
+                 break;
+             case 2:
+-                INST_NAME("FIST Ew, ST0");
+-                v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_F);
+-                u8 = x87_setround(dyn, ninst, x1, x2, x4);
+-                addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<1, 1, rex, NULL, 0, 0);
+-                ed = x1;
+-                s0 = fpu_get_scratch(dyn, ninst);
+-                #if 0
+-                FRINT32XD(s0, v1);
+-                // no saturation instruction on Arm, so using NEON
+-                VFCVTZSd(s0, s0);
+-                SQXTN_S_D(s0, s0);
+-                SQXTN_H_S(s0, s0);
+-                VST16(s0, wback, fixedaddress);
+-                #else
+-                MRS_fpsr(x5);
+-                BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
+-                BFCw(x5, FPSR_QC, 1);   // reset QC bit
+-                MSR_fpsr(x5);
+-                if(ST_IS_F(0)) {
+-                    FRINTXS(s0, v1);
+-                    VFCVTZSs(s0, s0);
+-                } else {
+-                    FRINTXD(s0, v1);
+-                    VFCVTZSd(s0, s0);
+-                    SQXTN_S_D(s0, s0);
+-                }
+-                SQXTN_H_S(s0, s0);
+-                VMOVHto(x3, s0, 0);
+-                MRS_fpsr(x5);   // get back FPSR to check the IOC bit
+-                TBNZ_MARK2(x5, FPSR_IOC);
+-                TBNZ_MARK2(x5, FPSR_QC);
+-                B_MARK3_nocond;
+-                MARK2;
+-                MOV32w(x3, 0x8000);
+-                MARK3;
+-                STH(x3, wback, fixedaddress);
+-                #endif
+-                x87_restoreround(dyn, ninst, u8);
+-                break;
+             case 3:
+-                INST_NAME("FISTP Ew, ST0");
++                INST_NAME(((nextop >> 3) & 1) ? "FISTP Ew, ST0" : "FIST Ew, ST0");
+                 v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_F);
+-                u8 = x87_setround(dyn, ninst, x1, x2, x4);
++                if (BOX64ENV(sse_flushto0)) {
++                    u8 = x87_setround(dyn, ninst, x1, x2, x4);
++                }
+                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<1, 1, rex, NULL, 0, 0);
+-                ed = x1;
+-                s0 = fpu_get_scratch(dyn, ninst);
+-                #if 0
+-                FRINT32XD(s0, v1);
+-                // no saturation instruction on Arm, so using NEON
+-                VFCVTZSd(s0, s0);
+-                SQXTN_S_D(s0, s0);
+-                SQXTN_H_S(s0, s0);
++                s0 = emit_x87_integer_store_value(dyn, ninst, v1, 16, ST_IS_F(0), 0);
+                 VST16(s0, wback, fixedaddress);
+-                #else
+-                MRS_fpsr(x5);
+-                BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
+-                BFCw(x5, FPSR_QC, 1);   // reset QC bit
+-                MSR_fpsr(x5);
+-                if(ST_IS_F(0)) {
+-                    FRINTXS(s0, v1);
+-                    VFCVTZSs(s0, s0);
+-                } else {
+-                    FRINTXD(s0, v1);
+-                    VFCVTZSd(s0, s0);
+-                    SQXTN_S_D(s0, s0);
++                if ((nextop >> 3) & 1) {
++                    X87_POP_OR_FAIL(dyn, ninst, x3);
++                }
++                if (BOX64ENV(sse_flushto0)) {
++                    x87_restoreround(dyn, ninst, u8);
+                 }
+-                SQXTN_H_S(s0, s0);
+-                VMOVHto(x3, s0, 0);
+-                MRS_fpsr(x5);   // get back FPSR to check the IOC bit
+-                TBNZ_MARK2(x5, FPSR_IOC);
+-                TBNZ_MARK2(x5, FPSR_QC);
+-                B_MARK3_nocond;
+-                MARK2;
+-                MOV32w(x3, 0x8000);
+-                MARK3;
+-                STH(x3, wback, fixedaddress);
+-                #endif
+-                X87_POP_OR_FAIL(dyn, ninst, x3);
+-                x87_restoreround(dyn, ninst, u8);
+                 break;
+             case 4:
+                 INST_NAME("FBLD ST0, tbytes");
+@@ -305,20 +211,13 @@ uintptr_t dynarec64_DF(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
+             case 7:
+                 INST_NAME("FISTP i64, ST0");
+                 v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_I64);
+-                if(!ST_IS_I64(0)) {
++                if (!ST_IS_I64(0) && BOX64ENV(sse_flushto0)) {
+                     u8 = x87_setround(dyn, ninst, x1, x2, x4);
+                 }
+                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<3, 7, rex, NULL, 0, 0);
+-                ed = x1;
+-                s0 = fpu_get_scratch(dyn, ninst);
+                 if(ST_IS_I64(0)) {
+                     VST64(v1, wback, fixedaddress);
+                 } else {
+-                    #if 0
+-                    FRINT64XD(s0, v1);
+-                    VFCVTZSd(s0, s0);
+-                    VSTR64_U12(s0, wback, fixedaddress);
+-                    #else
+                     if(rex.is32bits) {
+                         // need to check STll first...
+                         ADDx_U12(x5, xEmu, offsetof(x64emu_t, fpu_ll));
+@@ -342,25 +241,12 @@ uintptr_t dynarec64_DF(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
+                         B_MARK3(c__);
+                         MARK2;
+                     }
+-                    if(cpuext.frintts) {
+-                        FRINT64XD(s0, v1);
+-                        VFCVTZSd(s0, s0);
+-                        VST64(s0, wback, fixedaddress);
+-                    } else {
+-                        MRS_fpsr(x5);
+-                        BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
+-                        MSR_fpsr(x5);
+-                        FRINTXD(s0, v1);
+-                        VFCVTZSd(s0, s0);
+-                        VST64(s0, wback, fixedaddress);
+-                        MRS_fpsr(x5);   // get back FPSR to check the IOC bit
+-                        TBZ_MARK3(x5, FPSR_IOC);
+-                        ORRx_mask(x5, xZR, 1, 1, 0);    //0x8000000000000000
+-                        STx(x5, wback, fixedaddress);
+-                    }
++                    s0 = emit_x87_integer_store_value(dyn, ninst, v1, 64, 0, 0);
++                    VST64(s0, wback, fixedaddress);
+                     MARK3;
+-                    #endif
+-                    x87_restoreround(dyn, ninst, u8);
++                    if (BOX64ENV(sse_flushto0)) {
++                        x87_restoreround(dyn, ninst, u8);
++                    }
+                 }
+                 X87_POP_OR_FAIL(dyn, ninst, x3);
+                 break;
+diff --git a/src/dynarec/arm64/dynarec_arm64_helper.c b/src/dynarec/arm64/dynarec_arm64_helper.c
+index 8b57be576..04555b74c 100644
+--- a/src/dynarec/arm64/dynarec_arm64_helper.c
++++ b/src/dynarec/arm64/dynarec_arm64_helper.c
+@@ -2536,6 +2536,92 @@ void fpu_unreflectcache(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
+     x87_unreflectcount(dyn, ninst, s1, s2);
+ }
+ 
++void emit_x87_round_value(dynarec_arm_t* dyn, int ninst, int dest, int src, int single)
++{
++    LDRH_U12(x5, xEmu, offsetof(x64emu_t, cw));
++    UBFXw(x5, x5, 10, 2);
++    CBNZw(x5, 3 * 4);
++    if (single) FRINTRRS(dest, src, 0);
++    else FRINTRRD(dest, src, 0);
++    B(GETMARKF - dyn->native_size);
++    TBNZ(x5, 0, 3 * 4);
++    if (single) FRINTRRS(dest, src, 1);
++    else FRINTRRD(dest, src, 1);
++    B(GETMARKF - dyn->native_size);
++    TBNZ(x5, 1, 3 * 4);
++    if (single) FRINTRRS(dest, src, 2);
++    else FRINTRRD(dest, src, 2);
++    B(GETMARKF - dyn->native_size);
++    if (single) FRINTZS(dest, src);
++    else FRINTZD(dest, src);
++    MARKF;
++}
++
++int emit_x87_integer_store_value(dynarec_arm_t* dyn, int ninst, int src, int bits, int single, int truncate)
++{
++    const int result = fpu_get_scratch(dyn, ninst);
++    if (cpuext.frintts && bits == 64) {
++        if (truncate) {
++            FRINT64ZD(result, src);
++        } else if (BOX64ENV(sse_flushto0)) {
++            FRINT64XD(result, src);
++        } else {
++            emit_x87_round_value(dyn, ninst, result, src, single);
++            FRINT64ZD(result, result);
++        }
++        VFCVTZSd(result, result);
++        return result;
++    }
++
++    if (BOX64ENV(sse_flushto0)) {
++        MRS_fpsr(x5);
++        BFCw(x5, FPSR_IOC, 1);
++        if (bits != 64) {
++            BFCw(x5, FPSR_QC, 1);
++        }
++        MSR_fpsr(x5);
++    }
++    if (!truncate) {
++        if (BOX64ENV(sse_flushto0)) {
++            if (single) FRINTXS(result, src);
++            else FRINTXD(result, src);
++        } else {
++            emit_x87_round_value(dyn, ninst, result, src, single);
++        }
++        src = result;
++    } else if (bits != 16) {
++        FRINTZD(result, src);
++        src = result;
++    }
++
++    const int below_limit = fpu_get_scratch(dyn, ninst);
++    const int indefinite = fpu_get_scratch(dyn, ninst);
++    if (single) {
++        MOVIQ_32_lsl(below_limit, 0x47, 3);
++        FCMGTS(below_limit, below_limit, src);
++        VFCVTZSs(result, src);
++    } else {
++        MOV64x(x5, (uint64_t)(1023 + bits - 1) << 52);
++        FMOVDx(below_limit, x5);
++        FCMGTD(below_limit, below_limit, src);
++        VFCVTZSd(result, src);
++        if (bits != 64) {
++            SQXTN_S_D(result, result);
++        }
++    }
++    if (bits == 16) {
++        SQXTN_H_S(result, result);
++        MOVIQ_16(indefinite, 0x80, 1);
++    } else if (bits == 32) {
++        MOVIQ_32_lsl(indefinite, 0x80, 3);
++    } else {
++        MOV64x(x5, 0x8000000000000000ULL);
++        FMOVDx(indefinite, x5);
++    }
++    VBIFQ(result, indefinite, below_limit);
++    return result;
++}
++
+ void emit_pf(dynarec_arm_t* dyn, int ninst, int s1, int s4)
+ {
+     MAYUSE(dyn); MAYUSE(ninst);
+diff --git a/src/dynarec/arm64/dynarec_arm64_helper.h b/src/dynarec/arm64/dynarec_arm64_helper.h
+index 7586592f6..ad6e7f478 100644
+--- a/src/dynarec/arm64/dynarec_arm64_helper.h
++++ b/src/dynarec/arm64/dynarec_arm64_helper.h
+@@ -1294,6 +1294,9 @@
+ #define emit_pf         STEPNAME(emit_pf)
+ #define emit_fcomi      STEPNAME(emit_fcomi)
+ 
++#define emit_x87_integer_store_value STEPNAME(emit_x87_integer_store_value)
++#define emit_x87_round_value STEPNAME(emit_x87_round_value)
++
+ #define x87_do_push         STEPNAME(x87_do_push)
+ #define x87_do_push_empty   STEPNAME(x87_do_push_empty)
+ #define x87_do_pop          STEPNAME(x87_do_pop)
+@@ -1470,6 +1473,9 @@ void emit_shld16(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s5, int s3,
+ void emit_pf(dynarec_arm_t* dyn, int ninst, int s1, int s4);
+ void emit_fcomi(dynarec_arm_t* dyn, int ninst, int s1, int s2, int isfloat, int d1, int d2);
+ 
++int emit_x87_integer_store_value(dynarec_arm_t* dyn, int ninst, int src, int bits, int single, int truncate);
++void emit_x87_round_value(dynarec_arm_t* dyn, int ninst, int dest, int src, int single);
++
+ // x87 helper
+ // cache of the local stack counter, to avoid update at every call, return old internal stack counter
+ int x87_stackcount(dynarec_arm_t* dyn, int ninst, int scratch);
