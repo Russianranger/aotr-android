@@ -89,7 +89,7 @@ def write_to_game(path, text):
 
 
 def prepare(original, settings, always):
-    """Returns what to call this try."""
+    """Returns what to call this try, and how many seconds a start may take."""
     words = (always + settings).split()
     battle = {"groups": "1000", "rounds": "24000", "seconds": "12"}
     own = [word for word in words if word == "addon" or word.startswith("addon.") or word.split("=")[0] in battle]
@@ -106,15 +106,15 @@ def prepare(original, settings, always):
             if count != 1:
                 raise RuntimeError(f"The add-on has no setting {name}")
         write_to_game("addon/bfme2_accel.ini", text)
-    return settings or "our settings"
+    return settings or "our settings", 90 + 2 * float(battle["seconds"])
 
 
-def start():
+def start(patience):
     shell(f"rm -rf {RESULT} {GAME}/battle.new {ADDON_LOG} {GAME}/addon/texcache")
     open_launcher()
     find("Ready to play", 40)
     tap("Play")
-    done = wait_for(lambda: "No such file" not in shell(f"ls {RESULT} 2>&1", check=False), 150)
+    done = wait_for(lambda: "No such file" not in shell(f"ls {RESULT} 2>&1", check=False), patience)
     text = shell(f"cat {RESULT if done else GAME + '/battle.new'}", check=False).replace("\r", "")
     if not done:
         shot("not_finished")
@@ -161,10 +161,10 @@ def measure():
 
     results, looks, unfinished = {}, {}, []
     for settings in options.tries or [""]:
-        title = prepare(original, settings, always)
+        title, patience = prepare(original, settings, always)
         results[title] = []
         for number in range(1, options.starts + 1):
-            text = start()
+            text = start(patience)
             log = shell(f"cat {ADDON_LOG} 2>/dev/null", check=False).replace("\r", "") if "addon" in settings.split() else ""
             print(f"\n== {title}, start {number}", flush=True)
             if number == 1:
