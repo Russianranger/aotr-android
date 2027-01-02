@@ -23,7 +23,8 @@ jobs:
   # version makes a large difference for this game: see "What makes the game faster" in docs/DEVELOPMENT.md
   box64:
     name: Build Box64
-    runs-on: ubuntu-24.04-arm
+    # The same as its makers use for Winlator
+    runs-on: ubuntu-22.04-arm
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5

@@ -13,7 +13,10 @@ shift 2
 ours=/data/data/com.aotr.app/files/rootfs
 
 sudo apt-get update -q > /dev/null
-sudo apt-get install -y -q cmake patchelf gcc-x86-64-linux-gnu libc6-dev-amd64-cross > /dev/null
+sudo apt-get install -y -q cmake gcc-x86-64-linux-gnu libc6-dev-amd64-cross > /dev/null
+# The one that comes with Ubuntu 24.04 makes files that don't start
+pip install -q --user --break-system-packages patchelf==0.17.2.1 2> /dev/null || pip install -q --user patchelf==0.17.2.1
+export PATH="$HOME/.local/bin:$PATH"
 git clone -q --depth 1 --branch "$version" https://github.com/ptitSeb/box64 box64-source
 commit=$(git -C box64-source rev-parse HEAD)
 if [ -n "${COMMIT:-}" ] && [ "$commit" != "$COMMIT" ]; then
@@ -28,9 +31,15 @@ cmake -S box64-source -B box64-build -DARM64=1 -DWINLATOR_GLIBC=1 -DARM_DYNAREC=
     -DCMAKE_BUILD_TYPE=Release > /dev/null
 make -C box64-build -j"$(nproc)" box64 2>&1 | grep -E "warning: unused|error|Built target box64$" | tail -5
 
+cp box64-build/box64 "$target"
+patchelf --set-interpreter "$ours/lib/ld-linux-aarch64.so.1" --set-rpath "$ours/lib" "$target"
+chmod 755 "$target"
+ls -l "$target"
+
 # Players whose game calculates differently can't play together. Box64 doesn't copy 64-bit numbers exactly through
 # the x87 unit in 64-bit programs such as this one. It does in 32-bit ones, which tools/try_launcher.py checks
 x86_64-linux-gnu-gcc -O2 -static -o numbers "$here/made_up_game/numbers.c"
+[ -e "$ours" ] || { sudo mkdir -p "$ours"; sudo ln -s /lib/aarch64-linux-gnu "$ours/lib"; }
 # As com.winlator.box64.Box64PresetManager sets it for PERFORMANCE
 preset="BOX64_DYNAREC_SAFEFLAGS=1 BOX64_DYNAREC_FASTNAN=1 BOX64_DYNAREC_FASTROUND=1 BOX64_DYNAREC_X87DOUBLE=0
     BOX64_DYNAREC_BIGBLOCK=3 BOX64_DYNAREC_STRONGMEM=0 BOX64_DYNAREC_FORWARD=512 BOX64_DYNAREC_CALLRET=1
@@ -40,7 +49,7 @@ problems=
 for settings in "" "$preset" "BOX64_DYNAREC_NOHOSTEXT=frintts,afp,lrcpc2" "$preset BOX64_DYNAREC_NOHOSTEXT=frintts,afp,lrcpc2"; do
     rm -f numbers.txt
     # shellcheck disable=SC2086
-    env BOX64_NOBANNER=1 $settings box64-build/box64 ./numbers numbers.txt || true
+    env BOX64_NOBANNER=1 $settings "$(realpath "$target")" ./numbers numbers.txt || echo "It doesn't run"
     if different=$(diff <(grep -v copy64 "$here/made_up_game/numbers.txt") <(grep -v copy64 numbers.txt)); then
         echo "It calculates like a PC with:" ${settings:-its own settings}
     else
@@ -50,8 +59,3 @@ for settings in "" "$preset" "BOX64_DYNAREC_NOHOSTEXT=frintts,afp,lrcpc2" "$pres
     fi
 done
 [ -z "${COMMIT:-}" ] || [ -z "$problems" ] || exit 1
-
-cp box64-build/box64 "$target"
-patchelf --set-interpreter "$ours/lib/ld-linux-aarch64.so.1" --set-rpath "$ours/lib" "$target"
-chmod 755 "$target"
-ls -l "$target"

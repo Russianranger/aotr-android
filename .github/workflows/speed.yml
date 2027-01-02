@@ -16,7 +16,7 @@ on:
       box64:
         description: 'Versions of Box64 to build as well, as a list, with patches from tools/box64 after the version. Use the first one in the list above with box64=box64/box64-0/box64'
         type: string
-        default: '["v0.4.4"]'
+        default: '[{"system": "ubuntu-22.04-arm", "version": "v0.4.4"}]'
       starts:
         description: Starts with each
         type: string
@@ -28,8 +28,8 @@ permissions:
 
 jobs:
   box64:
-    name: Build Box64 ${{ matrix.box64 }}
-    runs-on: ubuntu-24.04-arm
+    name: Build Box64 ${{ matrix.box64.version }} on ${{ matrix.box64.system }}
+    runs-on: ${{ matrix.box64.system }}
     timeout-minutes: 60
     strategy:
       matrix:
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build it like its makers do for Winlator
         env:
-          VERSION: ${{ matrix.box64 }}
+          VERSION: ${{ matrix.box64.version }}
         run: |
           read -ra words <<< "$VERSION"
           tools/build_box64.sh "$RUNNER_TEMP/box64" "${words[@]}"
